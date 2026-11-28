@@ -502,6 +502,51 @@ echo stub >"$TMP/mac-target/debug/build/libduckdb-sys-mac/out/libduckdb.a"
 expect_ok "macOS/Linux libduckdb.a in out/ is a valid artifact" \
   sh "$CACHE" --assert-dir "$TMP/mac-target"
 
+# Cargo 1.100 stores build units under build/<package>/<hash>/out.
+# Preserve the old-layout assertions above and the same fail-closed checks.
+for native in libduckdb.a duckdb.lib; do
+  target="$TMP/unit-layout-$native"
+  mkdir -p "$target/debug/build/cd-core/abc123/out" \
+    "$target/debug/build/libduckdb-sys/def456/out"
+  echo stub >"$target/debug/build/cd-core/abc123/out/libcd_core-abc123.rlib"
+  expect_fail "new layout without DuckDB stays cold ($native)" \
+    sh "$CACHE" --assert-dir "$target"
+  : >"$target/debug/build/libduckdb-sys/def456/out/$native"
+  expect_fail "new layout zero-byte DuckDB stays cold ($native)" \
+    sh "$CACHE" --assert-dir "$target"
+  echo stub >"$target/debug/build/libduckdb-sys/def456/out/$native"
+  expect_ok "new layout native DuckDB qualifies ($native)" \
+    sh "$CACHE" --assert-dir "$target"
+  expect_ok "new layout exact hit is warm ($native)" \
+    sh "$CACHE" --out "$TMP/unit-$native.json" --hit true --role shard \
+    --restore-dir "$target"
+  [ "$(jq -r '.cache_state' "$TMP/unit-$native.json")" = warm ] || fail "new layout must be warm"
+done
+
+mkdir -p "$TMP/unit-rlib/debug/build/duckdb/abc123/out"
+echo stub >"$TMP/unit-rlib/debug/build/duckdb/abc123/out/libduckdb-abc123.rlib"
+expect_ok "new layout DuckDB rlib qualifies" \
+  sh "$CACHE" --assert-dir "$TMP/unit-rlib"
+
+mkdir -p "$TMP/unit-native-only/debug/build/libduckdb-sys/abc123/out"
+echo stub >"$TMP/unit-native-only/debug/build/libduckdb-sys/abc123/out/libduckdb.a"
+expect_fail "new layout build-script native library alone is not Rust deps" \
+  sh "$CACHE" --assert-dir "$TMP/unit-native-only"
+mkdir -p "$TMP/unit-native-only/debug/build/cd-core/def456/out"
+: >"$TMP/unit-native-only/debug/build/cd-core/def456/out/libcd_core-def456.rlib"
+expect_fail "new layout zero-byte Rust library with valid DuckDB stays cold" \
+  sh "$CACHE" --assert-dir "$TMP/unit-native-only"
+
+mkdir -p "$TMP/unit-empty/debug/build/libduckdb-sys/abc123/out/libduckdb.a" \
+  "$TMP/unit-empty/debug/build/cd-core/def456/out"
+echo stub >"$TMP/unit-empty/debug/build/cd-core/def456/out/libcd_core-def456.rlib"
+expect_fail "new layout directory named like a library stays cold" \
+  sh "$CACHE" --assert-dir "$TMP/unit-empty"
+rmdir "$TMP/unit-empty/debug/build/libduckdb-sys/abc123/out/libduckdb.a"
+echo stub >"$TMP/unit-empty/debug/build/libduckdb-sys/abc123/out/duckdb.txt"
+expect_fail "new layout non-library DuckDB output stays cold" \
+  sh "$CACHE" --assert-dir "$TMP/unit-empty"
+
 expect_fail "assert-dir rejects a CACHEDIR.TAG-only tree" \
   sh "$CACHE" --assert-dir "$TMP/tag-only-target"
 expect_ok "assert-dir accepts a compiled workspace + DuckDB tree" \
@@ -674,7 +719,7 @@ for block in ubuntu_runs.splitlines():
     if stripped == "cargo test --workspace":
         raise SystemExit("ubuntu rust job must not run cargo test --workspace")
 
-for preflight in ("rust-macos", "rust-windows"):
+for preflight in ("rust-windows",):
     runs = "\n".join(s.get("run") or "" for s in steps(jobs[preflight]))
     if "cargo test --workspace --no-run" in runs:
         raise SystemExit(f"{preflight} must not rebuild the workspace suite")
@@ -684,8 +729,7 @@ for preflight in ("rust-macos", "rust-windows"):
     if not uploads or uploads[0]["with"].get("overwrite") not in (True, "true"):
         raise SystemExit(f"{preflight} cache-status upload must support failed-job reruns")
 
-for name, os_name in (("rust-macos-cache-probe", "macos-latest"),
-                      ("rust-windows-cache-probe", "windows-latest")):
+for name, os_name in (("rust-windows-cache-probe", "windows-latest"),):
     probe = jobs[name]
     if probe.get("outputs", {}).get("cache-hit") != "${{ steps.rust-cache.outputs.cache-hit }}":
         raise SystemExit(f"{name} must expose cache-hit")
@@ -699,8 +743,7 @@ for name, os_name in (("rust-macos-cache-probe", "macos-latest"),
     if cache.get("env-vars"):
         raise SystemExit(f"{name} must keep rust-cache default env prefixes")
 
-for name, os_name in (("rust-macos-cache-warmup", "macos-latest"),
-                      ("rust-windows-cache-warmup", "windows-latest")):
+for name, os_name in (("rust-windows-cache-warmup", "windows-latest"),):
     warmup = jobs[name]
     if "cargo test --workspace --no-run" not in "\n".join(s.get("run") or "" for s in steps(warmup)):
         raise SystemExit(f"{name} must compile workspace tests on a cache miss")
@@ -738,7 +781,7 @@ for name, forbidden in (
         raise SystemExit(f"{name} must not wait on the other desktop OS")
 
 for os_name, shard_job, agg_job, preflight in (
-    ("macos-latest", "rust-macos-shard", "rust-macos-tests", "rust-macos"),
+    # macOS runner-local preparation, receipts and topology: ci_macos_local_test.py.
     ("windows-latest", "rust-windows-shard", "rust-windows-tests", "rust-windows"),
 ):
     logical_os = os_name.removesuffix("-latest")
