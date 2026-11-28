@@ -86,3 +86,15 @@ id = "generic-api-key"
   regexTarget = "secret"
   regexes = ['^fixture-label-0001$']
   paths = ['^collab/web/src/investigations/strategies/shared/EvidenceLabelWorkspace\.test\.tsx$']
+
+  # #753's first implementation commit (c1d3bea1) describes cache behaviour in
+  # handbook prose: "evicted on access, failures/panics release waiters". The
+  # word "access" followed by "failures/panics" trips the generic rule. It is
+  # an English sentence, not key material; retained history requires this
+  # exact line/path match. Owner-approved on PR #1202.
+  [[rules.allowlists]]
+  description = "Historical #753 handbook prose about cache eviction (not a credential)"
+  condition = "AND"
+  regexTarget = "line"
+  regexes = ['''evicted on access, failures/panics release waiters''']
+  paths = ['''^docs/design/proven-methods/LOG_EVIDENCE_PIPELINE\.md$''']
