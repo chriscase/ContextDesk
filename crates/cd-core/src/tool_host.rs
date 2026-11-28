@@ -314,6 +314,10 @@ pub struct BroadLogTriageBuildJob {
     phase_hook: Option<BroadLogTriagePhaseHook>,
 }
 
+/// Test-only observer invoked with the evidence tool's name (#753 fence tests).
+#[cfg(test)]
+type LogEvidenceToolHook = Arc<dyn Fn(&str) + Send + Sync>;
+
 #[cfg(test)]
 type BroadLogTriagePhaseHook =
     Arc<dyn Fn(&str, &BroadLogTriageAbortHandle) + Send + Sync + 'static>;
@@ -1520,7 +1524,7 @@ pub struct ToolHost {
     /// Test-only hook between an evidence tool's computation and its discard
     /// re-check, so the post-tool fence can be exercised deterministically.
     #[cfg(test)]
-    log_evidence_tool_hook: Option<Arc<dyn Fn(&str) + Send + Sync>>,
+    log_evidence_tool_hook: Option<LogEvidenceToolHook>,
     /// Restrict the advertised/executable model surface to read-only log tools.
     ///
     /// Used by the desktop's turn-local linked-log fallback when the optional
