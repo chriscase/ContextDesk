@@ -314,6 +314,10 @@ pub struct BroadLogTriageBuildJob {
     phase_hook: Option<BroadLogTriagePhaseHook>,
 }
 
+/// Test-only observer invoked with the evidence tool's name (#753 fence tests).
+#[cfg(test)]
+type LogEvidenceToolHook = Arc<dyn Fn(&str) + Send + Sync>;
+
 #[cfg(test)]
 type BroadLogTriagePhaseHook =
     Arc<dyn Fn(&str, &BroadLogTriageAbortHandle) + Send + Sync + 'static>;
@@ -1502,7 +1506,9 @@ pub struct ToolHost {
     ///
     /// Linked triage commonly runs search → clusters → timeline against the
     /// same corpus. Scope setters clear this between turns so re-analysis
-    /// cannot leave stale state behind.
+    /// cannot leave stale state behind. A discard fences this handle (#753):
+    /// hits, evidence-tool results and linked answers re-check it and fail
+    /// visibly instead of serving evidence from a discarded corpus.
     log_corpus_handle: std::sync::Mutex<Option<(String, Arc<crate::log_analysis::LogCorpus>)>>,
     /// Default corpus for log tools when `corpus` arg is omitted (wizard handoff).
     active_log_corpus: Option<String>,
@@ -1515,6 +1521,10 @@ pub struct ToolHost {
     pinned_log_suppression: Option<PinnedLogSuppressionLens>,
     #[cfg(test)]
     broad_triage_phase_hook: Option<BroadLogTriagePhaseHook>,
+    /// Test-only hook between an evidence tool's computation and its discard
+    /// re-check, so the post-tool fence can be exercised deterministically.
+    #[cfg(test)]
+    log_evidence_tool_hook: Option<LogEvidenceToolHook>,
     /// Restrict the advertised/executable model surface to read-only log tools.
     ///
     /// Used by the desktop's turn-local linked-log fallback when the optional
@@ -1667,6 +1677,8 @@ impl ToolHost {
             pinned_log_suppression: None,
             #[cfg(test)]
             broad_triage_phase_hook: None,
+            #[cfg(test)]
+            log_evidence_tool_hook: None,
             log_only_tool_surface: false,
             router_budget: crate::router::RouterBudget::default(),
             model_context_budgets: crate::model_context::ModelContextBudgets::default(),
@@ -2495,6 +2507,9 @@ impl ToolHost {
         corpus_id: &str,
         corpus: Arc<crate::log_analysis::LogCorpus>,
     ) -> CoreResult<()> {
+        // A preflight handle invalidated by a racing discard must never become
+        // the turn's evidence source (#753).
+        corpus.ensure_live()?;
         if corpus.id() != corpus_id {
             return Err(CoreError::Policy(format!(
                 "validated log corpus identity mismatch: expected {corpus_id}"
@@ -2634,8 +2649,13 @@ impl ToolHost {
             #[cfg(test)]
             phase_hook,
         } = job;
+        // Every phase boundary also re-checks the discard fence (#753), so a
+        // worker that outlives a discard cannot finish a brief from a corpus
+        // that no longer exists.
+        let lifecycle = corpus.lifecycle().clone();
         let checkpoint = |phase: &str| -> CoreResult<()> {
             abort.check()?;
+            lifecycle.ensure_live()?;
             #[cfg(not(test))]
             let _ = phase;
             #[cfg(test)]
@@ -3827,6 +3847,7 @@ impl ToolHost {
         corpus: &crate::log_analysis::LogCorpus,
         lens: &PinnedLogSuppressionLens,
     ) -> CoreResult<()> {
+        corpus.ensure_live()?;
         if corpus.event_revision() != lens.event_revision {
             return Err(CoreError::Message(
                 "linked log corpus changed after this investigation turn was pinned; retry".into(),
@@ -3970,17 +3991,67 @@ impl ToolHost {
             .log_cache_dir
             .as_ref()
             .ok_or_else(|| CoreError::Policy("log cache dir not configured".into()))?;
+        {
+            let handle = self.log_corpus_handle.lock().map_err(|_| {
+                CoreError::Message("log corpus handle is temporarily unavailable".into())
+            })?;
+            if let Some((cached_id, corpus)) = handle.as_ref() {
+                if cached_id == corpus_id {
+                    // A discard fenced the turn's corpus (#753). Never reopen
+                    // behind the turn's back: evidence from before and after a
+                    // discard must not mix. The stale handle stays in the slot
+                    // so every later check in this turn fails the same visible
+                    // way (the discard already closed its database files).
+                    corpus.ensure_live()?;
+                    return Ok(Arc::clone(corpus));
+                }
+            }
+        }
+        // Cold open with no slot lock held: it may wait in lifecycle admission.
+        let corpus = Arc::new(crate::log_analysis::LogCorpus::open(cache, corpus_id)?);
         let mut handle = self.log_corpus_handle.lock().map_err(|_| {
             CoreError::Message("log corpus handle is temporarily unavailable".into())
         })?;
-        if let Some((cached_id, corpus)) = handle.as_ref() {
+        if let Some((cached_id, cached)) = handle.as_ref() {
             if cached_id == corpus_id {
-                return Ok(Arc::clone(corpus));
+                // Another call on this host published one meanwhile; keep one.
+                cached.ensure_live()?;
+                return Ok(Arc::clone(cached));
             }
         }
-        let corpus = Arc::new(crate::log_analysis::LogCorpus::open(cache, corpus_id)?);
         *handle = Some((corpus_id.to_string(), Arc::clone(&corpus)));
         Ok(corpus)
+    }
+
+    /// Fail when the turn-local corpus handle was invalidated by a discard.
+    ///
+    /// Run after every evidence-returning log tool so a result whose
+    /// computation overlapped the start of a discard is returned as a visible
+    /// tool failure, never as evidence (#753).
+    fn ensure_turn_log_corpus_live(&self) -> CoreResult<()> {
+        let handle = self.log_corpus_handle.lock().map_err(|_| {
+            CoreError::Message("log corpus handle is temporarily unavailable".into())
+        })?;
+        match handle.as_ref() {
+            Some((_, corpus)) => corpus.ensure_live(),
+            None => Ok(()),
+        }
+    }
+
+    /// Discard fence for publishing a linked answer (#753).
+    ///
+    /// Every evidence identity in a linked turn came through the turn-local
+    /// handle for `corpus_id`. Once a discard of that corpus has begun, the
+    /// answer must be withheld even if the discard landed during synthesis.
+    /// The check is sticky: the stale handle is kept, so it keeps failing.
+    pub fn ensure_linked_log_corpus_live(&self, corpus_id: &str) -> CoreResult<()> {
+        let handle = self.log_corpus_handle.lock().map_err(|_| {
+            CoreError::Message("log corpus handle is temporarily unavailable".into())
+        })?;
+        match handle.as_ref() {
+            Some((cached_id, corpus)) if cached_id == corpus_id => corpus.ensure_live(),
+            _ => Ok(()),
+        }
     }
 
     /// Borrow the durable memory store when configured (ambient recall / tools).
@@ -4614,6 +4685,13 @@ impl ToolHost {
                 }
             }
         };
+        if is_log_evidence_tool(name) {
+            #[cfg(test)]
+            if let Some(hook) = self.log_evidence_tool_hook.as_ref() {
+                hook(name);
+            }
+            self.ensure_turn_log_corpus_live()?;
+        }
 
         let finished = StreamEvent::Tool {
             id: id.clone(),
@@ -7719,6 +7797,19 @@ fn skill_draft_preview(args: &Value) -> String {
         .unwrap_or(false);
     format!(
         "--- skill draft preview ---\nid: {id}\nname: {name}\ndescription: {description}\nallows_write: {allows}\n---\n\n{body}\n"
+    )
+}
+
+/// Read-only log tools whose results are corpus evidence (#753 discard fence).
+fn is_log_evidence_tool(name: &str) -> bool {
+    matches!(
+        name,
+        crate::log_analysis::SEARCH_LOGS
+            | crate::log_analysis::CLUSTER_PROBLEMS
+            | crate::log_analysis::TIMELINE
+            | crate::log_analysis::CORRELATE
+            | crate::log_analysis::ANOMALIES
+            | crate::log_analysis::TRACE
     )
 }
 
@@ -12403,6 +12494,175 @@ mod tests {
             host.log_corpus_handle.lock().unwrap().is_none(),
             "changing an unscoped active corpus must invalidate the prior turn handle"
         );
+    }
+
+    #[tokio::test]
+    async fn discarded_turn_corpus_stops_returning_evidence_and_fails_visibly() {
+        use crate::log_analysis::is_corpus_discarded_error;
+
+        let dir = tempdir().unwrap();
+        let cache = dir.path().join("cache");
+        let discarded =
+            Arc::new(crate::log_analysis::LogCorpus::create(&cache, "discard fence").unwrap());
+        let discarded_id = discarded.id().to_string();
+        let survivor = crate::log_analysis::LogCorpus::create(&cache, "survivor").unwrap();
+        let survivor_id = survivor.id().to_string();
+        drop(survivor);
+
+        let workspace = dir.path().join("workspace");
+        fs::create_dir_all(&workspace).unwrap();
+        let mut host = ToolHost::new(
+            Workspace::new("discard-fence", vec![workspace]),
+            KeywordIndex::new(),
+            None,
+        );
+        host.set_log_analysis(true, Some(cache.clone()));
+        host.set_log_corpus_scope(Some(discarded_id.clone()));
+        host.seed_log_corpus_handle(&discarded_id, Arc::clone(&discarded))
+            .unwrap();
+        // Positive control: the retained turn handle serves tools while live.
+        host.execute(
+            crate::log_analysis::TIMELINE,
+            &json!({"width_secs": 60}),
+            None,
+        )
+        .await
+        .expect("live turn handle returns a result");
+        assert!(host.ensure_linked_log_corpus_live(&discarded_id).is_ok());
+
+        crate::log_analysis::LogCorpus::discard(&cache, &discarded_id).unwrap();
+        assert!(
+            !discarded.is_live(),
+            "discard success implies a stale handle"
+        );
+
+        // The linked-answer fence rejects, and stays rejecting (sticky).
+        for _ in 0..2 {
+            let error = host
+                .ensure_linked_log_corpus_live(&discarded_id)
+                .expect_err("answer publication must be fenced");
+            assert!(is_corpus_discarded_error(&error), "{error}");
+        }
+
+        // A stale preflight handle can never be seeded as turn evidence.
+        let error = host
+            .seed_log_corpus_handle(&discarded_id, Arc::clone(&discarded))
+            .expect_err("stale handle must not seed a turn");
+        assert!(is_corpus_discarded_error(&error), "{error}");
+
+        // Every evidence tool fails visibly instead of returning evidence.
+        for (tool, args) in [
+            (crate::log_analysis::TIMELINE, json!({"width_secs": 60})),
+            (
+                crate::log_analysis::CLUSTER_PROBLEMS,
+                json!({"max_clusters": 5}),
+            ),
+            (
+                crate::log_analysis::SEARCH_LOGS,
+                json!({"query": "timeout"}),
+            ),
+        ] {
+            let error = host
+                .execute(tool, &args, None)
+                .await
+                .expect_err("discarded corpus must not yield a tool result");
+            assert!(is_corpus_discarded_error(&error), "{tool}: {error}");
+            let slot = host.log_corpus_handle.lock().unwrap();
+            let (_, held) = slot.as_ref().expect("stale handle kept (sticky)");
+            assert!(!held.is_live(), "{tool}: never silently reopened");
+        }
+
+        // Negative control: an unrelated corpus keeps working on the same host.
+        host.set_log_corpus_scope(Some(survivor_id.clone()));
+        host.execute(
+            crate::log_analysis::TIMELINE,
+            &json!({"width_secs": 60}),
+            None,
+        )
+        .await
+        .expect("unrelated corpus is unaffected by the discard");
+        assert!(host.ensure_linked_log_corpus_live(&survivor_id).is_ok());
+    }
+
+    #[tokio::test]
+    async fn evidence_computed_while_a_discard_begins_is_returned_as_a_failure() {
+        use crate::log_analysis::is_corpus_discarded_error;
+
+        let dir = tempdir().unwrap();
+        let cache = dir.path().join("cache");
+        let corpus = Arc::new(crate::log_analysis::LogCorpus::create(&cache, "mid-tool").unwrap());
+        let corpus_id = corpus.id().to_string();
+        let workspace = dir.path().join("workspace");
+        fs::create_dir_all(&workspace).unwrap();
+        let mut host = ToolHost::new(
+            Workspace::new("mid-tool", vec![workspace]),
+            KeywordIndex::new(),
+            None,
+        );
+        host.set_log_analysis(true, Some(cache.clone()));
+        host.set_log_corpus_scope(Some(corpus_id.clone()));
+        host.seed_log_corpus_handle(&corpus_id, Arc::clone(&corpus))
+            .unwrap();
+        // Positive control without the hook: the tool returns a result.
+        host.execute(
+            crate::log_analysis::TIMELINE,
+            &json!({"width_secs": 60}),
+            None,
+        )
+        .await
+        .expect("live corpus returns timeline evidence");
+
+        // The tool's queries complete on a live handle, then a second window
+        // discards before the host returns the result.
+        let hook_cache = cache.clone();
+        let hook_id = corpus_id.clone();
+        host.log_evidence_tool_hook = Some(Arc::new(move |_tool: &str| {
+            crate::log_analysis::LogCorpus::discard(&hook_cache, &hook_id)
+                .expect("discard during tool");
+        }));
+        let error = host
+            .execute(
+                crate::log_analysis::TIMELINE,
+                &json!({"width_secs": 60}),
+                None,
+            )
+            .await
+            .expect_err("post-tool fence must withdraw the computed evidence");
+        assert!(is_corpus_discarded_error(&error), "{error}");
+        assert!(!corpus.is_live());
+    }
+
+    #[test]
+    fn discard_racing_a_turn_preflight_handle_fails_the_seed_and_the_pin() {
+        use crate::log_analysis::is_corpus_discarded_error;
+
+        let dir = tempdir().unwrap();
+        let cache = dir.path().join("cache");
+        let corpus = Arc::new(crate::log_analysis::LogCorpus::create(&cache, "pin").unwrap());
+        let corpus_id = corpus.id().to_string();
+        let workspace = dir.path().join("workspace");
+        fs::create_dir_all(&workspace).unwrap();
+        let mut host = ToolHost::new(
+            Workspace::new("discard-pin", vec![workspace]),
+            KeywordIndex::new(),
+            None,
+        );
+        host.set_log_analysis(true, Some(cache.clone()));
+        host.set_log_corpus_scope(Some(corpus_id.clone()));
+        host.seed_log_corpus_handle(&corpus_id, Arc::clone(&corpus))
+            .unwrap();
+        host.pin_log_suppression_lens(&corpus_id).unwrap();
+        assert!(host.pinned_linked_log_revisions(&corpus_id).is_ok());
+
+        crate::log_analysis::LogCorpus::discard(&cache, &corpus_id).unwrap();
+        let error = host
+            .pinned_linked_log_revisions(&corpus_id)
+            .expect_err("pinned revision validation must observe the discard");
+        assert!(is_corpus_discarded_error(&error), "{error}");
+        let error = host
+            .pin_log_suppression_lens(&corpus_id)
+            .expect_err("a discarded corpus cannot be re-pinned");
+        assert!(is_corpus_discarded_error(&error), "{error}");
     }
 
     #[test]
