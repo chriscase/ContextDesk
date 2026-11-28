@@ -32,6 +32,9 @@ import { ModelRoleHintLine } from "./ModelRoleHintLine";
 import { ModelVisibilityPanel } from "./ModelVisibilityPanel";
 import { MultiModelReviewToggle } from "./MultiModelReviewToggle";
 
+/** Default chat model filled in when an Anthropic profile has no model yet. */
+const ANTHROPIC_DEFAULT_CHAT_MODEL = "claude-sonnet-5-5";
+
 export type AiSectionProps = {
   baseId: string;
   draft: AppSetupState;
@@ -309,7 +312,7 @@ export function AiSection({
                         kind === "ollama" && !d.chatModel.trim()
                           ? "mistral"
                           : kind === "anthropic" && !d.chatModel.trim()
-                            ? "claude-sonnet-4-20250514"
+                            ? ANTHROPIC_DEFAULT_CHAT_MODEL
                             : d.chatModel,
                       ollamaReachable: null,
                       remoteReachable: null,
@@ -376,7 +379,7 @@ export function AiSection({
             kind === "xai_grok_build" && !d.chatModel.trim()
               ? "grok-3"
               : kind === "anthropic" && !d.chatModel.trim()
-                ? "claude-sonnet-4-20250514"
+                ? ANTHROPIC_DEFAULT_CHAT_MODEL
                 : d.chatModel,
         };
       });
@@ -716,7 +719,7 @@ export function AiSection({
                 : draft.providerKind === "xai_grok_build"
                   ? "grok-3"
                   : draft.providerKind === "anthropic"
-                    ? "claude-sonnet-4-20250514"
+                    ? ANTHROPIC_DEFAULT_CHAT_MODEL
                     : "provider/model"
             }
             list={
