@@ -126,6 +126,7 @@ printf '%-8s %-8s %-14s %-9s %-9s %-9s %-8s %s\n' shard result units passed fail
 printf '%s\n' "-------------------------------------------------------------------------------------------"
 
 : >"$tmp/units-seen"
+: >"$tmp/checkpoints-seen"
 total_passed=0
 total_failed=0
 total_ignored=0
@@ -135,9 +136,19 @@ while [ "$i" -le "$SHARDS" ]; do
   matches=$(awk -F'\t' -v want="$i" '$1 == want { print $2 }' "$tmp/index")
   count=$(printf '%s' "$matches" | grep -c . || true)
   if [ "$count" -eq 0 ]; then
-    printf '%-8s %-8s %s\n' "$i" MISSING \
-      "no artifact - shard job never uploaded a result (lost runner, cancellation, or setup failure)"
-    fail "shard $i/$SHARDS produced no result; the suite did not run to completion"
+    checkpoint="$DIR/rust-ubuntu-shard-$i-checkpoint/checkpoint.json"
+    if checkpoint_info=$(jq -er --argjson shard "$i" --argjson shards "$SHARDS" '
+        select(.shard == $shard and .shards == $shards)
+        | select((.units | type) == "array" and (.units | length) > 0)
+        | "cache: \(.cache_state // "unknown"); planned units: \(.units | join(", "))"
+      ' "$checkpoint" 2>/dev/null); then
+      printf '%-8s %-8s %s\n' "$i" CHECKPOINT "$checkpoint_info"
+      printf '%s\n' "$i" >>"$tmp/checkpoints-seen"
+      fail "shard $i/$SHARDS uploaded a checkpoint but no result; completion is unknown"
+    else
+      printf '%-8s %-8s %s\n' "$i" MISSING "no result or checkpoint (never started or lost before upload)"
+      fail "shard $i/$SHARDS produced no result; the suite did not run to completion"
+    fi
     i=$((i + 1))
     continue
   fi
@@ -160,15 +171,20 @@ while [ "$i" -le "$SHARDS" ]; do
   cache=$(jq -r '.cache_state // "unknown"' "$file")
   printf '%-8s %-8s %-14s %-9s %-9s %-9s %-8s %s\n' "$i" "$status" "$ufin/$utot" "$p" "$f" "$ig" "$cache" "$secs"
 
+  inflight=$(jq -r '.in_flight // empty' "$file")
   case $status in
     pass) ;;
     timeout)
-      inflight=$(jq -r '.in_flight // empty' "$file")
       reason=$(jq -r '.termination // "step deadline"' "$file")
       fail "shard $i/$SHARDS timed out ($reason)${inflight:+; in flight: $inflight}"
       ;;
+    not-started)
+      fail "shard $i/$SHARDS never started the test runner"
+      ;;
+    cancelled)
+      fail "shard $i/$SHARDS was cancelled${inflight:+; in flight: $inflight}"
+      ;;
     incomplete | running)
-      inflight=$(jq -r '.in_flight // empty' "$file")
       fail "shard $i/$SHARDS reported '$status' (cancelled, timed out, or lost runner)${inflight:+; in flight: $inflight}"
       ;;
     *)
@@ -176,6 +192,10 @@ while [ "$i" -le "$SHARDS" ]; do
       fail "shard $i/$SHARDS reported '$status'${failed_units:+ (failed units: $failed_units)}"
       ;;
   esac
+  if [ "$status" != pass ]; then
+    last_command=$(jq -r '.last_completed_command // empty' "$file")
+    [ -z "$last_command" ] || printf '  last completed command: %s\n' "$last_command"
+  fi
   [ "$ufin" = "$utot" ] ||
     fail "shard $i/$SHARDS stopped after $ufin of $utot units"
   [ "$declared" = "$SHARDS" ] ||
@@ -203,8 +223,8 @@ extra=$(LC_ALL=C comm -13 "$tmp/expected.sorted" "$tmp/seen.sorted")
 dupes=$(uniq -d "$tmp/seen.sorted")
 
 if [ -n "$missing" ]; then
-  fail "$(printf '%s\n' "$missing" | grep -c .) test unit(s) were never run by any shard"
-  printf '  never run: %s\n' $missing >&2
+  fail "$(printf '%s\n' "$missing" | grep -c .) test unit(s) have no shard result"
+  printf '  no result for: %s\n' $missing >&2
 fi
 if [ -n "$extra" ]; then
   fail "shards reported test unit(s) that are not in the workspace plan"
@@ -236,8 +256,10 @@ if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
       file=$(awk -F'\t' -v want="$i" '$1 == want { print $2 }' "$tmp/index" | head -n 1)
       if [ -n "$file" ]; then
         jq -r '"| \(.shard) | \(.status) | \(.units_finished)/\(.units_total) | \(.tests_passed) | \(.tests_failed) | \(.tests_ignored) | \(.cache_state // "unknown") | \(.seconds) |"' "$file"
+      elif grep -qx "$i" "$tmp/checkpoints-seen"; then
+        echo "| $i | **checkpoint only** | - | - | - | - | - | - |"
       else
-        echo "| $i | **missing** | - | - | - | - | - |"
+        echo "| $i | **missing** | - | - | - | - | - | - |"
       fi
       i=$((i + 1))
     done

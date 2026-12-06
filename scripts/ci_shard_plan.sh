@@ -274,11 +274,20 @@ verify() {
   # 3. Every shard index in 1..N must own at least one unit.
   i=1
   while [ "$i" -le "$shards" ]; do
-    n=$(awk -F'\t' -v want="$i" '$1 == want { c++ } END { print c + 0 }' "$tmp/plan")
+    assigned=$(awk -F'\t' -v want="$i" '$1 == want { print $2 }' "$tmp/plan")
+    n=$(printf '%s\n' "$assigned" | awk 'NF { c++ } END { print c + 0 }')
     if [ "$n" -eq 0 ]; then
       echo "error: shard $i is empty; reduce the shard count" >&2
       failures=$((failures + 1))
     fi
+    # #898 reported these lib slices exhausting the runner budget. The plan
+    # must be safe to admit before cache restore, which can miss on any run.
+    case $assigned in
+      cd-core/lib/other | cd-core/lib/control | cd-core/lib/policy)
+        echo "error: shard $i plans $assigned as a lone cold isolate; it can exceed the 45-minute budget" >&2
+        failures=$((failures + 1))
+        ;;
+    esac
     echo "  shard $i/$shards: $n units"
     i=$((i + 1))
   done
@@ -402,10 +411,14 @@ done
 case $cmd in
   units) units ;;
   base-units) base_units ;;
-  plan) plan "$(shard_count "$shards_opt" "$os_opt")" ;;
+  plan)
+    shards=$(shard_count "$shards_opt" "$os_opt")
+    plan "$shards"
+    ;;
   shard)
     [ -n "$positional" ] || die "shard needs an index, e.g. 'shard 2 --shards 4'"
-    shard "$positional" "$(shard_count "$shards_opt" "$os_opt")"
+    shards=$(shard_count "$shards_opt" "$os_opt")
+    shard "$positional" "$shards"
     ;;
   args)
     [ -n "$positional" ] || die "args needs a unit id, e.g. 'args cd-core/test/golden_retrieval'"
@@ -415,7 +428,10 @@ case $cmd in
     [ -n "$positional" ] || die "compile-args needs a unit id"
     compile_args_for "$positional"
     ;;
-  verify) verify "$(shard_count "$shards_opt" "$os_opt")" ;;
+  verify)
+    shards=$(shard_count "$shards_opt" "$os_opt")
+    verify "$shards"
+    ;;
   -h | --help | help)
     usage
     ;;
