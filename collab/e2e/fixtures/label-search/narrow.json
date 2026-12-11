@@ -1,0 +1,62 @@
+{
+  "accounts": {
+    "alice": { "username": "alice", "role": "contributor" },
+    "bob": { "username": "bob", "role": "contributor" },
+    "admin": { "username": "label-admin", "role": "admin" },
+    "viewer": { "username": "label-viewer", "role": null },
+    "privateReader": { "username": "label-private-reader", "role": "viewer", "grants": ["evidence:private:read"] }
+  },
+  "cases": [
+    {
+      "name": "A", "title": "Synthetic A disk pressure", "timeSlot": 0,
+      "members": ["alice", "privateReader"],
+      "labels": [{ "label": "disk-full", "files": [1, 2] }],
+      "expectedLabels": { "member": ["disk-full"], "privateReader": ["disk-full"] }
+    },
+    {
+      "name": "B", "title": "Synthetic B disk variant", "timeSlot": 1,
+      "members": ["alice", "privateReader"],
+      "labels": [{ "label": "Disk-full", "files": [1] }],
+      "expectedLabels": { "member": ["Disk-full"], "privateReader": ["Disk-full"] }
+    },
+    {
+      "name": "C", "title": "Synthetic C network review", "timeSlot": 2,
+      "members": ["alice", "privateReader"],
+      "labels": [{ "label": "réseau", "files": [1] }],
+      "expectedLabels": { "member": ["réseau"], "privateReader": ["réseau"] }
+    },
+    {
+      "name": "D", "title": "Synthetic D rare alert", "timeSlot": 3,
+      "members": ["alice", "bob", "privateReader"],
+      "labels": [{ "label": "rare-label", "files": [1] }],
+      "expectedLabels": { "member": ["rare-label"], "privateReader": ["rare-label"] }
+    },
+    {
+      "name": "E", "title": "Synthetic E private logs", "timeSlot": 3,
+      "members": ["alice", "bob", "privateReader"], "privateFiles": [2],
+      "labels": [
+        { "label": "hidden-only", "files": [1], "privacyClass": "owner_only" },
+        { "label": "hidden-only", "files": [2] }
+      ],
+      "expectedLabels": { "member": [], "privateReader": ["hidden-only"] }
+    },
+    {
+      "name": "F", "title": "Synthetic F recurring disk pressure", "timeSlot": 4,
+      "members": ["alice", "bob", "privateReader"],
+      "labels": [{ "label": "disk-full", "files": [1], "operations": ["add", "remove", "add"] }],
+      "expectedLabels": { "member": ["disk-full"], "privateReader": ["disk-full"] }
+    },
+    {
+      "name": "G", "title": "Synthetic G cleared alert", "timeSlot": 5,
+      "members": ["bob", "privateReader"],
+      "labels": [{ "label": "removed-only", "files": [1], "operations": ["add", "remove"] }],
+      "expectedLabels": { "member": [], "privateReader": [] }
+    },
+    {
+      "name": "H", "title": "Synthetic H archived disk pressure", "timeSlot": 6,
+      "members": ["bob", "privateReader"], "archived": true,
+      "labels": [{ "label": "disk-full", "files": [1] }],
+      "expectedLabels": { "member": ["disk-full"], "privateReader": ["disk-full"] }
+    }
+  ]
+}
