@@ -13,7 +13,7 @@ export const meta = {
   baseCommit: "9eb5c68d999f87de94a9e5afd04c432d962e3f5c",
   updated: "2026-12-11",
   // One sentence at the top of the page: what happens next, and who acts.
-  ask: "Next step is yours: say go and Claude reviews and merges the W0 gate PRs, then lands the contract and UI reference.",
+  ask: "W1A, W1B and W1C went to Codex early, from codex-wave-1.html. W1D waits for the contract (CL-1). Say go on W0 and Claude reviews and merges the gate PRs, then lands the contract and UI reference.",
 };
 
 // Badge vocabulary. Keep keys stable: stories reference them.
@@ -162,13 +162,13 @@ export const stories = [
 
   // ---------------- W1 (Codex) ----------------
   {
-    id: "W1A", wave: "W1", lane: "data", owner: "codex", status: "gated", issue: 1213, slug: "label-history-read",
+    id: "W1A", wave: "W1", lane: "data", owner: "codex", status: "sent", issue: 1213, slug: "label-history-read",
     title: "Batched visible label-history read on every case store",
     deps: ["CL-0"],
     prTitle: "Goal 11: batched visible label-history read on case stores",
     goal: "Give the server one batched, privacy-correct way to read current evidence labels for many investigations at once, on the memory store (also used by local SQLite) and on PostgreSQL, so the later label search never loops over cases one by one and never sees hidden labels.",
     readFirst: [
-      "docs/goals/11-CROSS-INVESTIGATION-LABEL-SEARCH.md (CLS-02 and Risks)",
+      "docs/goals/11-CROSS-INVESTIGATION-LABEL-SEARCH.md (CLS-02 and Risks; on branch codex/goal-11-cross-investigation-label-search until #1204 merges)",
       "docs/goals/10-STRUCTURED-EVIDENCE-LABELS.md (privacy section)",
       "collab/contracts/src/evidence-labels.ts (parseEvidenceLabelEvent, projectEvidenceLabels)",
       "collab/server/src/modules/cases/service.ts listArtifactAnnotations (around lines 1724-1741): the visibility rule you must match exactly",
@@ -209,13 +209,13 @@ It applies exactly the rule in CaseService.listArtifactAnnotations (owner_only a
     ],
   },
   {
-    id: "W1B", wave: "W1", lane: "recon", owner: "codex", status: "gated", issue: 1214, slug: "reconcile-slice-d",
+    id: "W1B", wave: "W1", lane: "recon", owner: "codex", status: "sent", issue: 1214, slug: "reconcile-slice-d",
     title: "Issue reconciliation slice D: epics, CI and release meta",
     deps: ["CL-0"],
     prTitle: "Issue reconciliation 2026-12: slice D (epics, CI, meta)",
     goal: "Tell the owner, for each open epic and meta issue below, whether it can close, must stay open or needs rewriting, using the merged slice A-C verdicts for child issues instead of re-auditing them.",
     readFirst: [
-      "docs/audits/issue-reconciliation-2026-12/slice-a-log-ui.md, slice-b-log-core.md, slice-c-chat-providers.md (merged in W0; use their verdicts for children)",
+      "docs/audits/issue-reconciliation-2026-12/slice-a-log-ui.md, slice-b-log-core.md, slice-c-chat-providers.md (from main once merged, otherwise from their PR branches; use their verdicts for children)",
       "docs/design/WAR_ROOM_CONTINUOUS_DELIVERY_BACKLOG.md (current product shape)",
       ".github/workflows/gui-accept.yml and .github/workflows/ci.yml (for #899)",
     ],
@@ -240,13 +240,13 @@ Output: the one Markdown file, with a summary table (issue, title, kind, verdict
     ],
   },
   {
-    id: "W1C", wave: "W1", lane: "qa", owner: "codex", status: "gated", issue: 1215, slug: "label-search-fixtures",
+    id: "W1C", wave: "W1", lane: "qa", owner: "codex", status: "sent", issue: 1215, slug: "label-search-fixtures",
     title: "Synthetic wide-collection label fixture and cost harness",
     deps: ["CL-0"],
     prTitle: "Goal 11: synthetic label-search fixture and query-cost harness",
     goal: "Build one deterministic synthetic fixture of many investigations with evidence labels, reusable by server tests, the later query-cost measurement and the later browser journey, so every Goal 11 story proves itself against the same data.",
     readFirst: [
-      "docs/goals/11-CROSS-INVESTIGATION-LABEL-SEARCH.md (Risks, Qualification and receipt)",
+      "docs/goals/11-CROSS-INVESTIGATION-LABEL-SEARCH.md (Risks, Qualification and receipt; on branch codex/goal-11-cross-investigation-label-search until #1204 merges)",
       "collab/server/src/modules/cases/evidence-labels.test.ts (how labels are written through the service today)",
       "collab/server/src/modules/cases/collection-query.http.test.ts (sessions, members, admins, archived cases)",
       "collab/e2e/fixtures/ and collab/e2e/specs/44-structured-evidence-labels.spec.ts (how e2e seeds data)",
@@ -454,5 +454,23 @@ Do not mount the component in any strategy yet (W3A does that).`,
     deps: ["CL-3"],
     summary: "The next backlog candidate after Goal 11. A proposal only, for your selection. No issue filed until you want it.",
     noIssue: true,
+  },
+];
+
+// Single-file batches to hand to Codex. Build one with:
+//   node build.mjs --codex <id> <output.html>
+export const codexBatches = [
+  {
+    id: "W1-now",
+    title: "Codex wave 1: three stories to run in parallel",
+    stories: ["W1A", "W1B", "W1C"],
+    gateLine: "Start now. These three stories don't depend on each other and own disjoint files, so run them in parallel as three separate tasks, each with its own branch and draft PR.",
+    preface: [
+      "Run W1A, W1B and W1C as three separate Codex tasks. Each section below is complete on its own: the house rules, then the story.",
+      "Some files these prompts cite are still on open PR branches, not yet on main. Read them from the branch with git show, and do not merge or cherry-pick those branches into yours:",
+      "- docs/goals/11-CROSS-INVESTIGATION-LABEL-SEARCH.md: git fetch origin codex/goal-11-cross-investigation-label-search && git show origin/codex/goal-11-cross-investigation-label-search:docs/goals/11-CROSS-INVESTIGATION-LABEL-SEARCH.md",
+      "- docs/audits/issue-reconciliation-2026-12/slice-a-log-ui.md, slice-b-log-core.md and slice-c-chat-providers.md: on branches codex/issue-reconciliation-2026-12-slice-a, -slice-b and -slice-c. Read each with git show origin/<branch>:<path>. Their verdicts are not yet reviewed, so W1B must cite the slice file and verdict it relied on for each child issue.",
+      "W1D (runtime gateway) is deliberately not in this file. It needs a contract that Claude has not landed yet.",
+    ],
   },
 ];

@@ -32,7 +32,7 @@ function houseRulesText() {
   return P.houseRules.replace("{{OWNERSHIP}}", table);
 }
 
-function promptText(s) {
+function promptText(s, gateLine) {
   const w = waveOf.get(s.wave);
   const lines = [
     houseRulesText(),
@@ -41,7 +41,7 @@ function promptText(s) {
     `Issue: ${REPO}/issues/${s.issue} (epic #${P.meta.epic})`,
     `Branch: ${branchOf(s)}`,
     `Pull request: one draft PR into ${P.meta.base}, titled "${s.prTitle}"`,
-    `Wave ${s.wave} (${w.name}). Its gate is already met when you receive this: ${w.gate}`,
+    gateLine ? `Wave ${s.wave} (${w.name}). ${gateLine}` : `Wave ${s.wave} (${w.name}). Its gate is already met when you receive this: ${w.gate}`,
     `Merged dependencies: ${s.deps.map(ref).join(", ")}`,
     "",
     "GOAL",
@@ -259,8 +259,33 @@ for(const b of document.querySelectorAll(".copy")){b.addEventListener("click",as
 `;
 }
 
+function codexFile(batch) {
+  const items = batch.stories.map((id) => byId.get(id));
+  for (const s of items) if (!s?.goal) throw new Error(`${batch.id}: no written prompt for ${s?.id}`);
+  const sections = items.map((s) => `<section id="${esc(s.id)}"><h2>${esc(s.id)}: ${esc(s.title)}</h2><p>Issue <a href="${REPO}/issues/${s.issue}">#${s.issue}</a> · branch <code>${esc(branchOf(s))}</code></p><pre>${esc(promptText(s, batch.gateLine))}</pre></section>`).join("\n<hr>\n");
+  return `<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>${esc(batch.title)}</title>
+<style>body{max-width:960px;margin:0 auto;padding:24px 16px;font:16px/1.55 system-ui,sans-serif}pre{white-space:pre-wrap;overflow-wrap:anywhere;font:13px/1.5 ui-monospace,monospace;background:#f5f5f5;padding:12px;border-radius:6px}code{font-family:ui-monospace,monospace}</style>
+</head><body>
+<h1>${esc(batch.title)}</h1>
+<p>Repository ${esc(P.meta.repo)}, base branch ${esc(P.meta.base)}, epic <a href="${REPO}/issues/${P.meta.epic}">#${P.meta.epic}</a>. Generated ${esc(P.meta.updated)} from ${esc(P.meta.folder)}prompts.mjs.</p>
+<h2>Before you start</h2>
+${batch.preface.map((l) => `<p>${esc(l)}</p>`).join("\n")}
+<p>Stories in this file: ${items.map((s) => `<a href="#${esc(s.id)}">${esc(s.id)}</a>`).join(", ")}.</p>
+<hr>
+${sections}
+</body></html>
+`;
+}
+
 const args = process.argv.slice(2);
-if (args[0] === "--print") {
+if (args[0] === "--codex") {
+  const batch = P.codexBatches.find((b) => b.id === args[1]);
+  if (!batch || !args[2]) { console.error("usage: build.mjs --codex <batch id> <output.html>"); process.exit(1); }
+  writeFileSync(args[2], codexFile(batch));
+  console.log(`wrote ${args[2]}`);
+} else if (args[0] === "--print") {
   const s = byId.get(args[1]);
   if (!s?.goal) { console.error(`No written prompt for ${args[1]}`); process.exit(1); }
   process.stdout.write(promptText(s) + "\n");
