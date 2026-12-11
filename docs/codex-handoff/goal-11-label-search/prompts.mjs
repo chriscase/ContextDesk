@@ -1,0 +1,476 @@
+// Source of truth for the Goal 11 Codex handoff page.
+// Edit this file, then run: node docs/codex-handoff/goal-11-label-search/build.mjs
+// The build writes index.html next to this file. See README.md.
+
+export const meta = {
+  epic: 1210,
+  title: "Goal 11 Codex handoff",
+  goal: "Cross-investigation label search and facets (Goal 11), plus tracker reconciliation slice D",
+  repo: "chriscase/ContextDesk",
+  base: "main",
+  folder: "docs/codex-handoff/goal-11-label-search/",
+  packet: "docs/goals/11-CROSS-INVESTIGATION-LABEL-SEARCH.md",
+  baseCommit: "9eb5c68d999f87de94a9e5afd04c432d962e3f5c",
+  updated: "2026-12-11",
+  // One sentence at the top of the page: what happens next, and who acts.
+  ask: "W1A, W1B and W1C went to Codex early, from codex-wave-1.html. W1D waits for the contract (CL-1). Say go on W0 and Claude reviews and merges the gate PRs, then lands the contract and UI reference.",
+};
+
+// Badge vocabulary. Keep keys stable: stories reference them.
+export const statuses = {
+  gated: { label: "Waiting on gate", tone: "wait" },
+  ready: { label: "Ready to send", tone: "go" },
+  sent: { label: "Sent to Codex", tone: "run" },
+  pr: { label: "PR in review", tone: "run" },
+  merged: { label: "Merged", tone: "done" },
+  mapped: { label: "Mapped, prompt later", tone: "plan" },
+  claude: { label: "Claude's track", tone: "claude" },
+};
+
+export const lanes = [
+  { id: "claude", name: "Claude", note: "contracts, design, review, receipt", color: "#6d28d9" },
+  { id: "data", name: "Server data", note: "case stores, both backends", color: "#0f766e" },
+  { id: "query", name: "Server query", note: "query, cursor, route", color: "#1d4ed8" },
+  { id: "runtime", name: "Web runtime", note: "gateway, scoped controller", color: "#c2410c" },
+  { id: "ui", name: "Web UI", note: "control, strategy mounts", color: "#be123c" },
+  { id: "qa", name: "Evidence and docs", note: "fixtures, browser journey, Help", color: "#4d7c0f" },
+  { id: "recon", name: "Tracker", note: "issue reconciliation", color: "#57534e" },
+];
+
+export const waves = [
+  {
+    id: "W0",
+    name: "Foundations",
+    gate: "Your go-ahead. Then Claude reviews and merges #1204 (Goal 11 packet, marked selected) and slices A-C (#1206, #1207, #1208), and lands the contract (CL-1) and the UI design reference (CL-2).",
+    written: true,
+  },
+  {
+    id: "W1",
+    name: "Read path and client seam",
+    gate: "Everything in W0 merged to main: #1204, #1206, #1207, #1208, CL-1 and CL-2.",
+    written: true,
+  },
+  {
+    id: "W2",
+    name: "Query and control",
+    gate: "W1A, W1C and W1D merged. W1B (tracker) is independent and does not gate W2.",
+    written: true,
+  },
+  {
+    id: "W3",
+    name: "Mount and document",
+    gate: "W2A and W2B merged. Prompts are written after W2 lands, against what actually merged.",
+    written: false,
+  },
+  {
+    id: "W4",
+    name: "Qualify and hand off",
+    gate: "W3A and W3C merged. Prompts are written after W3 lands.",
+    written: false,
+  },
+];
+
+// Files that more than one story might want to touch. Exactly one story owns
+// each. Everyone else reads them but does not change them.
+export const ownership = [
+  ["collab/contracts/src/investigation-label-search.ts, its test, contracts index.ts and package.json exports", "CL-1"],
+  ["docs/goals/11-LABEL-SEARCH-UI.md", "CL-2"],
+  ["collab/server/src/modules/cases/store.ts (CaseStore interface, MemoryCaseStore, PgCaseStore)", "W1A"],
+  ["collab/server/src/modules/cases/label-visibility.ts (new)", "W1A"],
+  ["collab/server/src/db/migrations/034+ (only if W1A proves an index is needed)", "W1A"],
+  ["collab/server/src/modules/cases/label-search.fixtures.ts (new)", "W1C"],
+  ["collab/e2e/fixtures/label-search/ (new)", "W1C"],
+  ["docs/audits/issue-reconciliation-2026-12/slice-d-epics-ci.md", "W1B"],
+  ["collab/web/src/investigations/runtime/gateway.ts, public.ts, types.ts", "W1D"],
+  ["collab/web/src/investigations/runtime/controllers/use-investigation-label-search.ts (new) and controllers/index.ts", "W1D"],
+  ["collab/server/src/modules/cases/collection-cursor.ts", "W2A"],
+  ["collab/server/src/modules/cases/collection-query.ts (server; export keywords only)", "W2A"],
+  ["collab/server/src/modules/cases/label-search-query.ts (new)", "W2A"],
+  ["collab/server/src/modules/cases/routes.ts and service.ts", "W2A"],
+  ["collab/web/src/investigations/strategies/shared/EvidenceLabelSearchControl.tsx (new), shared/index.ts", "W2B"],
+  ["collab/web/src/styles/label-search.css (new)", "W2B"],
+  ["collab/web/src/investigations/strategies/collection-query.ts (web), CollectionDiscoveryFilters.tsx, InvestigationFirstStrategy.tsx, KeystoneStrategy.tsx", "W3A"],
+  ["collab/e2e/specs/45-cross-investigation-label-search.spec.ts (new)", "W4A"],
+  ["docs/help/war-room/war-room-evidence-review.md, docs/design/proven-methods/INVESTIGATION_LOOP.md, docs/design/WAR_ROOM_CONTINUOUS_DELIVERY_BACKLOG.md", "W3C"],
+  ["docs/codex-handoff/**", "Claude"],
+];
+
+export const houseRules = `HOUSE RULES (apply to every story; they override anything softer below)
+
+Repository: chriscase/ContextDesk. Base branch: main.
+Read first and follow: AGENTS.md, docs/AGENT_WORKFLOW.md, docs/ISSUE_HONESTY.md, docs/CLOSE_PROOF.md. The living backlog is docs/design/WAR_ROOM_CONTINUOUS_DELIVERY_BACKLOG.md; docs/BACKLOG_AUDIT.md and docs/ROADMAP.md are stale. The clone may be shallow: run git fetch --unshallow origin before any history search.
+
+1. Branch and PR. Branch from the current origin/main as codex/<issue>-<slug> (the exact name is given in the story). Open exactly one draft PR into main. Title as given in the story. The PR body follows .github/PULL_REQUEST_TEMPLATE.md (Summary, Issue, Checklist, Proof, Residual) and says "Related to #<issue>", never "Fixes": issues close only after review with literal close proof. Do not close, reopen, relabel or comment on any issue or other PR. Do not delete or force-push any branch but your own.
+
+2. Full gates, not focused tests. Before publishing, run all of these from a clean tree and paste the last lines of each into the PR's Proof section:
+   cd collab && npm ci && npm run typecheck && npm run lint && npm test && npm run migrate:dry-run && npm run build
+   cd collab && npm run e2e   (needs Chromium: npx playwright install chromium)
+   node scripts/check_war_room_fixtures.mjs
+   cargo fmt --all -- --check && cargo clippy --workspace --all-targets -- -D warnings && cargo test --workspace
+   cd desktop && npm ci && npm run typecheck && npm run lint && npm run test && npm run build
+   Collab Postgres tests need COLLAB_TEST_ADMIN_URL (see .github/workflows/collab.yml for the exact env). Run focused tests while you work, but the full list above is the bar.
+
+3. Blocked checks. If any check cannot run here (no Postgres, no Chromium, missing system libraries, timeouts), publish the draft PR anyway. In the PR body, list each blocked command, the exact error, and "Unverified locally, relying on hosted CI". Never skip, filter, quarantine or weaken a test to get green, and never mark a blocked check as passed.
+
+4. Locales. This repository has no locale or i18n catalogs today (checked on main 9eb5c68: no locale files are tracked). Put user-facing strings where the neighbouring strings already live. If your branch finds or adds a locale catalog, update every locale file in the same PR.
+
+5. Shared files. Each shared file or module has exactly one owning story (table below). Change only files your story owns or creates. If you need a change in a file another story owns, do not make it: describe the exact change under "Needs from other stories" in the PR body and work around it with a local adapter or test double.
+
+6. Migrations. Migrations live in collab/server/src/db/migrations/ as NNN_name.up.sql and NNN_name.down.sql (033 is the newest on main 9eb5c68). Only a story that owns a migration adds one. Number it after the highest number on origin/main AND after any migration in an open codex/* PR, then fetch main again just before publishing and rename it if something merged in between, so it always sorts after everything already merged. Always ship both up and down files.
+
+7. Honesty. Every claim in the PR cites a file:line, a test name, a commit SHA or pasted command output. If you cannot prove something, write Unverified. Use synthetic data only: no real hostnames, names, keys or tokens. Tests run offline without API keys.
+
+8. Handbook. If the change touches trust boundaries, evidence flow, permissions or investigation state, either update the owning Proven Methods chapter (only if your story owns it) or write "Handbook impact: deferred to W3C" in the PR body.
+
+SHARED FILE OWNERS
+{{OWNERSHIP}}
+`;
+
+export const defaultsTaken = [
+  ["Goal and epics", "Goal 11 cross-investigation label search, as specified in the #1204 decision packet, which you approved on 6 Dec to start after slice D. Slice D reconciliation runs as its own lane in W1 rather than blocking Goal 11, because it only writes one audit file and touches no code."],
+  ["Base branch", "main. Each story is additive and the UI only appears in W3, so main never shows a half-built feature. The repo's integrate/<slug> workflow would cost an extra branch only you can create from your Mac, so I left it out."],
+  ["Folder", "docs/codex-handoff/goal-11-label-search/ holds prompts.mjs (the prompts file), build.mjs (the build script, plain Node with no dependencies) and the generated index.html."],
+  ["Locale files", "The repo has none, so rule 4 says that and requires updating every locale only if one appears."],
+  ["Full suites", "Every story runs the collab, e2e, root Rust and desktop gates. Hosted CI never runs desktop/src-tauri tests, so those are not in the bar."],
+  ["Issues", "One epic plus one issue per story, labelled agent:codex or agent:claude-code. Every PR says Related to, never Fixes. I close issues later with literal proof, one at a time."],
+  ["Claude's track", "Shared foundations (the versioned contract), the design-critical UI reference, review and merge of every wave, the adversarial authorization review and the qualification receipt. This goal has no cross-repo work."],
+  ["Gate", "Codex does nothing until you confirm W0. I don't start reviewing or merging any wave until you say go."],
+  ["Out of scope", "#1205 (#898 CI artifacts) and #1209 (#1106 guides) stay separate. They don't gate this goal and I won't merge them as part of it."],
+];
+
+export const stories = [
+  // ---------------- W0 (Claude) ----------------
+  {
+    id: "CL-0", wave: "W0", lane: "claude", owner: "claude", status: "claude", issue: null,
+    title: "Review and merge the gate PRs",
+    noIssue: true,
+    summary: "Review #1204 and slices A-C (#1206-#1208) in place, mark the Goal 11 packet as selected, fix gaps in one push per PR, merge after green CI.",
+    deps: [],
+  },
+  {
+    id: "CL-1", wave: "W0", lane: "claude", owner: "claude", status: "claude", issue: 1211, key: "contract",
+    title: "Freeze the versioned label-search contract",
+    summary: "collab/contracts/src/investigation-label-search.ts: opt-in query and page V1, parsers, schema IDs, limits, fixtures, subpath export @cd-collab/contracts/investigation-label-search.",
+    deps: ["CL-0"],
+  },
+  {
+    id: "CL-2", wave: "W0", lane: "claude", owner: "claude", status: "claude", issue: 1212, key: "uispec",
+    title: "Write the label search UI design reference",
+    summary: "docs/goals/11-LABEL-SEARCH-UI.md: layout, every state and its copy, keyboard and focus order, test ids, narrow reflow, forced colors.",
+    deps: ["CL-0"],
+  },
+
+  // ---------------- W1 (Codex) ----------------
+  {
+    id: "W1A", wave: "W1", lane: "data", owner: "codex", status: "sent", issue: 1213, slug: "label-history-read",
+    title: "Batched visible label-history read on every case store",
+    deps: ["CL-0"],
+    prTitle: "Goal 11: batched visible label-history read on case stores",
+    goal: "Give the server one batched, privacy-correct way to read current evidence labels for many investigations at once, on the memory store (also used by local SQLite) and on PostgreSQL, so the later label search never loops over cases one by one and never sees hidden labels.",
+    readFirst: [
+      "docs/goals/11-CROSS-INVESTIGATION-LABEL-SEARCH.md (CLS-02 and Risks; on branch codex/goal-11-cross-investigation-label-search until #1204 merges)",
+      "docs/goals/10-STRUCTURED-EVIDENCE-LABELS.md (privacy section)",
+      "collab/contracts/src/evidence-labels.ts (parseEvidenceLabelEvent, projectEvidenceLabels)",
+      "collab/server/src/modules/cases/service.ts listArtifactAnnotations (around lines 1724-1741): the visibility rule you must match exactly",
+      "collab/server/src/modules/cases/store.ts: CaseStore interface (around line 392), MemoryCaseStore.listArtifactAnnotationsByCase (around 875), PgCaseStore.listArtifactAnnotationsByCase (around 1601)",
+      "collab/server/src/db/sqlite.ts (SQLite persists MemoryCaseStore, so it gets the memory implementation)",
+      "collab/server/src/db/migrations/025_artifact_annotations.up.sql and 033_evidence_label_events.up.sql",
+      "collab/server/src/modules/cases/evidence-labels.test.ts (existing backend label fixture)",
+    ],
+    owns: [
+      "collab/server/src/modules/cases/store.ts (add one method to CaseStore and both implementations; change nothing else)",
+      "collab/server/src/modules/cases/label-visibility.ts (new) and label-visibility.test.ts (new)",
+      "collab/server/src/modules/cases/label-history-read.pg.test.ts (new; follow the existing *.pg.test.ts pattern such as coordination.pg.test.ts)",
+      "A migration 034+ only if your measurements show the PostgreSQL read needs an index; see house rule 6",
+    ],
+    spec: `Add to CaseStore:
+
+  listLabelHistoryForCases(caseIds: readonly string[]): Promise<ReadonlyMap<string, readonly CaseLabelHistoryRow[]>>
+
+where CaseLabelHistoryRow = { caseId, artifactId, artifactPrivacyClass, annotationPrivacyClass, labelEvent } and labelEvent is the parsed EvidenceLabelEventV1. Only annotation rows with a label_event are returned, and only rows whose artifact still exists in the same case (an inner join on artifact id and case id). Every requested case id appears in the map, with an empty array when it has no label history. The PostgreSQL implementation is one SQL statement using case_id = ANY($1), not one query per case, and reads no evidence bytes. Order rows by case_id, then label sequence, so results are deterministic.
+
+In label-visibility.ts export a pure function:
+
+  visibleCurrentLabels(rows: readonly CaseLabelHistoryRow[], canReadPrivate: boolean): EvidenceLabelStateV1[]
+
+It applies exactly the rule in CaseService.listArtifactAnnotations (owner_only artifacts and owner_only annotation lanes are dropped unless canReadPrivate) BEFORE calling projectEvidenceLabels from @cd-collab/contracts, so privacy lanes never cancel each other. Do not reimplement the projection.`,
+    acceptance: [
+      "listLabelHistoryForCases exists on CaseStore, MemoryCaseStore and PgCaseStore, and PostgreSQL uses a single statement for any number of case ids (prove it with a test that counts queries or inspects the statement).",
+      "Parity test: for a fixture with several cases, files and privacy lanes, visibleCurrentLabels over the batched rows equals projectEvidenceLabels over CaseService.listArtifactAnnotations for every case, for both canReadPrivate=true and false, on the memory store and on disposable PostgreSQL.",
+      "Fixture includes add, remove and re-add of the same label; the same label on two files in one case; case variants (\"Disk\" and \"disk\") kept separate; a non-ASCII label; an owner_only artifact; an owner_only annotation lane on a public artifact; an annotation whose artifact was deleted.",
+      "A hidden-only label (only in owner_only lanes) produces no row in the non-private projection, and its presence changes nothing else in the non-private output (paired fixtures that differ only in hidden labels give identical output).",
+      "Unknown or empty caseIds return empty arrays and never throw. Malformed stored label_event JSON fails closed the same way the existing asArtifactAnnotation path does.",
+      "Cost note in the PR body: rows read and timing for 200 cases x 20 files x 5 labels on PostgreSQL, with and without any index you add. No migration unless the numbers justify it.",
+    ],
+    done: [
+      "Full gates from house rule 2 run, output pasted; any blocked check listed.",
+      "No file outside the owned list changed (paste git diff --stat origin/main).",
+      "PR body says Related to #{{ISSUE}} and Handbook impact: deferred to W3C.",
+    ],
+  },
+  {
+    id: "W1B", wave: "W1", lane: "recon", owner: "codex", status: "sent", issue: 1214, slug: "reconcile-slice-d",
+    title: "Issue reconciliation slice D: epics, CI and release meta",
+    deps: ["CL-0"],
+    prTitle: "Issue reconciliation 2026-12: slice D (epics, CI, meta)",
+    goal: "Tell the owner, for each open epic and meta issue below, whether it can close, must stay open or needs rewriting, using the merged slice A-C verdicts for child issues instead of re-auditing them.",
+    readFirst: [
+      "docs/audits/issue-reconciliation-2026-12/slice-a-log-ui.md, slice-b-log-core.md, slice-c-chat-providers.md (from main once merged, otherwise from their PR branches; use their verdicts for children)",
+      "docs/design/WAR_ROOM_CONTINUOUS_DELIVERY_BACKLOG.md (current product shape)",
+      ".github/workflows/gui-accept.yml and .github/workflows/ci.yml (for #899)",
+    ],
+    owns: ["docs/audits/issue-reconciliation-2026-12/slice-d-epics-ci.md (new). No other file."],
+    spec: `Issues (this slice only): #91 #99 #275 #290 #292 #353 #363 #467 #480 #496 #511 #525 #722 #731 #826 #845 #861 #862 #876 #883 #895 #899 #900
+
+For each issue read the body and every comment (gh api repos/chriscase/ContextDesk/issues/N and .../comments). For each epic, list its children (from the body and linked issues), each child's open or closed state and its slice A-C verdict, then recommend one of: KEEP-OPEN (open P0 or P1 children remain), READY-TO-CLOSE (all children closed or DONE-ON-MAIN, with proof), SPLIT/REWRITE (scope no longer matches the product in the living backlog; propose new wording).
+
+Known leads to verify, not assume: #895 is the August branch inventory, superseded by the December cleanup that deleted 46 branches (47 retained remain by written policy). #899 asks for path filters and a nightly gui-accept; main has a cron in gui-accept.yml and a changed-path classifier in ci.yml, so check each checkbox. #900's last comment says the code reached main through #945 and only current-main CI evidence is missing: find that evidence or name the run that would provide it. #525 is an owner action and stays with Chris.
+
+Output: the one Markdown file, with a summary table (issue, title, kind, verdict, evidence, what is left) then one section per issue. Every READY-TO-CLOSE section includes a ready-to-paste draft close comment meeting docs/CLOSE_PROOF.md (a)-(d).`,
+    acceptance: [
+      "Every listed issue has exactly one verdict and cited evidence. No issue outside the list is touched.",
+      "Each READY-TO-CLOSE verdict cites SHAs reachable from main (git merge-base --is-ancestor output pasted) and the child verdicts it relies on.",
+      "No code changes. The PR adds only the one Markdown file.",
+      "PR body lists the count per verdict.",
+    ],
+    done: [
+      "Full gates from house rule 2 run, output pasted; any blocked check listed. (This is a docs-only change, but the bar is the same.)",
+      "git diff --stat origin/main shows exactly one file.",
+      "PR body says Related to #{{ISSUE}}.",
+    ],
+  },
+  {
+    id: "W1C", wave: "W1", lane: "qa", owner: "codex", status: "sent", issue: 1215, slug: "label-search-fixtures",
+    title: "Synthetic wide-collection label fixture and cost harness",
+    deps: ["CL-0"],
+    prTitle: "Goal 11: synthetic label-search fixture and query-cost harness",
+    goal: "Build one deterministic synthetic fixture of many investigations with evidence labels, reusable by server tests, the later query-cost measurement and the later browser journey, so every Goal 11 story proves itself against the same data.",
+    readFirst: [
+      "docs/goals/11-CROSS-INVESTIGATION-LABEL-SEARCH.md (Risks, Qualification and receipt; on branch codex/goal-11-cross-investigation-label-search until #1204 merges)",
+      "collab/server/src/modules/cases/evidence-labels.test.ts (how labels are written through the service today)",
+      "collab/server/src/modules/cases/collection-query.http.test.ts (sessions, members, admins, archived cases)",
+      "collab/e2e/fixtures/ and collab/e2e/specs/44-structured-evidence-labels.spec.ts (how e2e seeds data)",
+    ],
+    owns: [
+      "collab/server/src/modules/cases/label-search.fixtures.ts (new) and label-search.fixtures.test.ts (new)",
+      "collab/server/scripts/label-search-cost.mjs (new; a measurement script, not part of npm test)",
+      "collab/e2e/fixtures/label-search/ (new directory)",
+    ],
+    spec: `label-search.fixtures.ts exports seedLabelSearchFixture(service, options) that writes ONLY through existing CaseService methods (create case, add participant, upload or register artifact, add label annotations) so it exercises the real write path, and returns a manifest describing what it wrote. Options: caseCount, filesPerCase, a seed for deterministic ids and timestamps, and a "shape" of "narrow" (about 8 cases, hand-written for tests) or "wide" (generated; default 500 cases).
+
+The narrow shape must contain, with names in the manifest: two accounts (alice member of cases A-F, bob member of D-H), one admin, one viewer without investigation:read, one private reader (evidence:private:read); labels "disk-full", "Disk-full" (case variant), "réseau" (non-ASCII), "rare-label" on exactly one case; a label only present in owner_only lanes ("hidden-only"); the same label on two files in one case; a removed then re-added label; a label removed and not re-added; one archived case carrying "disk-full"; two cases with identical createdAt to test tie order.
+
+The wide shape spreads a common label over about 60% of cases and a rare label over 3 cases, with 40 distinct labels overall so the 32-bucket facet cap is exceeded.
+
+label-search-cost.mjs seeds the wide shape on a disposable PostgreSQL (COLLAB_TEST_ADMIN_URL) and prints rows and timings for the existing listCollectionPage call as a baseline; W2A extends it later.
+
+collab/e2e/fixtures/label-search/ holds the narrow shape as data the e2e harness can seed, following the existing e2e fixture pattern. Synthetic names and hosts only.`,
+    acceptance: [
+      "seedLabelSearchFixture is deterministic: two runs with the same seed produce identical manifests (test).",
+      "A test seeds the narrow shape and asserts, through the existing CaseService.listArtifactAnnotations plus projectEvidenceLabels, that each named case carries exactly the labels the manifest says for both a private reader and a non-private member.",
+      "The wide shape exceeds 32 distinct labels and the manifest records the expected per-label investigation counts.",
+      "label-search-cost.mjs runs against disposable PostgreSQL and prints case count, row count and timing; its output is pasted in the PR.",
+      "The fixture writes nothing outside existing service methods and adds no new production code paths.",
+    ],
+    done: [
+      "Full gates from house rule 2 run, output pasted; any blocked check listed.",
+      "No file outside the owned list changed.",
+      "PR body says Related to #{{ISSUE}}.",
+    ],
+  },
+  {
+    id: "W1D", wave: "W1", lane: "runtime", owner: "codex", status: "gated", issue: 1216, slug: "label-search-runtime",
+    title: "Runtime gateway and scoped controller for label search",
+    deps: ["CL-1"],
+    prTitle: "Goal 11: runtime gateway and scoped label-search controller",
+    goal: "Give the web app a protected, fail-closed way to request label search pages and a controller hook that keeps results strictly inside the current identity and query scope, ready for the control component in W2.",
+    readFirst: [
+      "docs/goals/11-CROSS-INVESTIGATION-LABEL-SEARCH.md (CLS-03, CLS-04)",
+      "docs/goals/04-ACTIVITY-CENTER-SCOPE-SAFETY.md (first-render concealment; the precedent to copy)",
+      "collab/contracts/src/investigation-label-search.ts (CL-1; the contract is authoritative: if any name in this prompt differs, follow the file)",
+      "collab/web/src/investigations/runtime/gateway.ts: InvestigationCollectionQueryGateway (around line 316), the optional-method resolver (around 1815) and the HTTP collection request (around 1913-1968)",
+      "collab/web/src/overview/use-activity-center.ts and use-activity-center.test.tsx (abort, fence, restart once, dedupe, first-render concealment)",
+      "collab/web/src/investigations/runtime/controllers/use-investigation-operations-queue.ts (nearest controller precedent inside runtime)",
+      "collab/web/src/app-location.ts (shareable location boundary: label text must never reach it)",
+    ],
+    owns: [
+      "collab/web/src/investigations/runtime/gateway.ts, public.ts and types.ts (additions only)",
+      "collab/web/src/investigations/runtime/controllers/use-investigation-label-search.ts (new), its test, and controllers/index.ts",
+      "collab/web/src/investigations/runtime/testkit/ (additions only, for a label-search gateway double)",
+    ],
+    spec: `Gateway: add an optional InvestigationLabelSearchGateway with searchInvestigationLabels(query: InvestigationLabelSearchQueryInput, options: GatewayRequestOptions): Promise<GatewayResult<InvestigationLabelSearchPageV1>>, and a resolver that fails closed (returns an explicit unsupported result, never falls back to the ordinary collection list) when a gateway lacks the method. The HTTP implementation sends POST /api/cases/label-search with a JSON body built only from the contract's parser, same credentials and CSRF handling as the existing POST calls, and parses the response with the CL-1 page parser. A 400 with error malformed_cursor or stale_cursor maps to the same typed cursor failure the collection gateway uses (classifyCollectionCursorFailure, around line 741). Label text never goes into a URL, a query string, console output, or any storage API.
+
+Controller: useInvestigationLabelSearch({ scopeKey, enabled, canRead, query }) returns a discriminated state: idle | loading | ready(items, labelFacet, hasMore, hiddenArchivedCount) | empty | denied | invalid | malformed | transport-failure, plus loadMore() and retry(). Rules, each with a test:
+- canRead false or enabled false: zero gateway calls.
+- On scopeKey (identity, authority, private-read) or query change, the FIRST render after the change already shows no previous rows, labels, counts, cursor, error or actions, before any passive effect runs.
+- In-flight requests are aborted and late results are ignored, including the A to B to A case and retained loadMore handlers from an old scope.
+- A stale or malformed continuation discards appended rows, facets and cursor and restarts at page one exactly once for the still-current query; a second failure surfaces as an error, not a loop.
+- Appended pages are de-duplicated by case id.
+- A failed refresh drops label results (no stale rows kept) and offers retry.
+
+No UI in this story. Use the activity-center controller as the model; do not import from overview/.`,
+    acceptance: [
+      "Gateway double in testkit plus tests for the HTTP adapter: request method, path, JSON body, no label text in the URL, no-store response accepted, both cursor errors classified.",
+      "Resolver test: a gateway without the method yields the explicit unsupported result and makes no request.",
+      "Mounted controller tests (React Testing Library, as in use-activity-center.test.tsx) for every rule in the spec, including first-render concealment on identity change and A to B to A.",
+      "Behavioral guard tests: temporarily removing the scope fence or the concealment makes at least one test fail (describe how you checked in the PR).",
+      "Public exports added to runtime/public.ts and covered by public.test.ts.",
+    ],
+    done: [
+      "Full gates from house rule 2 run, output pasted; any blocked check listed.",
+      "No file outside the owned list changed.",
+      "PR body says Related to #{{ISSUE}} and Handbook impact: deferred to W3C.",
+    ],
+  },
+
+  // ---------------- W2 (Codex) ----------------
+  {
+    id: "W2A", wave: "W2", lane: "query", owner: "codex", status: "gated", issue: 1217, slug: "label-search-query",
+    title: "Server label search query, cursor purpose and protected route",
+    deps: ["W1A", "W1C", "CL-1"],
+    prTitle: "Goal 11: server label search query, cursor and protected route",
+    goal: "Serve POST /api/cases/label-search: exact label match and per-investigation label facets over the caller's authorized view, with bound continuation cursors, so the web control in W3 has a trustworthy server answer.",
+    readFirst: [
+      "docs/goals/11-CROSS-INVESTIGATION-LABEL-SEARCH.md (all of CLS-01 to CLS-03, Risks, Qualification)",
+      "collab/contracts/src/investigation-label-search.ts (CL-1, authoritative)",
+      "collab/server/src/modules/cases/collection-query.ts (buildInvestigationCollectionPage, matchesFilters, admitsArchived, compareRecordingOrder, comesAfterCursor)",
+      "collab/server/src/modules/cases/collection-cursor.ts (HMAC purpose binding)",
+      "collab/server/src/modules/cases/routes.ts GET /api/cases (around line 795) and the annotation read route (around 1786-1796)",
+      "collab/server/src/modules/cases/service.ts listCollectionPage (around 818-835)",
+      "collab/server/src/modules/cases/label-visibility.ts and store.ts listLabelHistoryForCases (W1A, merged)",
+      "collab/server/src/modules/cases/label-search.fixtures.ts (W1C, merged)",
+      "collab/server/src/modules/activity/service.ts (around 180-294: authorized page and reauthorize-before-open precedent)",
+    ],
+    owns: [
+      "collab/server/src/modules/cases/label-search-query.ts (new) and label-search-query.test.ts (new)",
+      "collab/server/src/modules/cases/collection-cursor.ts (add a new purpose and binding; do not change existing purposes)",
+      "collab/server/src/modules/cases/collection-query.ts (add export keywords to existing pure helpers only)",
+      "collab/server/src/modules/cases/routes.ts and service.ts (one new route and one new service method)",
+      "collab/server/src/modules/cases/label-search.http.test.ts (new)",
+      "collab/server/scripts/label-search-cost.mjs (extend the W1C script)",
+    ],
+    spec: `Route: POST /api/cases/label-search. Resolve the session; without investigation:read return 403 before any label data is read. Parse the body with the CL-1 query parser (400 invalid_query on violation). Respond with cache-control: no-store. Never log the body or label text.
+
+Service: listLabelSearchPage(actor, isAdmin, canReadPrivate, query). Inside one consistent read (use the store's existing transaction or snapshot helper if it has one, such as runWithCaseQueryable; if PostgreSQL needs REPEATABLE READ to make the case list and label read consistent, do it here and say so): list cases, keep only readable ones (member or admin, exactly as listCollectionPage), call listLabelHistoryForCases once for those ids, and compute visibleCurrentLabels per case with canReadPrivate.
+
+Query builder in label-search-query.ts:
+- Apply every ordinary collection filter and archive admission exactly as collection-query.ts does, by importing its pure helpers (matchesFilters, admitsArchived, compareRecordingOrder, comesAfterCursor). You may add export keywords to those helpers in server collection-query.ts; change nothing else in that file.
+- Label facet: for each distinct label, count distinct readable investigations under the other active filters and archive admission, before the selected label and paging apply. One investigation counts once however many files or lanes carry the label. Case variants stay separate. Return at most 32 buckets in exact code-unit order and set capped when more exist. A valid label outside the buckets can still be selected directly.
+- Selected label: keep investigations whose visible current labels include it exactly.
+- Hidden archived count must not be label-specific (CLS-02): compute it the way the ordinary collection does, never from label matches in excluded archives.
+- Order createdAt descending then id ascending; default 50, max 100.
+- Cursor: new purpose "investigation-label-search.v1". Bind actor id, isAdmin, canReadPrivate, a digest of the readable case-id set, the query fingerprint (all normalized filters including the exact label, and limit) and the last row's createdAt and id. Keep the fingerprint keyed server-side; no raw label text in the token. Malformed token: 400 malformed_cursor. Any binding mismatch or a missing anchor: 400 stale_cursor.`,
+    acceptance: [
+      "CLS-01: exact, case-sensitive match; distinct-investigation counts; 32-bucket cap with capped flag; direct lookup outside the buckets; counts computed before the selected label and page limit (tests on the W1C narrow and wide shapes).",
+      "CLS-02: synthetic member, non-member, admin, no-read and private-reader sessions. Denied sessions read no label data (assert the store method is never called). Paired fixtures that differ only in hidden-only labels give byte-identical responses for a non-private reader, including counts, hiddenArchivedCount and cursor presence.",
+      "CLS-03: complete traversal of the wide shape in 50-row pages with no gaps or duplicates; tied createdAt order; wrong-purpose, malformed and tampered tokens rejected; membership revocation or private-read revocation between pages yields stale_cursor.",
+      "Response carries cache-control: no-store; a log-capture test shows no label text in server logs.",
+      "Every test above passes on the memory store and on disposable PostgreSQL.",
+      "Cost evidence: label-search-cost.mjs output for the wide shape with a common and a rare label, pasted in the PR. If complete facets cannot be computed within the bounded read, the response reports the facet as unavailable and the PR says so with numbers.",
+      "Existing GET /api/cases behaviour is unchanged (existing collection tests pass untouched).",
+    ],
+    done: [
+      "Full gates from house rule 2 run, output pasted; any blocked check listed.",
+      "No file outside the owned list changed.",
+      "PR body says Related to #{{ISSUE}} and Handbook impact: deferred to W3C.",
+    ],
+  },
+  {
+    id: "W2B", wave: "W2", lane: "ui", owner: "codex", status: "gated", issue: 1218, slug: "label-search-control",
+    title: "Evidence label search control component",
+    deps: ["W1D", "CL-2"],
+    prTitle: "Goal 11: evidence label search control component",
+    goal: "Build the opt-in label search control exactly as the design reference describes, driven by the W1D controller, as a self-contained shared component that W3 will mount in Investigation First and Keystone.",
+    readFirst: [
+      "docs/goals/11-LABEL-SEARCH-UI.md (CL-2; the design reference is authoritative for layout, copy, states, test ids and keyboard behaviour)",
+      "docs/goals/11-CROSS-INVESTIGATION-LABEL-SEARCH.md (CLS-04)",
+      "collab/web/src/investigations/runtime/controllers/use-investigation-label-search.ts (W1D, merged)",
+      "collab/web/src/investigations/strategies/CollectionDiscoveryFilters.tsx and collab/web/src/styles/collection-discovery.css (visual language to match)",
+      "collab/web/src/investigations/strategies/shared/EvidenceLabelBrowser.tsx (the within-investigation browser; reuse its vocabulary, do not change it)",
+      "AGENTS.md UI quality bar and modular CSS rules",
+    ],
+    owns: [
+      "collab/web/src/investigations/strategies/shared/EvidenceLabelSearchControl.tsx (new) and its test",
+      "collab/web/src/investigations/strategies/shared/index.ts (one export line)",
+      "collab/web/src/styles/label-search.css (new; tokens from existing CSS variables only)",
+    ],
+    spec: `Props: the controller state and actions from useInvestigationLabelSearch, plus onOpenInvestigation(caseId) supplied by the strategy (the shell owns navigation; this component never builds URLs). The component renders the label input, the facet list, the selected-label chip with clear, the result count line, and each state from the design reference: idle, loading, ready, no visible matches, denied, invalid input, malformed response, transport failure (with retry), and the capped-facet note.
+
+Input rules: trim at the control; validate with the contract's parseEvidenceLabel before calling the controller; show the invalid state for rejected text without sending a request. Never write label text to the URL, saved views, localStorage, sessionStorage, console, or analytics.
+
+Accessibility: keyboard reachable in the documented order, visible focus, a polite live region for result counts, labels on every control, works at 390 and 560 pixel widths, forced-colors and prefers-reduced-motion respected.
+
+Do not mount the component in any strategy yet (W3A does that).`,
+    acceptance: [
+      "Component tests cover every state in the design reference, with the documented test ids.",
+      "Typing then pressing Enter, choosing a facet bucket, clearing, and Load more each call the controller exactly once; invalid text makes zero calls.",
+      "A test asserts no label text reaches window.location, history, localStorage or sessionStorage during a full interaction.",
+      "Keyboard order and focus return after clear match the design reference (test).",
+      "CSS uses only existing tokens and semantic class names; no inline style objects.",
+    ],
+    done: [
+      "Full gates from house rule 2 run, output pasted; any blocked check listed.",
+      "No file outside the owned list changed.",
+      "PR body includes real screenshots from the dev server if you can capture them, otherwise says none were captured. Says Related to #{{ISSUE}}.",
+    ],
+  },
+
+  // ---------------- W3 (mapped) ----------------
+  {
+    id: "W3A", wave: "W3", lane: "ui", owner: "codex", status: "mapped", issue: 1219, slug: "label-search-mount",
+    title: "Mount label search in Investigation First and Keystone",
+    deps: ["W2A", "W2B"],
+    summary: "Wire the control into both collection views through the shared adapter, with shell-owned open after reauthorization. War Room, Beacon, Overview and desktop get nothing. Owns collection-query.ts, CollectionDiscoveryFilters.tsx and the two strategy files.",
+  },
+  {
+    id: "W3C", wave: "W3", lane: "qa", owner: "codex", status: "mapped", issue: 1220, slug: "label-search-docs",
+    title: "Help, Proven Methods and backlog for label search",
+    deps: ["W2A", "W2B"],
+    summary: "Update the evidence review Help page, the Investigation Loop handbook chapter and status matrix, and move successor 1 to shipped-pending-receipt in the living backlog.",
+  },
+  {
+    id: "CL-W", wave: "W3", lane: "claude", owner: "claude", status: "claude", issue: 1221,
+    title: "Adversarial authorization and fencing review",
+    deps: ["W2A", "W2B"],
+    summary: "Try to refute authorization-before-aggregation and first-render fencing on main after W2, by removing each gate and confirming a test fails. Findings become fixes in the W3 PRs.",
+  },
+
+  // ---------------- W4 (mapped) ----------------
+  {
+    id: "W4A", wave: "W4", lane: "qa", owner: "codex", status: "mapped", issue: 1222, slug: "label-search-e2e",
+    title: "Built-server Chromium journey for label search",
+    deps: ["W3A"],
+    summary: "Spec 45 on the W1C narrow fixture: select, type, clear, page, open, inspect in both presentations, archived case, second account, private-read switch. Re-run specs 37, 38 and 44.",
+  },
+  {
+    id: "CL-3", wave: "W4", lane: "claude", owner: "claude", status: "claude", issue: 1223,
+    title: "Qualification receipt and hands-on evidence",
+    deps: ["W4A", "W3C"],
+    summary: "Write the Goal 11 receipt with base, tested and merged SHAs, acceptance ledger, hosted run identities, hands-on click path and screenshots, then close issues one at a time with literal proof.",
+  },
+  {
+    id: "W4B", wave: "W4", lane: "recon", owner: "codex", status: "mapped", issue: null, slug: "portable-labels-packet",
+    title: "Decision packet: portable label round-trip",
+    deps: ["CL-3"],
+    summary: "The next backlog candidate after Goal 11. A proposal only, for your selection. No issue filed until you want it.",
+    noIssue: true,
+  },
+];
+
+// Single-file batches to hand to Codex. Build one with:
+//   node build.mjs --codex <id> <output.html>
+export const codexBatches = [
+  {
+    id: "W1-now",
+    title: "Codex wave 1: three stories to run in parallel",
+    stories: ["W1A", "W1B", "W1C"],
+    gateLine: "Start now. These three stories don't depend on each other and own disjoint files, so run them in parallel as three separate tasks, each with its own branch and draft PR.",
+    preface: [
+      "Run W1A, W1B and W1C as three separate Codex tasks. Each section below is complete on its own: the house rules, then the story.",
+      "Some files these prompts cite are still on open PR branches, not yet on main. Read them from the branch with git show, and do not merge or cherry-pick those branches into yours:",
+      "- docs/goals/11-CROSS-INVESTIGATION-LABEL-SEARCH.md: git fetch origin codex/goal-11-cross-investigation-label-search && git show origin/codex/goal-11-cross-investigation-label-search:docs/goals/11-CROSS-INVESTIGATION-LABEL-SEARCH.md",
+      "- docs/audits/issue-reconciliation-2026-12/slice-a-log-ui.md, slice-b-log-core.md and slice-c-chat-providers.md: on branches codex/issue-reconciliation-2026-12-slice-a, -slice-b and -slice-c. Read each with git show origin/<branch>:<path>. Their verdicts are not yet reviewed, so W1B must cite the slice file and verdict it relied on for each child issue.",
+      "W1D (runtime gateway) is deliberately not in this file. It needs a contract that Claude has not landed yet.",
+    ],
+  },
+];
