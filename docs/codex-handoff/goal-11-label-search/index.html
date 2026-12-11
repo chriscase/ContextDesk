@@ -721,7 +721,7 @@ SHARED FILE OWNERS
 <li>Review every Codex PR in place on its own branch. No duplicate or replacement PRs.</li>
 <li>Check the diff against the owners table and flag any shared-file overlap between PRs in the same wave before anything merges.</li>
 <li>Fix gaps in one push per PR, then rerun CI on that branch. Long runs stay in hosted CI.</li>
-<li>Merge only after green CI, in dependency order within the wave, and update this page's badges.</li>
+<li>Apply the <code>ready-for-merge</code> label so the full hosted gates run (AGENTS.md CI run policy), then merge only after they are green, in dependency order within the wave, and update this page's badges.</li>
 <li>Write the next wave's prompts against what actually merged, then wait for your confirmation before the next wave starts.</li>
 </ol></section>
 <section class="wave" id="regen"><h2>Regenerate this page</h2><p>Edit <code>docs/codex-handoff/goal-11-label-search/prompts.mjs</code> (statuses, gates, new prompts), then run <code>node docs/codex-handoff/goal-11-label-search/build.mjs</code>. Use <code>--check</code> to confirm the committed page is current, or <code>--print W1A</code> to print one prompt.</p></section>
