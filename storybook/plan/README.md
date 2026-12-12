@@ -2,7 +2,7 @@
 
 **Start with one local question and one persistent agent.** A new user should be able to open ContextDesk without an account, ask how to request GitHub Copilot, inspect the source and choose whether to remember it. A GrokPtah user should be able to schedule a private daily brief without installing ContextDesk. Each workflow needs to remain useful if the other application is absent.
 
-This is a proposed implementation backlog. The source survey covers [ContextDesk at 9c8ce82](https://github.com/chriscase/ContextDesk/tree/9c8ce8250fadd020123da1874cb7e9e46eb8e1be) and [GrokPtah at ab444e9](https://github.com/chriscase/GrokPtah/tree/ab444e960fd215aff654161fcf3a1168666cc07d). A story tagged **Extend** has relevant code to build on. **New** requires a missing capability. Neither tag indicates how much work is complete. Proposed acceptance tests describe the future products. The Storybook tests exercise synthetic examples.
+The five GitHub epics track the work. Each linked story is an implementation proposal. The source survey covers [ContextDesk at 9c8ce82](https://github.com/chriscase/ContextDesk/tree/9c8ce8250fadd020123da1874cb7e9e46eb8e1be) and [GrokPtah at ab444e9](https://github.com/chriscase/GrokPtah/tree/ab444e960fd215aff654161fcf3a1168666cc07d). A story tagged **Extend** has relevant code to build on. **New** requires a missing capability. Neither tag indicates how much work is complete. Proposed acceptance tests describe the future products. The Storybook tests exercise synthetic examples.
 
 ## Five epics
 
@@ -17,7 +17,15 @@ This is a proposed implementation backlog. The source survey covers [ContextDesk
 
 Open the [Storybook](../README.md) at `#plan`. Select any row to get a shareable fragment such as `#plan/E4-12`. Filter by epic, change type or text. The screen links open real interactive studies. **Stories** in the review strip returns the related work, also addressable as `#plan/screen-builder`. Download a story as Markdown or export the complete graph as JSON. Downloads stay local.
 
-Before scheduling work, match each story to the current issue tracker and release branch. Reuse active work in [ContextDesk sync](https://github.com/chriscase/ContextDesk/issues/287), [shared clients](https://github.com/chriscase/ContextDesk/issues/826), [GrokPtah agent platform](https://github.com/chriscase/GrokPtah/issues/301) and [GrokPtah desktop](https://github.com/chriscase/GrokPtah/issues/308). Story IDs are local planning references. No external issues are created by the gallery.
+### GitHub tracking
+
+- [E1 · Design foundations](https://github.com/chriscase/ContextDesk/issues/1229)
+- [E2 · Desktop and investigations](https://github.com/chriscase/ContextDesk/issues/1230)
+- [E3 · Hosted Spaces and setup](https://github.com/chriscase/ContextDesk/issues/1231)
+- [E4 · Agent operations and builder](https://github.com/chriscase/GrokPtah/issues/633)
+- [E5 · Mobile companion](https://github.com/chriscase/ContextDesk/issues/1232)
+
+Before scheduling work, match each story to the current issue tracker and release branch. Use the [closed sync epic](https://github.com/chriscase/ContextDesk/issues/287) for historical context. Reuse active work in [shared clients](https://github.com/chriscase/ContextDesk/issues/826), [GrokPtah agent platform](https://github.com/chriscase/GrokPtah/issues/301) and [GrokPtah desktop](https://github.com/chriscase/GrokPtah/issues/308). Story IDs are local planning references. No external issues are created by the gallery.
 
 ## Delivery order
 

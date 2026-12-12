@@ -9,6 +9,10 @@
     "typecheck": "tsc --noEmit",
     "preview": "vite preview",
     "test": "npm run build && node tests/flows.mjs && node tests/family.mjs && node tests/operations.mjs && node tests/spaces.mjs && node tests/setup.mjs && node tests/mobile.mjs",
+    "tokens:check": "node scripts/tokens.mjs --check && node --test design/tokens.test.mjs",
+    "references": "npm run build && node scripts/references.mjs && node scripts/reference-index.mjs",
+    "index:references": "node scripts/reference-index.mjs",
+    "handoff:check": "npm run tokens:check && node scripts/reference-index.mjs --check && node art/extract.mjs --check",
     "previews": "npm run build && node tests/previews.mjs && npm run build",
     "format": "prettier --write src tests scripts vite.config.ts index.html",
     "lint": "prettier --check src tests scripts vite.config.ts index.html"

@@ -10,7 +10,7 @@ Paths and issues refer to [ContextDesk](https://github.com/chriscase/ContextDesk
 - **Fit** Extend
 - **Owner** Desktop shell and Tauri host
 - **Depends** E1-01, E1-02, E1-03, E1-05, E1-06
-- **Today** `desktop/src/components/shell/Workspace.tsx` renders pane tabs. `useChatSessions.ts` and `useShellState.ts` in `desktop/src/hooks` manage sessions and navigation. Issues #746 and #692 describe readiness and duplicate navigation.
+- **Today** `desktop/src/components/shell/Workspace.tsx` renders pane tabs. `useChatSessions.ts` and `useShellState.ts` in `desktop/src/hooks` manage sessions and navigation. Issues #539, #746 and #692 cover first chat, readiness and duplicate navigation.
 - **Change** Add Home to the pane registry and map old pane identifiers to one navigation model. Compose a local readiness view from `get_index_status`, cached preflight, session metadata and `list_log_corpora`. Return state, observed time and a recovery destination for each check. Keep per-session drafts. Retain shortcuts and specialist panes including Help, Harvest and investigations.
 - **Acceptance** 1. Empty storage offers setup and local import without a sign-in. 2. A stopped model shows a retry action while history opens. 3. Switching panes mid-turn preserves progress, focus and draft. No probe or external lookup runs just for Home.
 - **Verify** Extend `mainWindowA11y.test.tsx` and mock a stalled index, removed root and stale recent item.

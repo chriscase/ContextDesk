@@ -46,7 +46,7 @@ The phone screens use synthetic fixtures. For production, target React Native wi
 - **Fit** Extend
 - **Owner** Companion storage and ContextDesk sync
 - **Depends** E5-03
-- **Today** `docs/adr/0002-server-authoritative-sync.md` records pending client work under issue #287. `crates/cd-core/src/memory/facade.rs` excludes personal-scope rows from `changes_since`. A private server workspace is a separate, deliberately hosted collection.
+- **Today** `docs/adr/0002-server-authoritative-sync.md` records pending client work. Historical epic #287 is closed. `crates/cd-core/src/memory/facade.rs` excludes personal-scope rows from `changes_since`. A private server workspace is a separate, deliberately hosted collection.
 - **Change** List authorized memberships and paired devices. Partition encrypted caches, drafts, search history and cursors by product, host, account, space and grant revision. Close streams on selection changes and discard late results. Keep personal-scope memory on its original device. Allow only policy-approved cached summaries with expiry, visible freshness and local unlock.
 - **Acceptance** 1. Opening Personal hides work titles, badges, recents and notifications immediately. 2. Selecting another device changes the displayed authority before loading. 3. A revoked membership clears its cache. Offline access ends at the policy deadline. Device-only notes never sync.
 - **Verify** Extend `personal_write_never_in_changes_since` coverage and test races with identical record IDs across two hosts.

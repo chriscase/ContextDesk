@@ -106,7 +106,7 @@ The accepted decision in `docs/adr/0002-server-authoritative-sync.md` and the cu
 - **Fit** Extend
 - **Owner** Rust desktop sync worker and memory storage
 - **Depends** E3-07
-- **Today** `docs/adr/0002-server-authoritative-sync.md` tracks the missing desktop worker under #287. `crates/cd-server/src/main.rs` implements membership and paged changes. `crates/cd-core/src/memory/sqlite_store.rs` implements local storage.
+- **Today** `docs/adr/0002-server-authoritative-sync.md` describes the pending desktop worker. Historical epic #287 is closed. `crates/cd-server/src/main.rs` implements membership and paged changes. `crates/cd-core/src/memory/sqlite_store.rs` implements local storage.
 - **Change** Require both host permission and explicit device opt-in. Store only allowed workspace notes in an encrypted per-profile cache with OS-protected keys. Apply each complete page and its updated_at, rev and id cursor atomically. Preserve supersession links and retractions. Show freshness and the expiry of a host-issued offline lease.
 - **Acceptance** 1. A failed page leaves the previous cursor intact. 2. Reconnecting after a retraction hides the stale note. 3. Expired or unverifiable leases lock cached reads. 4. Raw logs, provider credentials, private conversations and personal memory are absent from sync.
 - **Verify** Replay equal-timestamp pages, crash mid-commit and simulate clock rollback, lost keys and cache deletion.
