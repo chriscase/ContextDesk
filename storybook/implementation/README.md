@@ -4,6 +4,8 @@ The [design gallery](../references/README.md) shows the target. These screenshot
 
 ## Desktop
 
+To explore the checkout incident without installing the desktop host, follow the [browser walkthrough](../../README.md#try-the-demo). Use `npm run demo` in `desktop/` for loopback or `npm run demo:static` for one HTML file. Both use the first-run sample reader and add four direct links to the relevant lines. Run `npm run test:demo` with Chromium to exercise the demo. [Capture instructions](../../docs/media/README.md) cover the sample, Home, the merged timeline and War Room.
+
 On a clean profile choose **Try sample data** to search a checkout incident offline. Follow a citation to the original lines. The sample stays separate from real folders, models, transcripts and memory. **Start on this computer** opens the existing local setup. Configured profiles retain their startup flow.
 
 | First run | Offline passage |

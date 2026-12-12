@@ -114,6 +114,54 @@
       "altRequiredTerms": ["portable", "dry-run", "exact-restore"],
       "dimensions": { "width": 1440, "height": 1000 },
       "reviewedBy": "Agent: Codex · visual review · synthetic only"
+    },
+    {
+      "path": "docs/media/gallery/studio-home.png",
+      "gitBlob": "f85de073bad5d6a89b9a156d56c2fc19e98e8c8c",
+      "sourceSha": "aa8bb5ecb2ce450d34c75394c7341f3c5723c234",
+      "privacyReview": "publishable",
+      "modelInventoryVisible": false,
+      "fixture": "Engineering workspace with fixture host reads and an unsent question",
+      "theme": "Studio dark",
+      "claim": "Studio Home with recent chats and a generic local model label",
+      "altRequiredTerms": ["Studio Home", "recent chats"],
+      "reviewedBy": "Agent: Codex · Model: GPT-6"
+    },
+    {
+      "path": "docs/media/gallery/studio-logs.png",
+      "gitBlob": "98b38a05f8cd5d03763970546b194357d34ba1ae",
+      "sourceSha": "aa8bb5ecb2ce450d34c75394c7341f3c5723c234",
+      "privacyReview": "publishable",
+      "modelInventoryVisible": false,
+      "fixture": "120 synthetic events across gateway.jsonl and payments.log",
+      "theme": "Studio dark",
+      "claim": "Merged Log Explorer comparison with matching trace IDs and a clock warning",
+      "altRequiredTerms": ["Log Explorer", "trace ID"],
+      "reviewedBy": "Agent: Codex · Model: GPT-6"
+    },
+    {
+      "path": "docs/media/gallery/studio-sample.png",
+      "gitBlob": "50c5f344a8e95cf392a0ce30046c077590b382c5",
+      "sourceSha": "aa8bb5ecb2ce450d34c75394c7341f3c5723c234",
+      "privacyReview": "publishable",
+      "modelInventoryVisible": false,
+      "fixture": "Built-in offline checkout sample with three synthetic sources",
+      "theme": "Studio dark",
+      "claim": "Keyword matches and the latency chart in the loopback reader",
+      "altRequiredTerms": ["Offline sample", "latency"],
+      "reviewedBy": "Agent: Codex · Model: GPT-6"
+    },
+    {
+      "path": "docs/media/gallery/studio-war-room.png",
+      "gitBlob": "192dfc9b7be04f03b75c82124f9d7b45aabf5dcc",
+      "sourceSha": "02b26ce5b35ca155aa8eafa2bc8cad8e976c6a7f",
+      "privacyReview": "publishable",
+      "modelInventoryVisible": false,
+      "fixture": "In-memory checkout-timeout case with a public demo administrator",
+      "theme": "Studio dark",
+      "claim": "Studio Situation tab with recorded case activity and open questions",
+      "altRequiredTerms": ["War Room", "timeline"],
+      "reviewedBy": "Agent: Codex · Model: GPT-6"
     }
   ]
 }

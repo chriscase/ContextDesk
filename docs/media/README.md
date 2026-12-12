@@ -1,12 +1,34 @@
 # Public product media
 
-Screenshots referenced by the top-level `README.md` include both native
-packaged-application captures and the loopback synthetic War Room capture
-identified in the ledger below. They communicate visible product behavior;
-they are not proof of provider quality, tool-loop success, universal
-performance, company-data behavior, or owner acceptance.
+## Studio captures in the project README
 
-## Exact app-build capture template
+The [project README](../../README.md) uses four source-built interfaces in dark mode. All names, messages, measurements and case records are examples. The screenshots show visible interactions. They cannot establish model quality or native packaging support.
+
+| Open full size | Surface | Dimensions | App-source SHA |
+| --- | --- | --- | --- |
+| [studio-home.png](gallery/studio-home.png) | Studio Home with recent chats and a generic local model label | 1440 × 1080 PNG | `aa8bb5ecb2ce450d34c75394c7341f3c5723c234` |
+| [studio-logs.png](gallery/studio-logs.png) | Merged Log Explorer comparison with matching trace IDs and a clock warning | 1440 × 956 PNG | `aa8bb5ecb2ce450d34c75394c7341f3c5723c234` |
+| [studio-sample.png](gallery/studio-sample.png) | Keyword matches and the latency chart in the loopback reader | 1440 × 900 PNG | `aa8bb5ecb2ce450d34c75394c7341f3c5723c234` |
+| [studio-war-room.png](gallery/studio-war-room.png) | Studio Situation tab with recorded case activity and open questions | 1440 × 980 PNG | `02b26ce5b35ca155aa8eafa2bc8cad8e976c6a7f` |
+
+To reproduce the first three images, run the following from a checkout of the recorded desktop source with Node 24 and Playwright Chromium installed. Set `CHROMIUM_PATH` to use another Chromium executable. Review each output before copying it into the gallery.
+
+```sh
+cd desktop
+npm ci
+README_SCREENSHOT_DIR=/tmp/contextdesk-captures node --test --test-concurrency=1 scripts/demo-browser.mjs scripts/log-comparison-browser.mjs scripts/studio-browser.mjs
+```
+
+- **Home** renders the desktop React shell against synthetic host reads. The local model label is generic and the Copilot question remains unsent.
+- **Log Explorer** uses two synthetic lanes with 120 events. The test checks the matching trace ID, the interval and the clock warning before capture.
+- **Sample** runs the loopback demo and searches the bundled checkout records without a model or native bridge.
+- **War Room** reuses the exact [Studio gallery image](../../storybook/implementation/case.png) from the public synthetic case. From `collab/`, run `npm ci` and `npm run demo`. Sign in as `demo` with password `demo`, choose Studio and open the checkout investigation on Situation at 1440 × 980. Timestamps reflect the local run. The activity chart counts recorded case events, independently of the log timestamps.
+
+## Earlier packaged desktop captures
+
+[Logs library](gallery/logs-library-demo.png) · [Investigation](gallery/log-explorer-investigation.png) · [Appearance](gallery/help-appearance.png)
+
+### Exact app-build capture template
 
 `docs/media/public-assets.json` is the authority for which app-source SHA each
 published frame came from, so this document states it **per file** rather than
@@ -96,7 +118,7 @@ Before adding or replacing a public image, verify all of the following:
   hover card, popover, or content touching a window edge without intentional
   padding;
 - its README caption and alt text claim only what the frame actually shows;
-- its exact packaged-app source SHA, fixture, dimensions, theme, and
+- its exact app-source SHA, fixture, dimensions, theme, and
   publishability review are recorded; and
 - every raster under `docs/media/` appears exactly once in the complete
   `public-assets.json` ledger.
