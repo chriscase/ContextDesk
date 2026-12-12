@@ -9,6 +9,7 @@ import { chromium } from "playwright";
 import { createServer } from "vite";
 
 const shots = process.env.STUDIO_SCREENSHOT_DIR;
+const media = process.env.README_SCREENSHOT_DIR;
 const axe = createRequire(import.meta.url).resolve("axe-core/axe.min.js");
 const sessions = [
   "New chat",
@@ -39,17 +40,17 @@ const sessions = [
   };
 });
 
-function hostModule(warn) {
+function hostModule(warn, publicFrame) {
   const reads = {
     hostListChatModels: [
       {
         id: "qwen",
-        label: "Qwen",
+        label: publicFrame ? "Local" : "Qwen",
         selection_key: "local::qwen",
         provider_id: "local",
         provider_label: "Ollama",
         group: "Ollama",
-        is_default: true,
+        is_default: !publicFrame,
         tools_enabled: true,
         availability: "discovered",
       },
@@ -126,7 +127,9 @@ test(
       ["light", 1060, 820],
       ["forest", 740, 860],
       ["dark", 390, 844],
+      ...(media ? [["dark", 1440, 1080]] : []),
     ]) {
+      const publicFrame = media && height === 1080;
       const page = await browser.newPage({
         viewport: { width, height },
         locale: "en-US",
@@ -171,7 +174,7 @@ test(
         ) {
           return route.fulfill({
             contentType: "text/javascript",
-            body: hostModule(theme === "forest"),
+            body: hostModule(theme === "forest", publicFrame),
           });
         }
         return route.continue();
@@ -194,6 +197,17 @@ test(
         ).violations.map((v) => v.id),
       );
       assert.deepEqual(violations, []);
+      if (publicFrame) {
+        // An unsent, synthetic question in the actual composer. No model calls.
+        const editor = page.locator(".studio-home textarea").first();
+        await editor.fill(
+          "Where do I request GitHub Copilot access? Show me the policy and setup guide.",
+        );
+        await editor.blur();
+        await page.screenshot({ path: join(media, "studio-home.png") });
+        await page.close();
+        continue;
+      }
       if (shots)
         await page.screenshot({
           path: join(

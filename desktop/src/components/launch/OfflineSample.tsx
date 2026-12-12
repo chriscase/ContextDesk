@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { IconChevronLeft, IconChevronRight, IconFile, IconLogExplorer } from "../icons";
 import {
   latencySamples,
@@ -28,13 +28,12 @@ function LatencyChart() {
   );
 }
 
-type SampleProps = {
-  onBack: () => void;
-  onSetup: () => void;
-};
+type SampleProps =
+  | { onBack: () => void; onSetup: () => void }
+  | { guide: (open: (match: SampleMatch) => void) => ReactNode };
 
 /** Deliberately receives no setup, chat, host or storage handles. */
-export function OfflineSample({ onBack, onSetup }: SampleProps) {
+export function OfflineSample(props: SampleProps) {
   const [draft, setDraft] = useState(examples[0]!);
   const [asked, setAsked] = useState("");
   const [active, setActive] = useState<SampleMatch | null>(null);
@@ -57,12 +56,14 @@ export function OfflineSample({ onBack, onSetup }: SampleProps) {
 
   return (
     <main className="offline-sample">
-      <div className="start-actions">
-        <button type="button" onClick={onBack}><IconChevronLeft /> Back</button>
-        <button type="button" className="start-primary" onClick={onSetup}>
-          Set up my workspace <IconChevronRight />
-        </button>
-      </div>
+      {"onSetup" in props && (
+        <div className="start-actions">
+          <button type="button" onClick={props.onBack}><IconChevronLeft /> Back</button>
+          <button type="button" className="start-primary" onClick={props.onSetup}>
+            Set up my workspace <IconChevronRight />
+          </button>
+        </div>
+      )}
       <h1 tabIndex={-1}>Investigate checkout latency</h1>
       <p>Search three sample files by keyword. Questions stay here and disappear when you leave.</p>
       <form
@@ -90,6 +91,7 @@ export function OfflineSample({ onBack, onSetup }: SampleProps) {
           <button key={question} type="button" onClick={() => search(question)}>{question}</button>
         ))}
       </div>
+      {"guide" in props && props.guide(setActive)}
       <div className="sample-panes">
         <section aria-label="Sample search results">
           <h2>{asked ? "Matching passages" : "Sample sources"}</h2>
