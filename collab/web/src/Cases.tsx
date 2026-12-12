@@ -2949,6 +2949,18 @@ export function Cases(props: {
                     authorityKey={props.authorityKey ?? "legacy"}
                     canRead={canRead}
                     canExport={capabilitySet?.has("export:create") ?? canLead}
+                    handoff={stage === "decide" && props.identityKey && props.authorityKey &&
+                      !props.lifecycleBinding?.readOnly && props.lifecycleBinding?.lifecycleMutation.status !== "running" ? {
+                        visit: JSON.stringify([view, props.focus]),
+                        containsCaseText: (value) => {
+                          const text = value.toLowerCase();
+                          return [current.id, current.title, current.problemStatement, current.impact,
+                            current.affectedParties, current.scope, ...(current.openQuestions ?? [])].some((part) => {
+                            const fragment = part?.trim().toLowerCase();
+                            return fragment && (text === fragment || (fragment.length >= 5 && text.includes(fragment)));
+                          });
+                        },
+                      } : null}
                     canReadPrivate={canReadPrivate}
                     canWrite={canWrite}
                     canLead={capabilitySet?.has("portable:restore") ?? canLead}

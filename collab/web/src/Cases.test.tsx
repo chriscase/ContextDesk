@@ -3769,3 +3769,110 @@ describe("War Room human assessments pass-through", () => {
     expect(screen.queryByRole("heading", { name: "Human assessments" })).toBeNull();
   });
 });
+
+describe("reviewed GrokPtah summary in Decide", () => {
+  const permissions = ["investigation:read", "investigation:write", "export:create"];
+  const original = {
+    roles: ["case-lead"], identityKey: "uid-alice", authorityKey: "grant-A", capabilities: permissions,
+    onOpenCase: vi.fn(), onStageChange: vi.fn(), stage: "decide" as const, focusCaseId: "c1",
+  };
+  const response = (capabilities = permissions) => ({
+    ok: true, status: 200, json: async () => ({
+      schemaId: "cd-collab.session.v1", identity: { id: "uid-alice" }, roles: ["case-lead"], capabilities,
+    }),
+  });
+  const form = {
+    "Case alias": "Blue-3", Question: "Which test is missing?", Observation: "Waits increased.",
+    Uncertainty: "We do not know the cause.", "Expected check": "Bound the wait time.",
+  };
+  const begin = async () => {
+    fireEvent.click(await screen.findByText("Case export tools"));
+    fireEvent.click(await screen.findByRole("button", { name: "Write a summary" }));
+    const manual = within(await screen.findByRole("form", { name: "Manual summary" }));
+    for (const [label, value] of Object.entries(form)) {
+      const input = manual.getByRole("textbox", { name: label }) as HTMLInputElement;
+      expect(input.value).toBe("");
+      fireEvent.change(input, { target: { value } });
+    }
+    fireEvent.click(manual.getByRole("button", { name: "Review JSON" }));
+  };
+
+  it("downloads exactly reviewed bytes with no copied data, rotates IDs on edit and never posts", async () => {
+    const stub = stubCaseFetch({ onRequest: (url) => url === "/api/auth/me" ? Promise.resolve(response()) : null });
+    const createObjectURL = vi.fn((_file: Blob) => "blob:local-summary");
+    const revokeObjectURL = vi.fn();
+    vi.stubGlobal("URL", { createObjectURL, revokeObjectURL });
+    const click = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
+    const view = render(<Cases {...original} />);
+    await begin();
+    const preview = () => screen.getByLabelText("Exact JSON").textContent!;
+    const first = preview();
+    expect(first).not.toContain("Fixture incident");
+    expect(first).not.toContain("uid-alice");
+    const download = () => screen.getByRole("button", { name: "Download JSON" }) as HTMLButtonElement;
+    const approve = () => fireEvent.click(screen.getByRole("checkbox", { name: /approve saving/ }));
+    expect(download().disabled).toBe(true);
+    approve();
+    fireEvent.click(download());
+    await waitFor(() => expect(click).toHaveBeenCalledTimes(1));
+    const file = createObjectURL.mock.calls[0]![0];
+    const reader = new FileReader();
+    const content = new Promise((resolve) => { reader.onload = () => resolve(reader.result); });
+    reader.readAsText(file);
+    expect(await content).toEqual(first);
+    expect(download().disabled).toBe(true);
+    approve();
+    fireEvent.click(download());
+    await waitFor(() => expect(click).toHaveBeenCalledTimes(2));
+    expect(preview()).toEqual(first);
+    approve();
+    fireEvent.change(screen.getByLabelText("Observation"), { target: { value: "Fixture incident" } });
+    expect(screen.queryByLabelText("Exact JSON")).toBeNull();
+    fireEvent.click(screen.getByText("Review JSON"));
+    expect(screen.getByText(/Remove case identifiers/)).toBeTruthy();
+    fireEvent.change(screen.getByLabelText("Observation"), { target: { value: "Latency increased." } });
+    fireEvent.click(screen.getByText("Review JSON"));
+    expect(download().disabled).toBe(true);
+    expect(JSON.parse(preview()).requestId).not.toEqual(JSON.parse(first).requestId);
+    expect(stub.mock.calls.every(([, init]) => !init?.body && (!init?.method || init.method === "GET"))).toBe(true);
+    view.unmount();
+    expect(revokeObjectURL).toHaveBeenCalledTimes(2);
+  });
+
+  it.each(["read-only", "viewer", "no export", "archived", "unknown inventory"])("refuses %s", async (reason) => {
+    stubCaseFetch({ onRequest: (url) => reason === "unknown inventory" && url.endsWith("/export/inventory")
+      ? Promise.resolve({ ok: false, status: 404 }) : null });
+    render(<Cases {...original}
+      readOnly={reason === "read-only"}
+      capabilities={reason === "viewer" ? ["investigation:read"] : reason === "no export" ? permissions.slice(0, 2) : permissions}
+      {...(reason === "archived" ? { lifecycleBinding: lifecycleBinding("restore", vi.fn()) } : {})}
+    />);
+    await screen.findByRole("navigation", { name: "Investigation stages" });
+    if (screen.queryByText("Case export tools")) fireEvent.click(screen.getByText("Case export tools"));
+    expect(screen.queryByText("Write a summary")).toBeNull();
+  });
+
+  it.each(["navigation", "case change", "authority change", "lost grant", "revoked on server"])(
+    "discards the draft and blocks a pending download on %s", async (reason) => {
+      let release: ((res: ReturnType<typeof response>) => void) | undefined;
+      const held = new Promise<ReturnType<typeof response>>((resolve) => { release = resolve; });
+      let checks = 0;
+      stubCaseFetch({ onRequest: (url) => url === "/api/auth/me"
+        ? (++checks === 1 ? Promise.resolve(response()) : held) : null });
+      const createObjectURL = vi.fn(() => "blob:never");
+      vi.stubGlobal("URL", { createObjectURL, revokeObjectURL: vi.fn() });
+      const view = render(<Cases {...original} />);
+      await begin();
+      fireEvent.click(screen.getByRole("checkbox", { name: /approve saving/ }));
+      fireEvent.click(screen.getByRole("button", { name: "Download JSON" }));
+      await waitFor(() => expect(checks).toBe(2));
+      if (reason === "navigation") view.rerender(<Cases {...original} stage="compare" />);
+      if (reason === "case change") view.rerender(<Cases {...original} focusCaseId="c2" />);
+      if (reason === "authority change") view.rerender(<Cases {...original} authorityKey="grant-B" />);
+      if (reason === "lost grant") view.rerender(<Cases {...original} capabilities={permissions.slice(0, 2)} />);
+      await act(async () => release?.(response(reason === "revoked on server" ? permissions.slice(0, 2) : permissions)));
+      expect(document.body.textContent).not.toContain("Blue-3");
+      expect(screen.queryByLabelText("Exact JSON")).toBeNull();
+      expect(createObjectURL).not.toHaveBeenCalled();
+    });
+});
