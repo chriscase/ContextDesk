@@ -55,7 +55,7 @@ export function AppearanceSection({
         <ToggleField
           id={`${baseId}-studio-home`}
           label="Show workspace Home in new chats"
-          hint="Preview recent conversations, local logs and setup checks. Applies on this device."
+          hint="Use the new workspace sidebar, conversation styling and Home on this device."
           checked={studioHome.enabled}
           onChange={studioHome.onChange}
         />

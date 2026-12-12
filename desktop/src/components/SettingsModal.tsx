@@ -110,7 +110,7 @@ export function SettingsModal({
   if (!open) return null;
 
   return (
-    <div className="settings-page" role="region" aria-label="Settings">
+    <div className={studioHome?.enabled ? "settings-page studio-desk studio-settings" : "settings-page"} role="region" aria-label="Settings">
       <div className="settings-panel settings-panel--page">
         <nav className="settings-nav" aria-label="Settings sections">
           <div className="settings-nav__title">Settings</div>
@@ -200,6 +200,7 @@ export function SettingsModal({
 
             {c.section === "ai" ? (
               <AiSection
+                studio={studioHome?.enabled}
                 baseId={c.baseId}
                 draft={c.draft}
                 setDraft={c.setDraft}
@@ -219,6 +220,7 @@ export function SettingsModal({
 
             {c.section === "connectors" ? (
               <ConnectorsSection
+                studio={studioHome?.enabled}
                 baseId={c.baseId}
                 draft={c.draft}
                 setDraft={c.setDraft}

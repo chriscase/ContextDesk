@@ -21,7 +21,7 @@ import {
 } from "../../lib/host";
 import { openPersistedLogCitation as openPersistedLogCitationCore } from "../../lib/citations";
 import { IconPin } from "../icons";
-import { StudioHome, type StudioHomeOptions } from "./StudioHome";
+import { StudioHome, StudioWelcome, type StudioHomeOptions } from "./StudioHome";
 import { MessageRow } from "./MessageRow";
 import { useActivityInspector } from "../../hooks/useActivityInspector";
 import { buildActivityTurn } from "../../lib/activity/adapter";
@@ -173,7 +173,7 @@ export type ChatPaneProps = {
    * that nothing has measured.
    */
   providerUnverified?: boolean;
-  openSettings: (section?: "health" | "workspace" | "ai") => void;
+  openSettings: (section?: "health" | "workspace" | "ai" | "connectors" | "skills") => void;
   setSourcePath: (p: string | null) => void;
   setSourceContent: (c: string) => void;
   /** Session skill pin (#343). */
@@ -585,7 +585,7 @@ export function ChatPane(props: ChatPaneProps) {
       aria-labelledby="pane-tab-chat"
       className="pane-panel"
     >
-      <header className="chat-header">
+      <header className={home ? "chat-header chat-header--home" : "chat-header"}>
         <div className="chat-header__identity">
           {activeSession?.pinned ? (
             <span className="chat-header__pin" aria-hidden title="Pinned">
@@ -648,22 +648,20 @@ export function ChatPane(props: ChatPaneProps) {
         </div>
       </header>
       <div className="chat-body-row" ref={chatBodyRef}>
-      <div className="chat-main-column">
+      <div
+        className={home ? "chat-main-column studio-desk studio-home" : "chat-main-column"}
+        id={home ? "session-panel-chat" : undefined}
+        role={home ? "region" : undefined}
+        aria-label={home ? "Workspace Home" : undefined}
+        tabIndex={home ? 0 : undefined}
+      >
       {/*
         A region, not a tabpanel: this sits *inside* the chat tabpanel and has
         no tab of its own, so `role="tabpanel"` here described a relationship
         that does not exist.
       */}
       {home ? (
-        <StudioHome
-          key={resolvedSessionId}
-          options={home}
-          chat={props}
-          starters={starters}
-          fillStarter={fillStarter}
-          logCount={logCount}
-          readIndex={hostGetIndexStatus}
-        />
+        <StudioWelcome options={home} chat={props} />
       ) : (
       <div
         id="session-panel-chat"
@@ -955,6 +953,7 @@ export function ChatPane(props: ChatPaneProps) {
                   }
                 >
                   <MessageRow
+                    studio={Boolean(props.studioHome)}
                     msg={m}
                     turnStartedAt={turnStartedAt}
                     effectiveChatModel={effectiveChatModel}
@@ -1066,6 +1065,17 @@ export function ChatPane(props: ChatPaneProps) {
           onTriageModeChange={linkedCorpusId ? setTriageMode : undefined}
         />
       </div>
+      {home && (
+        <StudioHome
+          key={resolvedSessionId}
+          options={home}
+          chat={props}
+          starters={starters}
+          fillStarter={fillStarter}
+          logCount={logCount}
+          readIndex={hostGetIndexStatus}
+        />
+      )}
       </div>
       {activity.surface === "docked" ? (
         <ActivityDock

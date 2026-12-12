@@ -10,6 +10,8 @@ import {
   useState,
   type MouseEvent as ReactMouseEvent,
 } from "react";
+import { isPane, paneCommands } from "./lib/workspacePanes";
+import "./styles/components/studio-shell.css";
 import { CommandPalette } from "./components/CommandPalette";
 import { PermissionModal } from "./components/PermissionModal";
 import { RenameChatModal } from "./components/RenameChatModal";
@@ -78,11 +80,12 @@ import {
 const tauriEngine = createTauriEngineClient();
 
 export function App() {
-  const shell = useShellState();
   const studioHome = useStudioHome();
+  const shell = useShellState(studioHome.enabled);
   const responsiveSidebar = useResponsiveSidebar(
-    shell.sidebarCollapsed,
-    shell.setSidebarCollapsed,
+    studioHome.enabled ? studioHome.collapsed : shell.sidebarCollapsed,
+    studioHome.enabled ? studioHome.setCollapsed : shell.setSidebarCollapsed,
+    studioHome.enabled,
   );
   const setShellPane = shell.setPane;
 
@@ -460,12 +463,17 @@ export function App() {
       detail: s.pinned ? "pinned" : undefined,
       group: "session" as const,
     }));
-    return [...actions, ...sessionItems];
+    return [...actions, ...paneCommands, ...sessionItems];
   }, [openChatSessions]);
 
   const onPaletteSelect = useCallback(
     (id: string) => {
       setPaletteOpen(false);
+      if (id.startsWith("pane:")) {
+        const pane = id.slice(5);
+        if (isPane(pane)) shell.setPane(pane);
+        return;
+      }
       if (id === "action:new-chat") {
         createSession();
         shell.setPane("chat");
@@ -717,6 +725,7 @@ export function App() {
     }
     return (
       <PreLaunchScreen
+        studioHome={studioHome}
         productName={shell.branding.name}
         tagline={
           shell.branding.tagline ||
@@ -771,8 +780,10 @@ export function App() {
           }}
         />
       ) : (
-        <div className="app-chrome">
+        <div className={studioHome.enabled ? "app-chrome studio-desk studio-shell" : "app-chrome"}>
           <Titlebar
+            onOpenPalette={studioHome.enabled ? openPalette : undefined}
+            workspaceName={studioHome.enabled && hasAuthorizedWorkspaceContent ? shell.setup.workspaceName ?? undefined : undefined}
             productName={shell.branding.name}
             scopeLabel={shell.scopeLabel}
             egressLabel={shell.egressLabel}
@@ -811,6 +822,14 @@ export function App() {
               }
             >
               <SessionSidebar
+                studio={studioHome.enabled ? {
+                  pane: shell.pane,
+                  home: !activeSession?.linkedCorpusId && messages.length === 0,
+                  narrow: responsiveSidebar.narrow,
+                  onDismiss: responsiveSidebar.dismissNarrow,
+                  onPaneChange: shell.setPane,
+                  onSettings: (section) => shell.openSettings(section, chatScrollRef.current),
+                } : undefined}
                 sessionsReady={sessionsReady}
                 openChatSessions={openChatSessions}
                 activeSessionId={resolvedSessionId}
@@ -836,7 +855,7 @@ export function App() {
                 onResizeKey={(e) => {
                   if (e.key === "ArrowLeft") {
                     e.preventDefault();
-                    shell.setSidebarW((w) => Math.max(140, w - 16));
+                    shell.setSidebarW((w) => Math.max(shell.sidebarMin, w - 16));
                   } else if (e.key === "ArrowRight") {
                     e.preventDefault();
                     shell.setSidebarW((w) => Math.min(420, w + 16));
@@ -850,6 +869,7 @@ export function App() {
                 archiveActive={shell.pane === "archive"}
               />
               <Workspace
+                tabsInSidebar={studioHome.enabled}
                 pane={shell.pane}
                 onPaneChange={shell.setPane}
                 archive={{

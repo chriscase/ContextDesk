@@ -20,6 +20,7 @@ type ArchiveProps = ComponentProps<typeof ChatArchivePane>;
 
 type Props = {
   pane: PaneId;
+  tabsInSidebar?: boolean;
   onPaneChange: (p: PaneId) => void;
   archive: ArchiveProps | null;
   chat: ChatPaneProps | null;
@@ -53,6 +54,7 @@ type Props = {
 /** Workspace pane host (#146). */
 export function Workspace({
   pane,
+  tabsInSidebar,
   onPaneChange,
   archive,
   chat,
@@ -65,7 +67,7 @@ export function Workspace({
 }: Props) {
   return (
     <div className="workspace">
-      <PaneTabs pane={pane} onChange={onPaneChange} />
+      {!tabsInSidebar && <PaneTabs pane={pane} onChange={onPaneChange} />}
       {pane === "archive" && archive ? (
         <div
           role="tabpanel"

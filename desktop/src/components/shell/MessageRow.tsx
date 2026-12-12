@@ -12,6 +12,8 @@ import { ThinkingIndicator } from "../ThinkingIndicator";
 import { StreamLiveRegion } from "../StreamLiveRegion";
 import { ToolCallList } from "../ToolCallList";
 import { SourceCitations } from "../SourceCitations";
+import { IconAi } from "../icons";
+import { MessageRowSources, type CitationReader } from "./MessageRowSources";
 import { EvidenceSetPanel } from "../EvidenceSetPanel";
 import {
   formatMsgMetaFooter,
@@ -50,6 +52,7 @@ function openExternalUrl(url: string) {
 
 export type MessageRowProps = {
   msg: Msg;
+  studio?: boolean;
   turnStartedAt: number | null;
   effectiveChatModel: string | null | undefined;
   setSourcePath: (p: string | null) => void;
@@ -82,16 +85,24 @@ function toolsSignature(tools: Msg["tools"]): string {
   return `${tools.length}:${tools.map((t) => `${t.id}:${t.summary}:${t.ok}`).join("|")}`;
 }
 
-function citationsSignature(citations: Msg["citations"]): string {
-  if (!citations?.length) return "0";
-  return citations
-    .map(
-      (citation) =>
-        `${citation.id}:${citation.label}:${citation.title ?? ""}:${
-          citation.corpusId ?? ""
-        }`,
-    )
-    .join("|");
+// Compare fields independently. Delimiters may appear in both source IDs
+// and titles, so joining them into a string can retain a stale open target.
+function sameCitations(
+  a: Msg["citations"] = [],
+  b: Msg["citations"] = [],
+): boolean {
+  return (
+    a.length === b.length &&
+    a.every((citation, index) => {
+      const other = b[index];
+      return (
+        citation.id === other.id &&
+        citation.label === other.label &&
+        citation.title === other.title &&
+        citation.corpusId === other.corpusId
+      );
+    })
+  );
 }
 
 function progressSignature(progress: Msg["turnProgress"]): string {
@@ -105,6 +116,7 @@ export function messageRowPropsEqual(
   prev: MessageRowProps,
   next: MessageRowProps,
 ): boolean {
+  if (Boolean(prev.studio) !== Boolean(next.studio)) return false;
   if (prev.msg.id !== next.msg.id) return false;
   if (prev.msg.role !== next.msg.role) return false;
   if (prev.msg.content !== next.msg.content) return false;
@@ -112,7 +124,10 @@ export function messageRowPropsEqual(
   if (toolsSignature(prev.msg.tools) !== toolsSignature(next.msg.tools)) {
     return false;
   }
-  if ((prev.msg.trail?.length ?? 0) !== (next.msg.trail?.length ?? 0)) {
+  if (
+    (prev.msg.trail?.length ?? 0) !== (next.msg.trail?.length ?? 0) ||
+    prev.msg.trail?.some((step, i) => step !== next.msg.trail?.[i])
+  ) {
     return false;
   }
   if (
@@ -121,10 +136,7 @@ export function messageRowPropsEqual(
   ) {
     return false;
   }
-  if (
-    citationsSignature(prev.msg.citations) !==
-    citationsSignature(next.msg.citations)
-  ) {
+  if (!sameCitations(prev.msg.citations, next.msg.citations)) {
     return false;
   }
   // Meta footer only on settled assistant rows
@@ -151,6 +163,7 @@ export function messageRowPropsEqual(
 
 function MessageRowImpl({
   msg: m,
+  studio = false,
   turnStartedAt,
   effectiveChatModel,
   setSourcePath,
@@ -166,6 +179,8 @@ function MessageRowImpl({
   onOpenActivityDetails,
 }: MessageRowProps) {
   const rootRef = useRef<HTMLElement | null>(null);
+  const sourceReader = useRef<CitationReader>(null);
+  const studioAnswer = studio && m.role === "assistant";
 
   useEffect(() => {
     if (!onHeightChange) return;
@@ -188,6 +203,147 @@ function MessageRowImpl({
     recordStatus: activityTurn?.summary.status ?? null,
   }).live;
 
+  const openCitation = (sourceId: string, corpusId?: string) => {
+    const route = classifyCompletedCitation(sourceId);
+    if (route === "help") {
+      onOpenHelpCitation?.(sourceId);
+      return;
+    }
+    if (route === "log") {
+      onOpenLogCitation?.(sourceId, corpusId);
+      return;
+    }
+    if (sourceId.startsWith("memory:")) {
+      if (openCompositionFromMemoryId) {
+        openCompositionFromMemoryId(sourceId);
+      } else {
+        setPane("memory");
+        setMemoryPath?.(sourceId);
+      }
+      return;
+    }
+    if (isHttpUrl(sourceId)) {
+      openExternalUrl(sourceId);
+      return;
+    }
+    if (route === "invalid" || route === "deferred") {
+      setSourcePath(sourceId);
+      setPane("source");
+      setSourceContent(
+        "This citation is unsupported or malformed and was not opened.",
+      );
+      return;
+    }
+    setSourcePath(sourceId);
+    setPane("source");
+    setSourceContent("Loading…");
+    void hostReadFile(sourceId)
+      .then((body) => setSourceContent(body))
+      .catch((err) =>
+        setSourceContent(
+          `Could not read ${sourceId}:\n${
+            err instanceof Error ? err.message : String(err)
+          }`,
+        ),
+      );
+  };
+
+  const evidence =
+    m.role === "assistant" && m.citations?.length ? (
+      <EvidenceSetPanel
+        citations={m.citations.map((c): HostEvidenceCitation => ({
+          id: c.id,
+          label: shortSourceLabel(c.label, c.id),
+          title: c.title,
+          corpusId: c.corpusId,
+        }))}
+        onOpenCitation={openCitation}
+        onOpenWorkspace={(path) => {
+          setSourcePath(path);
+          setPane("source");
+          setSourceContent("Loading…");
+          void hostReadFile(path)
+            .then((body) => setSourceContent(body))
+            .catch((err) =>
+              setSourceContent(
+                `Could not read ${path}:\n${
+                  err instanceof Error ? err.message : String(err)
+                }`,
+              ),
+            );
+        }}
+        resolveHostEvents={async (need) => {
+          const out: {
+            corpusId: string;
+            seq: number;
+            source: string;
+            ts: number;
+            timeQuality: "wall" | "mixed" | "order_only";
+            service?: string | null;
+          }[] = [];
+          for (const item of need) {
+            if (!item.corpusId || item.seq == null) continue;
+            const hood = await hostLogQueryEventNeighborhood(item.corpusId, {
+              targetSeq: item.seq,
+              before: 0,
+              after: 0,
+            });
+            if (hood.status === "missing" || !hood.target) {
+              throw new Error(
+                `Event ${item.id} missing or stale in corpus ${item.corpusId}.`,
+              );
+            }
+            const t = hood.target;
+            out.push({
+              corpusId: item.corpusId,
+              seq: t.seq,
+              source: t.source,
+              ts: t.ts,
+              timeQuality: t.timeQuality,
+              service: t.service,
+            });
+          }
+          return out;
+        }}
+        onShowInExplorer={async (plan) => {
+          // Open/focus existing corpus only — never reimport or duplicate.
+          if (plan.navTarget) {
+            await hostOpenLogExplorerTarget(plan.corpusId, plan.navTarget);
+          } else {
+            await hostOpenLogExplorer(plan.corpusId);
+          }
+        }}
+        onPrepareInvestigation={async (state: InvestigationAddState) => {
+          if (
+            state.status !== "preview" ||
+            !state.corpusId ||
+            state.eventRefs.length === 0
+          ) {
+            throw new Error(
+              "Investigation preparation requires a valid preview.",
+            );
+          }
+          const eventRefs = state.eventRefs.map((r) => ({
+            corpusId: r.corpusId,
+            seq: r.seq,
+            source: r.source,
+            timestampHint: r.timestampHint,
+            timeQualityHint: r.timeQualityHint,
+          }));
+          return hostLogPrepareInvestigationEvidence(state.corpusId, {
+            title: state.title,
+            eventRefs,
+          });
+        }}
+        onCommitInvestigation={(token) =>
+          hostLogCommitInvestigationEvidence(token).then(() => undefined)
+        }
+        onCancelPreparedInvestigation={(token) =>
+          hostLogCancelInvestigationEvidencePrepare(token).then(() => undefined)
+        }
+      />
+    ) : null;
+
   return (
     <article
       ref={rootRef}
@@ -198,6 +354,11 @@ function MessageRowImpl({
       data-testid={m.role === "assistant" ? "chat-msg-assistant" : undefined}
     >
       <div className="msg__role">
+        {studioAnswer && (
+          <span className="studio-answer-icon">
+            <IconAi />
+          </span>
+        )}
         {m.role === "user"
           ? "You"
           : m.role === "assistant"
@@ -210,213 +371,30 @@ function MessageRowImpl({
       {m.trail?.length ? (
         <details className="message-activity">
           <summary>
-            Activity · {m.trail.length} step{m.trail.length === 1 ? "" : "s"}
+            {studioAnswer ? "Activity trail" : "Activity"} · {m.trail.length}{" "}
+            step{m.trail.length === 1 ? "" : "s"}
           </summary>
           <div className="search-trail" aria-label="Search trail">
-            {m.trail.map((s) => (
-              <span key={s} className="search-trail__step">
+            {m.trail.map((s, index) => (
+              <span key={index} className="search-trail__step">
                 {s}
               </span>
             ))}
           </div>
         </details>
       ) : null}
-      {m.citations?.length ? (
+      {!studioAnswer && m.citations?.length ? (
         <SourceCitations
           citations={m.citations.map((c) => ({
-            id: c.id,
+            ...c,
             label: shortSourceLabel(c.label, c.id),
-            title: c.title,
-            corpusId: c.corpusId,
           }))}
-          onOpenFile={(citation) => {
-            const path = citation.id;
-            const route = classifyCompletedCitation(path);
-            if (route === "help") {
-              onOpenHelpCitation?.(path);
-              return;
-            }
-            if (route === "log") {
-              onOpenLogCitation?.(path, citation.corpusId);
-              return;
-            }
-            // Durable memory citations: `memory:{uuid}` → Compose (ADR 0007)
-            if (path.startsWith("memory:")) {
-              if (openCompositionFromMemoryId) {
-                openCompositionFromMemoryId(path);
-              } else {
-                setPane("memory");
-                setMemoryPath?.(path);
-              }
-              return;
-            }
-            if (route === "invalid" || route === "deferred") {
-              // Never broaden access for unknown schemes; HTTP is handled above
-              // via SourceCitations when external. Deferred non-file chips stay
-              // click-only without automatic file I/O.
-              if (isHttpUrl(path)) {
-                openExternalUrl(path);
-                return;
-              }
-              setSourcePath(path);
-              setPane("source");
-              setSourceContent(
-                "This citation is unsupported or malformed and was not opened.",
-              );
-              return;
-            }
-            setSourcePath(path);
-            setPane("source");
-            setSourceContent("Loading…");
-            void hostReadFile(path)
-              .then((body) => setSourceContent(body))
-              .catch((err) =>
-                setSourceContent(
-                  `Could not read ${path}:\n${
-                    err instanceof Error ? err.message : String(err)
-                  }`,
-                ),
-              );
-          }}
-        />
-      ) : null}
-      {m.role === "assistant" && m.citations?.length ? (
-        <EvidenceSetPanel
-          citations={m.citations.map(
-            (c): HostEvidenceCitation => ({
-              id: c.id,
-              label: shortSourceLabel(c.label, c.id),
-              title: c.title,
-              corpusId: c.corpusId,
-            }),
-          )}
-          onOpenCitation={(sourceId, corpusId) => {
-            const route = classifyCompletedCitation(sourceId);
-            if (route === "help") {
-              onOpenHelpCitation?.(sourceId);
-              return;
-            }
-            if (route === "log") {
-              onOpenLogCitation?.(sourceId, corpusId);
-              return;
-            }
-            if (sourceId.startsWith("memory:")) {
-              if (openCompositionFromMemoryId) {
-                openCompositionFromMemoryId(sourceId);
-              } else {
-                setPane("memory");
-                setMemoryPath?.(sourceId);
-              }
-              return;
-            }
-            if (isHttpUrl(sourceId)) {
-              openExternalUrl(sourceId);
-              return;
-            }
-            if (route === "invalid" || route === "deferred") {
-              setSourcePath(sourceId);
-              setPane("source");
-              setSourceContent(
-                "This citation is unsupported or malformed and was not opened.",
-              );
-              return;
-            }
-            setSourcePath(sourceId);
-            setPane("source");
-            setSourceContent("Loading…");
-            void hostReadFile(sourceId)
-              .then((body) => setSourceContent(body))
-              .catch((err) =>
-                setSourceContent(
-                  `Could not read ${sourceId}:\n${
-                    err instanceof Error ? err.message : String(err)
-                  }`,
-                ),
-              );
-          }}
-          onOpenWorkspace={(path) => {
-            setSourcePath(path);
-            setPane("source");
-            setSourceContent("Loading…");
-            void hostReadFile(path)
-              .then((body) => setSourceContent(body))
-              .catch((err) =>
-                setSourceContent(
-                  `Could not read ${path}:\n${
-                    err instanceof Error ? err.message : String(err)
-                  }`,
-                ),
-              );
-          }}
-          resolveHostEvents={async (need) => {
-            const out: {
-              corpusId: string;
-              seq: number;
-              source: string;
-              ts: number;
-              timeQuality: "wall" | "mixed" | "order_only";
-              service?: string | null;
-            }[] = [];
-            for (const item of need) {
-              if (!item.corpusId || item.seq == null) continue;
-              const hood = await hostLogQueryEventNeighborhood(item.corpusId, {
-                targetSeq: item.seq,
-                before: 0,
-                after: 0,
-              });
-              if (hood.status === "missing" || !hood.target) {
-                throw new Error(
-                  `Event ${item.id} missing or stale in corpus ${item.corpusId}.`,
-                );
-              }
-              const t = hood.target;
-              out.push({
-                corpusId: item.corpusId,
-                seq: t.seq,
-                source: t.source,
-                ts: t.ts,
-                timeQuality: t.timeQuality,
-                service: t.service,
-              });
-            }
-            return out;
-          }}
-          onShowInExplorer={async (plan) => {
-            // Open/focus existing corpus only — never reimport or duplicate.
-            if (plan.navTarget) {
-              await hostOpenLogExplorerTarget(plan.corpusId, plan.navTarget);
-            } else {
-              await hostOpenLogExplorer(plan.corpusId);
-            }
-          }}
-          onPrepareInvestigation={async (state: InvestigationAddState) => {
-            if (
-              state.status !== "preview" ||
-              !state.corpusId ||
-              state.eventRefs.length === 0
-            ) {
-              throw new Error("Investigation preparation requires a valid preview.");
-            }
-            const eventRefs = state.eventRefs.map((r) => ({
-              corpusId: r.corpusId,
-              seq: r.seq,
-              source: r.source,
-              timestampHint: r.timestampHint,
-              timeQualityHint: r.timeQualityHint,
-            }));
-            return hostLogPrepareInvestigationEvidence(state.corpusId, {
-              title: state.title,
-              eventRefs,
-            });
-          }}
-          onCommitInvestigation={(token) =>
-            hostLogCommitInvestigationEvidence(token).then(() => undefined)
-          }
-          onCancelPreparedInvestigation={(token) =>
-            hostLogCancelInvestigationEvidencePrepare(token).then(() => undefined)
+          onOpenFile={(citation) =>
+            openCitation(citation.id, citation.corpusId)
           }
         />
       ) : null}
+      {!studioAnswer && evidence}
       <div className="msg__bubble">
         {m.role === "assistant" ? (
           <>
@@ -433,6 +411,15 @@ function MessageRowImpl({
                 data-streaming={showLiveStreaming ? "true" : "false"}
                 onClick={(e: ReactMouseEvent) => {
                   const t = e.target as HTMLElement;
+                  const marker = t.closest<HTMLElement>("[data-cite]");
+                  if (studioAnswer && marker) {
+                    e.preventDefault();
+                    sourceReader.current?.inspect(
+                      marker.dataset.cite ?? "",
+                      marker,
+                    );
+                    return;
+                  }
                   const a = t.closest(
                     "a.md-ext-link, a[href^='http']",
                   ) as HTMLAnchorElement | null;
@@ -451,9 +438,8 @@ function MessageRowImpl({
                   }
                   if (route === "log") {
                     const matching =
-                      m.citations?.filter(
-                        (citation) => citation.id === cite,
-                      ) ?? [];
+                      m.citations?.filter((citation) => citation.id === cite) ??
+                      [];
                     onOpenLogCitation?.(
                       cite,
                       matching.length === 1 ? matching[0]?.corpusId : undefined,
@@ -514,6 +500,15 @@ function MessageRowImpl({
           </div>
         )}
       </div>
+      {studioAnswer && (
+        <MessageRowSources
+          key={m.id}
+          ref={sourceReader}
+          citations={m.citations}
+          open={openCitation}
+        />
+      )}
+      {studioAnswer && evidence}
       {m.role === "assistant" &&
       m.meta &&
       !showLiveStreaming &&
@@ -523,10 +518,11 @@ function MessageRowImpl({
           <footer className="msg__meta">{formatMsgMetaFooter(m.meta)}</footer>
         </details>
       ) : null}
-      {m.role === "assistant" &&
-      m.turnProgress &&
-      m.turnProgress.length > 0 ? (
-        <TurnProgressTimeline events={m.turnProgress} live={showLiveStreaming} />
+      {m.role === "assistant" && m.turnProgress && m.turnProgress.length > 0 ? (
+        <TurnProgressTimeline
+          events={m.turnProgress}
+          live={showLiveStreaming}
+        />
       ) : null}
       {m.role === "assistant" &&
       !showLiveStreaming &&
@@ -545,13 +541,18 @@ function MessageRowImpl({
           </summary>
           <ul className="msg__multimodel">
             {m.multiModelStages.map((s, i) => (
-              <li key={`${s.stage}-${s.phase}-${i}`} className="msg__multimodel-line">
+              <li
+                key={`${s.stage}-${s.phase}-${i}`}
+                className="msg__multimodel-line"
+              >
                 <span className="msg__multimodel-role">
                   {s.stage}
                   {s.candidateId ? ` (${s.candidateId})` : ""}
                   {s.status ? ` · ${s.status}` : ""}
                 </span>
-                {s.detail ? <span className="msg__multimodel-detail">{s.detail}</span> : null}
+                {s.detail ? (
+                  <span className="msg__multimodel-detail">{s.detail}</span>
+                ) : null}
               </li>
             ))}
           </ul>

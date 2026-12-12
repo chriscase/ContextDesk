@@ -1,6 +1,8 @@
-import { memo, useEffect, useId, useState } from "react";
+import { useEffect, useState } from "react";
 import {
-  IconAi,
+  IconConnectors,
+  IconModules,
+  IconSkills,
   IconChat,
   IconChevronRight,
   IconLogExplorer,
@@ -49,45 +51,6 @@ type Props = {
   fillStarter: (prompt: string) => void;
 };
 
-// A static, theme-aware contour drawing. No canvas, motion or remote assets.
-const Landscape = memo(function Landscape() {
-  const gradient = useId();
-  return (
-    <svg
-      className="studio-home__landscape"
-      viewBox="0 0 560 160"
-      preserveAspectRatio="none"
-      aria-hidden="true"
-      focusable="false"
-    >
-      <defs>
-        <linearGradient id={gradient}>
-          <stop stopColor="var(--studio-accent)" stopOpacity="0" />
-          <stop offset=".38" stopColor="var(--studio-accent)" />
-          <stop offset=".81" stopColor="var(--studio-blue)" />
-          <stop offset="1" stopColor="var(--studio-green)" />
-        </linearGradient>
-      </defs>
-      <g fill="none" stroke={`url(#${gradient})`}>
-        {Array.from({ length: 32 }, (_, i) => (
-          <path
-            key={i}
-            opacity={(1 - i / 32) * 0.9}
-            strokeWidth={i % 5 ? 0.65 : 1.3}
-            strokeDasharray={i % 5 ? "1 2" : undefined}
-            d={`M0 125 C135 150 236 ${145 - i} 308 ${73 + i * 2}
-              S${395 + 2 * i} ${15 + i * 2} 453 ${55 + i * 2.6}
-              S514 ${99 + i} 568 ${44 - i}
-              M0 92 C70 82 159 ${43 + i} 251 ${94 + i}
-              S${348 + 3 * i} ${88 + i * 2} 415 ${77 + i * 2}
-              S534 ${70 - i} 568 ${116 - i}`}
-          />
-        ))}
-      </g>
-    </svg>
-  );
-});
-
 /** Refresh only while the host reports active indexing, one local read at a time. */
 function IndexSnapshot({ readIndex }: Pick<Props, "readIndex">) {
   const [status, setStatus] = useState<IndexSummary | null>();
@@ -120,6 +83,25 @@ function IndexSnapshot({ readIndex }: Pick<Props, "readIndex">) {
   return `${label} · ${status.scanned.toLocaleString()} scanned`;
 }
 
+export function StudioWelcome({ options, chat }: Pick<Props, "options" | "chat">) {
+  const authorized = chat.hasAuthorizedWorkspaceContent;
+  return (
+    <div className="studio-home__hero">
+      {authorized && options.workspaceName && (
+        <span className="studio-home__eyebrow">{options.workspaceName}</span>
+      )}
+      <h2>{chat.preflightBlocking ? "Explore your local workspace" : "What would you like to explore?"}</h2>
+      {chat.preflightBlocking ? (
+        <p role="status">Browse chats or import logs. Complete setup to send a message.</p>
+      ) : chat.providerUnverified ? (
+        <p role="status">Provider not verified. Test it now or try sending a message.</p>
+      ) : (
+        <p>{authorized ? "Ask about your workspace or add context to this chat." : "Ask a question or add files and notes to this chat."}</p>
+      )}
+    </div>
+  );
+}
+
 export function StudioHome({
   options,
   chat,
@@ -150,38 +132,7 @@ export function StudioHome({
   const pause = chat.busy || chat.contextMutationPending || !chat.resolvedSessionId;
 
   return (
-    <div
-      id="session-panel-chat"
-      className="studio-desk studio-home"
-      role="region"
-      aria-label="Workspace Home"
-      tabIndex={0}
-    >
       <div className="studio-home__content">
-        <div className="studio-home__hero">
-          <Landscape />
-          <div className="studio-home__eyebrow">
-            <IconAi />
-            {authorized && options.workspaceName ? options.workspaceName : "Workspace Home"}
-          </div>
-          <h3>{blocked ? "Explore your local workspace" : "What would you like to explore?"}</h3>
-          {blocked ? (
-            <p role="status">
-              Browse chats or import logs. Complete setup to send a message.
-            </p>
-          ) : unverified ? (
-            <p role="status">
-              Provider not verified. Test it now or try sending a message.
-            </p>
-          ) : (
-            <p>
-              {authorized
-                ? "Ask about your workspace or add context to this chat."
-                : "Ask a question or add files and notes to this chat."}
-            </p>
-          )}
-        </div>
-
         {!blocked ? (
           <div role="group" aria-label="Starter prompts" className="studio-home__prompts">
             {starters.map((starter) => (
@@ -209,7 +160,42 @@ export function StudioHome({
           </div>
         ) : null}
 
+        <section className="studio-home__recent" aria-labelledby="home-recent-heading">
+          <div>
+            <h3 id="home-recent-heading">Recent work</h3>
+            <button type="button" className="studio-home__link" onClick={() => chat.setPane("archive")}>
+              Browse archive <IconChevronRight />
+            </button>
+          </div>
+          <div className="studio-home__cards">
+          {recent.length ? (
+            recent.map((session) => {
+              const date = new Date(session.updatedAt);
+              return (
+                <button
+                  key={session.id}
+                  type="button"
+                  onClick={() => options.onSelectSession(session.id)}
+                >
+                  <span className="studio-home__kind">
+                    {session.linkedCorpusId ? <><IconLogExplorer />Log chat</> : <><IconChat />Chat</>}
+                  </span>
+                  <strong>{session.title}</strong>
+                  {Number.isFinite(date.getTime()) ? (
+                    <time dateTime={session.updatedAt}>{date.toLocaleDateString()}</time>
+                  ) : null}
+
+                </button>
+              );
+            })
+          ) : (
+            <p>{options.sessionsReady ? "Your recent conversations will appear here." : "Loading conversations…"}</p>
+          )}
+          </div>
+        </section>
+        <div className="studio-home__overview">
         <section aria-label="Workspace tools" className="studio-home__tools">
+          <h3>Workspace</h3>
           <button type="button" onClick={() => openSettings("workspace")}>
             <IconWorkspace />
             <span>
@@ -260,36 +246,25 @@ export function StudioHome({
           </button>
         </section>
 
-        <section className="studio-home__recent" aria-labelledby="home-recent-heading">
-          <div>
-            <h4 id="home-recent-heading">Recent work</h4>
-            <button type="button" className="studio-home__link" onClick={() => chat.setPane("archive")}>
-              Browse archive <IconChevronRight />
-            </button>
-          </div>
-          {recent.length ? (
-            recent.map((session) => {
-              const date = new Date(session.updatedAt);
-              return (
-                <button
-                  key={session.id}
-                  type="button"
-                  onClick={() => options.onSelectSession(session.id)}
-                >
-                  {session.linkedCorpusId ? <IconLogExplorer /> : <IconChat />}
-                  <span>{session.title}</span>
-                  {Number.isFinite(date.getTime()) ? (
-                    <time dateTime={session.updatedAt}>{date.toLocaleDateString()}</time>
-                  ) : null}
-                  <IconChevronRight />
-                </button>
-              );
-            })
-          ) : (
-            <p>{options.sessionsReady ? "Your recent conversations will appear here." : "Loading conversations…"}</p>
-          )}
+        <section aria-label="Knowledge library" className="studio-home__tools">
+          <h3>Library</h3>
+          <button type="button" onClick={() => openSettings("connectors")}>
+            <IconConnectors />
+            <span><strong>Sources</strong><span>Manage connections and access</span></span>
+            <IconChevronRight />
+          </button>
+          <button type="button" onClick={() => chat.setPane("memory")}>
+            <IconModules />
+            <span><strong>Memory</strong><span>Review saved knowledge</span></span>
+            <IconChevronRight />
+          </button>
+          <button type="button" onClick={() => openSettings("skills")}>
+            <IconSkills />
+            <span><strong>Skills</strong><span>Manage reusable instructions</span></span>
+            <IconChevronRight />
+          </button>
         </section>
+        </div>
       </div>
-    </div>
   );
 }
