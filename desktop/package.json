@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "vite",
     "demo": "node scripts/demo.mjs",
+    "demo:static": "node scripts/demo.mjs --static",
     "dev:port": "node scripts/dev-port.mjs",
     "build": "tsc -b && vite build",
     "typecheck": "tsc -b --pretty false",
