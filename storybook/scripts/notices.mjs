@@ -15,7 +15,6 @@ const licenses = await Promise.all(
 const project = await readFile('../LICENSE', 'utf8')
 const html = await readFile('dist/index.html', 'utf8')
 const notices = [project, ...licenses].join('\n\n').replaceAll('&', '&amp;').replaceAll('<', '&lt;')
-await writeFile(
-  'dist/index.html',
-  html.replace('</body>', () => '<pre hidden id="licenses">' + notices + '</pre></body>'),
-)
+const portable = html.replace('</body>', () => '<pre hidden id="licenses">' + notices + '</pre></body>')
+await writeFile('dist/index.html', portable)
+await writeFile('dist/GrokPtah.html', portable.replace('<head>', '<head><meta name="start-grokptah">'))

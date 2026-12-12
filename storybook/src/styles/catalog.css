@@ -301,3 +301,34 @@
     width: 100%;
   }
 }
+.sb-actions {
+  gap: 18px;
+}
+.sb-catalog header .row {
+  flex-wrap: wrap;
+}
+@media (max-width: 840px) {
+  .sb-actions {
+    gap: 10px;
+  }
+  .sb-actions span {
+    display: none;
+  }
+  .sb-review select {
+    max-width: 45vw;
+  }
+  .sb-review {
+    padding-inline: 8px;
+  }
+  .sb-review .row {
+    gap: 2px;
+  }
+  .sb-actions button {
+    width: 28px;
+  }
+}
+@media (max-width: 359px) {
+  .sb-review select {
+    max-width: 36vw;
+  }
+}

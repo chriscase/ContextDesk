@@ -1,10 +1,18 @@
 import './styles/tokens.css'
+import { Spaces } from './Spaces'
+import { Setup } from './Setup'
+import { Operations } from './Operations'
 import { createRoot } from 'react-dom/client'
 import { useState, useEffect, type ComponentType } from 'react'
 import { brand } from './brand'
 import type { Page } from './model'
 import { useDesk, examples, type DeskProps } from './workspace'
-import { pages, stories } from './stories'
+import { chapters, pages, stories } from './stories'
+import { PtahShell } from './PtahShell'
+import { CommandCenter } from './CommandCenter'
+import { Builder } from './Builder'
+import { Foundations } from './Foundations'
+import { Plan } from './Plan'
 import { Shell } from './Shell'
 import { Personal } from './Personal'
 import { Home } from './Home'
@@ -21,7 +29,33 @@ import { Agents, useApproval } from './Agents'
 import { Mobile } from './Mobile'
 import { Catalog, ReviewBar } from './Catalog'
 
-const screens: Record<Exclude<Page, 'catalog' | 'personal'>, ComponentType<DeskProps>> = {
+const screens: Record<
+  Exclude<Page, 'catalog' | 'personal' | 'plan' | 'foundations'>,
+  ComponentType<DeskProps>
+> = {
+  setup: Setup,
+  server: Setup,
+  join: Setup,
+  spaces: Spaces,
+  scope: Spaces,
+  members: Spaces,
+  sync: Spaces,
+  web: Spaces,
+  command: CommandCenter,
+  builder: Builder,
+  conversations: Operations,
+  queue: Operations,
+  routines: Operations,
+  projects: Operations,
+  knowledge: Operations,
+  tools: Operations,
+  approvals: Operations,
+  costs: Operations,
+  inbox: Mobile,
+  pocket: Mobile,
+  pair: Mobile,
+  capture: Mobile,
+  assign: Mobile,
   home: Home,
   ask: Ask,
   research: Research,
@@ -52,9 +86,16 @@ const screens: Record<Exclude<Page, 'catalog' | 'personal'>, ComponentType<DeskP
   approval: Mobile,
 }
 
+const startPtah = !!document.querySelector('meta[name="start-grokptah"]')
+function chapterRoute() {
+  return (
+    chapters.find((c) => encodeURIComponent(c) === location.hash.split('/')[1]) ??
+    (startPtah ? 'GrokPtah' : 'All screens')
+  )
+}
 function route(): Page {
-  const key = location.hash.slice(1)
-  return Object.hasOwn(stories, key) ? (key as Page) : 'home'
+  const key = location.hash.slice(1).split('/')[0]
+  return Object.hasOwn(stories, key) ? (key as Page) : startPtah ? 'command' : 'home'
 }
 function go(id: Page) {
   location.hash = id
@@ -64,7 +105,7 @@ function App() {
   const [page, setPage] = useState(route)
   const [light, setLight] = useState(false)
   const [tour, setTour] = useState<Page[]>([])
-  const [chapter, setChapter] = useState('All screens')
+  const [chapter, setChapter] = useState<string>(chapterRoute)
   const [query, setQuery] = useState('')
   const [decision] = useApproval()
   const desk = useDesk()
@@ -72,13 +113,18 @@ function App() {
   useEffect(() => {
     const navigate = () => {
       setPage(route())
+      if (route() === 'catalog' && location.hash.includes('/')) {
+        setChapter(chapterRoute())
+        setQuery('')
+      }
       window.scrollTo(0, 0)
     }
     window.addEventListener('hashchange', navigate)
     return () => window.removeEventListener('hashchange', navigate)
   }, [])
   useEffect(() => {
-    document.title = stories[page].name + ' · ' + brand + ' Storybook'
+    document.title =
+      stories[page].name + ' · ' + (stories[page].chapter === 'GrokPtah' ? 'GrokPtah' : brand) + ' Storybook'
     document.querySelector('.cd-main')?.scrollTo(0, 0)
   }, [page])
   const theme = { light, toggleTheme: () => setLight(!light) }
@@ -87,9 +133,17 @@ function App() {
     go(key)
   }
   const screenProps = { page, go, desk }
-  const Screen = page !== 'catalog' && page !== 'personal' ? screens[page] : null
-  const reviewing = tour.length > 0 && page !== 'catalog'
-  const screen = Screen && <Screen {...screenProps} />
+  const Screen =
+    page !== 'catalog' && page !== 'personal' && page !== 'plan' && page !== 'foundations'
+      ? screens[page]
+      : null
+  const reviewing = tour.length > 0 && page !== 'catalog' && page !== 'plan'
+  const screen =
+    page === 'foundations' ? (
+      <Foundations {...screenProps} {...theme} />
+    ) : (
+      Screen && <Screen {...screenProps} />
+    )
   return (
     <div data-page={page} data-theme={light ? 'light' : 'dark'} className={reviewing ? 'cd-reviewing' : ''}>
       {reviewing && (
@@ -100,7 +154,16 @@ function App() {
           close={() => setTour([])}
         />
       )}
-      {page === 'catalog' ? (
+      {page === 'plan' ? (
+        <Plan
+          {...screenProps}
+          {...theme}
+          open={(key) => {
+            setTour(pages)
+            visit(key)
+          }}
+        />
+      ) : page === 'catalog' ? (
         <Catalog
           {...theme}
           chapter={chapter}
@@ -114,7 +177,11 @@ function App() {
         />
       ) : page === 'personal' ? (
         <Personal {...screenProps} {...theme} />
-      ) : stories[page].chapter === 'Mobile' ? (
+      ) : stories[page].chapter === 'GrokPtah' ? (
+        <PtahShell {...screenProps} {...theme}>
+          {screen}
+        </PtahShell>
+      ) : stories[page].chapter === 'Mobile' || ['setup', 'server', 'join', 'foundations'].includes(page) ? (
         screen
       ) : (
         <Shell

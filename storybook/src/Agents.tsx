@@ -37,28 +37,33 @@ import './styles/agents.css'
 type Go = ScreenProps['go']
 type Decision = 'pending' | 'approved' | 'denied'
 
-// The two review screens represent the same request. A reload resets this fixture.
-let decision: Decision = 'pending'
-const subscribers = new Set<() => void>()
-function subscribe(listener: () => void) {
-  subscribers.add(listener)
-  return () => {
-    subscribers.delete(listener)
+// Module-scoped fixtures survive navigation between the clients until refresh.
+export function fixture<T>(initial: T) {
+  let value = initial
+  const subscribers = new Set<() => void>()
+  function subscribe(listener: () => void) {
+    subscribers.add(listener)
+    return () => {
+      subscribers.delete(listener)
+    }
+  }
+  function set(next: T) {
+    value = next
+    subscribers.forEach((listener) => listener())
+  }
+  return function useFixture() {
+    return [useSyncExternalStore(subscribe, () => value), set] as const
   }
 }
-function decide(next: Decision) {
-  decision = next
-  subscribers.forEach((listener) => listener())
-}
-export function useApproval() {
-  return [useSyncExternalStore(subscribe, () => decision), decide] as const
-}
+export const useApproval = fixture<Decision>('pending')
+const useFollowUps = fixture<string[]>([])
+export const useInspector = fixture('Diff')
 
-const command = 'npm test -- checkout'
+export const command = 'npm test -- checkout'
 const host = 'studio-01'
 const project = 'checkout-api'
 const palette = ['accent', 'green', 'blue', 'amber', 'red'] as const
-type Agent = {
+export type Agent = {
   name: string
   job: string
   workspace: string
@@ -66,6 +71,10 @@ type Agent = {
   state: 'Running' | 'Scheduled' | 'Paused' | 'Ready'
   last: string
   activity: number[]
+  routinePaused?: boolean
+  model?: string
+  scope?: string
+  config?: { autonomy: string; limits: string; actions: string[]; tools: string[]; restrictions: string[] }
 }
 const roster: Agent[] = [
   {
@@ -115,7 +124,14 @@ const roster: Agent[] = [
   },
 ]
 
-function Signature({ index }: { index: number }) {
+export const useRoster = fixture(roster)
+
+export function agentStatus(agent: Agent, decision: Decision) {
+  if (agent.name !== 'Atlas') return agent.state
+  return decision === 'pending' ? 'Needs approval' : decision === 'approved' ? 'Running' : 'Blocked'
+}
+
+export function Signature({ index }: { index: number }) {
   const n = index % palette.length
   return (
     <svg viewBox="0 0 44 44" aria-hidden="true" className={`gp-signature gp-${palette[n]}`}>
@@ -304,109 +320,22 @@ function RunChart() {
   )
 }
 
-function NewAgent({
-  close,
-  add,
-  agents,
-}: {
-  close: () => void
-  add: (agent: Agent) => void
-  agents: Agent[]
-}) {
-  const [name, setName] = useState('')
-  const [job, setJob] = useState('')
-  const [workspace, setWorkspace] = useState(project)
-  const [cadence, setCadence] = useState('On demand')
-  const duplicate = agents.some((a) => a.name.toLowerCase() === name.trim().toLowerCase())
-  return (
-    <Modal title="New agent" onClose={close}>
-      <form
-        className="gp-form stack"
-        onSubmit={(e) => {
-          e.preventDefault()
-          if (!duplicate && name.trim() && job.trim())
-            add({
-              name: name.trim(),
-              job: job.trim(),
-              workspace,
-              cadence,
-              state: cadence === 'On demand' ? 'Ready' : 'Scheduled',
-              last: 'Never',
-              activity: [],
-            })
-        }}
-      >
-        <label>
-          Name
-          <input
-            className="field"
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-            placeholder="Rhea"
-            maxLength={24}
-            required
-          />
-        </label>
-        {duplicate && (
-          <p role="alert" className="gp-red">
-            Choose a unique name for this host.
-          </p>
-        )}
-        <label>
-          Objective
-          <textarea
-            className="field"
-            value={job}
-            onChange={(e) => setJob(e.target.value)}
-            placeholder="Find flaky tests and summarize recurring failures."
-            maxLength={160}
-            required
-          />
-        </label>
-        <label>
-          Workspace
-          <select className="field" value={workspace} onChange={(e) => setWorkspace(e.target.value)}>
-            {[project, 'runbooks', 'docs'].map((v) => (
-              <option key={v}>{v}</option>
-            ))}
-          </select>
-        </label>
-        <label>
-          Routine
-          <select className="field" value={cadence} onChange={(e) => setCadence(e.target.value)}>
-            {['On demand', 'Every hour', 'Every 4 hours', 'Daily · 09:00'].map((v) => (
-              <option key={v}>{v}</option>
-            ))}
-          </select>
-        </label>
-        <p className="muted">
-          Read only on {host} · 20k tokens per run. The host schedules routines in UTC. Creating the agent
-          won’t start a run.
-        </p>
-        <div className="between">
-          <button className="btn" type="button" onClick={close}>
-            Cancel
-          </button>
-          <button disabled={duplicate || !name.trim() || !job.trim()} className="btn primary">
-            Create agent
-          </button>
-        </div>
-      </form>
-    </Modal>
-  )
-}
-
 type RosterProps = { go: Go; agents: Agent[]; update: (agents: Agent[]) => void }
 function Roster({ go, agents, update }: RosterProps) {
   const [status] = useApproval()
   const [filter, setFilter] = useState('All agents')
-  const [creating, setCreating] = useState(false)
-  const [selected, select] = useState<number>()
+  const [selected, select] = useState<number | undefined>(() => {
+    const id = Number(location.hash.split('/')[1])
+    return id > 0 && agents[id] ? id : undefined
+  })
   const picked = selected == null ? null : agents[selected]
-  const atlas = status === 'pending' ? 'Needs approval' : status === 'approved' ? 'Running' : 'Blocked'
-  const rows = agents.map((agent, i) => ({ ...agent, state: i === 0 ? atlas : agent.state, index: i }))
+  const rows = agents.map((agent, i) => ({
+    ...agent,
+    state: agentStatus(agent, status),
+    index: i,
+  }))
   const filtered = rows.filter((a) => filter === 'All agents' || a.state === filter)
-  const slots = rows.filter((a) => a.index === 0 || a.state === 'Running').length
+  const slots = rows.filter((a) => a.name === 'Atlas' || a.state === 'Running').length
   function changeAgent(state: Agent['state']) {
     update(
       agents.map((a) => (a === picked ? { ...a, state, last: state === 'Running' ? 'Now' : a.last } : a)),
@@ -417,7 +346,7 @@ function Roster({ go, agents, update }: RosterProps) {
     <>
       <div className="between gp-heading">
         <h1>Agents</h1>
-        <button className="btn primary" onClick={() => setCreating(true)}>
+        <button className="btn primary" onClick={() => go('builder')}>
           <Plus />
           New agent
         </button>
@@ -463,11 +392,11 @@ function Roster({ go, agents, update }: RosterProps) {
             <span>Routine · UTC</span>
             <span>Activity · 24h</span>
           </div>
-          {filtered.map(({ name, job, workspace, cadence, state, activity, index }) => (
+          {filtered.map(({ name, job, workspace, cadence, state, activity, index, routinePaused }) => (
             <button
               key={name}
               className="gp-columns gp-record"
-              onClick={() => (index === 0 ? go('run') : select(index))}
+              onClick={() => (name === 'Atlas' ? go('run') : select(index))}
             >
               <span className="gp-identity">
                 <Signature index={index} />
@@ -485,7 +414,7 @@ function Roster({ go, agents, update }: RosterProps) {
                 <GitBranch />
                 {workspace}
               </span>
-              <span>{cadence}</span>
+              <span>{routinePaused ? 'Paused' : cadence}</span>
               <span className={`gp-${palette[index % palette.length]}`}>
                 <Sparkline values={activity} />
               </span>
@@ -494,18 +423,6 @@ function Roster({ go, agents, update }: RosterProps) {
           ))}
         </div>
       </section>
-      {creating && (
-        <NewAgent
-          agents={agents}
-          close={() => setCreating(false)}
-          add={(a) => {
-            update([...agents, a])
-            setCreating(false)
-            setFilter('All agents')
-            select(agents.length)
-          }}
-        />
-      )}
       {picked && selected != null && (
         <Modal title={picked.name} onClose={() => select(undefined)}>
           <div className="stack gp-agent">
@@ -524,7 +441,10 @@ function Roster({ go, agents, update }: RosterProps) {
               </div>
               <div>
                 <dt>Routine · UTC</dt>
-                <dd>{picked.cadence}</dd>
+                <dd>
+                  {picked.cadence}
+                  {picked.routinePaused ? ' · Paused' : ''}
+                </dd>
               </div>
               <div>
                 <dt>State</dt>
@@ -532,9 +452,41 @@ function Roster({ go, agents, update }: RosterProps) {
               </div>
               <div>
                 <dt>Scope</dt>
-                <dd>Read only · 20k tokens</dd>
+                <dd>{picked.scope ?? 'Read only · 20k tokens'}</dd>
               </div>
+              {picked.model && (
+                <div>
+                  <dt>Model</dt>
+                  <dd>{picked.model}</dd>
+                </div>
+              )}
+              {picked.config && (
+                <>
+                  <div>
+                    <dt>Autonomy</dt>
+                    <dd>{picked.config.autonomy}</dd>
+                  </div>
+                  <div>
+                    <dt>Limits</dt>
+                    <dd>{picked.config.limits}</dd>
+                  </div>
+                </>
+              )}
             </dl>
+            {picked.config && (
+              <div className="gp-config">
+                {[
+                  ['Actions', picked.config.actions],
+                  ['Tools', picked.config.tools],
+                  ['Restrictions', picked.config.restrictions],
+                ].map(([label, items]) => (
+                  <p key={String(label)}>
+                    <b>{label}</b>
+                    {Array.isArray(items) && items.length ? items.join(' · ') : 'None'}
+                  </p>
+                ))}
+              </div>
+            )}
             <div className="between gp-controls">
               {picked.state === 'Running' ? (
                 <button className="btn" onClick={() => go('service')}>
@@ -568,7 +520,7 @@ function Roster({ go, agents, update }: RosterProps) {
                       onClick={() => changeAgent('Running')}
                     >
                       <Play />
-                      {slots >= 4 ? 'Host at capacity' : 'Start read-only run'}
+                      {slots >= 4 ? 'Host at capacity' : picked.config ? 'Start run' : 'Start read-only run'}
                     </button>
                   )}
                 </>
@@ -588,7 +540,12 @@ const runStatus = {
 }
 
 function Run({ go }: { go: Go }) {
-  const [status] = useApproval()
+  const [status, decide] = useApproval()
+  const [, inspect] = useInspector()
+  function viewPatch() {
+    inspect('Diff')
+    go('build')
+  }
   const [confirm, setConfirm] = useState(false)
   const { color, label } = runStatus[status]
   const pending = status === 'pending'
@@ -602,7 +559,7 @@ function Run({ go }: { go: Go }) {
             Atlas <span className="gp-muted">/</span> Run #184
           </h1>
         </div>
-        <button className="btn" onClick={() => go('build')}>
+        <button className="btn" onClick={viewPatch}>
           <GitCompareArrows />
           View build
         </button>
@@ -632,7 +589,7 @@ function Run({ go }: { go: Go }) {
               <CircleCheck />
               <h3>Prepare regression test</h3>
               <p>Created a test for checkout when the connection pool is full, in an isolated worktree.</p>
-              <button onClick={() => go('build')}>
+              <button onClick={viewPatch}>
                 <FileCode2 />
                 checkout.test.ts<span className="gp-green">+7</span>
                 <ChevronRight />
@@ -800,7 +757,7 @@ const diff = [
 
 function Build({ go, queued, queue }: { go: Go; queued: string[]; queue: (messages: string[]) => void }) {
   const [status] = useApproval()
-  const [tab, setTab] = useState('Diff')
+  const [tab, setTab] = useInspector()
   const [draft, setDraft] = useState('')
   const inspector = useRef<HTMLElement>(null)
   const { label, action, color } = runStatus[status]
@@ -1192,13 +1149,14 @@ function Service({ go, devices, update }: { go: Go; devices: Device[]; update: (
   )
 }
 
+const useDevices = fixture<Device[]>([
+  { name: 'Chris’s laptop', access: 'Operator' },
+  { name: 'Chris’s phone', access: 'View progress and review test requests' },
+])
 export function Agents({ page, go }: ScreenProps) {
-  const [agents, update] = useState(roster)
-  const [queued, queue] = useState<string[]>([])
-  const [devices, setDevices] = useState<Device[]>([
-    { name: 'Studio laptop', access: 'Operator' },
-    { name: 'Personal phone', access: 'View progress and review test requests' },
-  ])
+  const [agents, update] = useRoster()
+  const [queued, queue] = useFollowUps()
+  const [devices, setDevices] = useDevices()
   return (
     <div className="screen gp">
       {page === 'agents' && <Roster agents={agents} update={update} go={go} />}

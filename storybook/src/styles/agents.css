@@ -771,3 +771,21 @@
     margin-right: 8px;
   }
 }
+.gp-config {
+  display: grid;
+  gap: 9px;
+  font-size: 13px;
+  color: var(--muted);
+}
+.gp-config b {
+  display: block;
+  font-weight: 540;
+  color: var(--text);
+}
+.gp-agent .gp-list dd {
+  text-align: right;
+  max-width: 70%;
+}
+.gp-config {
+  overflow-wrap: anywhere;
+}

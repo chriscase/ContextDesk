@@ -1,13 +1,20 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import {
   Activity,
+  ClipboardList,
+  Fingerprint,
+  Inbox,
+  NotebookPen,
+  ScanLine,
+  Send,
+  Sun,
+  TrainFront,
   ArrowLeft,
   ArrowRight,
   ArrowUp,
   BatteryFull,
   BookOpen,
   Bot,
-  Check,
   ChevronLeft,
   ChevronRight,
   CircleCheck,
@@ -33,20 +40,56 @@ import {
   WifiOff,
   X,
 } from 'lucide-react'
-import { useApproval } from './Agents'
+import { useApproval, command as agentCommand } from './Agents'
+import {
+  AgentHome,
+  Assign,
+  Capture,
+  MorningBrief,
+  Pair,
+  PhoneInbox,
+  Spaces,
+  Unavailable,
+  usePocket,
+  type Pocket,
+} from './MobileTools'
 import { brand } from './brand'
 import type { ScreenProps } from './model'
 import { Mark, SourceIcon } from './ui'
+import { PtahMark } from './PtahMark'
 import './styles/mobile.css'
 
-const stories = [
-  { id: 'mobile', title: 'Home', icon: House, name: 'Daily overview' },
-  { id: 'answer', title: 'Ask', icon: MessageCircle, name: 'Answers with sources' },
-  { id: 'alert', title: 'War Room', icon: Radio, name: 'Incident brief' },
+const tabs = [
+  { id: 'mobile', title: 'Home', icon: House, name: 'Morning brief' },
+  { id: 'answer', title: 'Ask', icon: MessageCircle, name: 'Cited answers' },
   { id: 'watch', title: 'Agents', icon: Bot, name: 'Agent activity' },
+  { id: 'inbox', title: 'Inbox', icon: Inbox, name: 'Inbox' },
+  { id: 'pocket', title: 'Spaces', icon: Layers, name: 'Spaces & devices' },
+] as const
+const stories = [
+  ...tabs,
+  { id: 'pair', title: 'Pair', icon: ScanLine, name: 'Secure pairing' },
+  { id: 'capture', title: 'Capture', icon: NotebookPen, name: 'Quick capture' },
+  { id: 'alert', title: 'War Room', icon: Radio, name: 'Incident brief' },
+  { id: 'assign', title: 'Delegate', icon: Send, name: 'Delegate a task' },
   { id: 'approval', title: 'Request', icon: ShieldCheck, name: 'One-time approval' },
 ] as const
 
+const trip = {
+  question: 'When should I leave for the train?',
+  sources: [
+    {
+      source: 'Local files',
+      name: 'Train reservation',
+      text: 'Travel / Friday.pdf · Northbound express departs Union Station at 8:40 AM. Allow 25 minutes to get to the station.',
+    },
+    {
+      source: 'Local files',
+      name: 'Weekend itinerary',
+      text: 'Arrive 20 minutes before departure to allow time to board.',
+    },
+  ],
+} as const
 const knowledge = {
   question: 'How do I get access to GitHub Copilot?',
   sources: [
@@ -78,10 +121,9 @@ const incident = {
   ],
 } as const
 
-const agentCommand = 'npm test -- checkout'
 type Decision = ReturnType<typeof useApproval>[0]
-type Source = (typeof knowledge.sources | typeof incident.sources)[number]
-type Sheet = 'device' | 'examples' | 'grant' | Source
+type Source = (typeof knowledge.sources | typeof incident.sources | typeof trip.sources)[number]
+type Sheet = 'device' | 'examples' | 'grant' | 'morning' | 'changes' | 'stale' | 'locked' | Source
 
 // An orbit of fine threads, kept vector-sharp at handset and review scales.
 function OrbitArt() {
@@ -129,12 +171,12 @@ function Reviewer({ page, go }: ScreenProps) {
           <i /> Interactive concept
         </div>
         <h1>Mobile companion</h1>
-        <p>Ask a question, check the evidence and review an agent’s next move from your phone.</p>
+        <p>Connect {brand}, GrokPtah or both. Switch spaces to keep work and personal activity separate.</p>
       </div>
       <div className="mp-story-list">
         {stories.map(({ id, icon: Icon, name }, index) => (
           <button key={id} aria-current={page === id ? 'page' : undefined} onClick={() => go(id)}>
-            <span className="mono">0{index + 1}</span>
+            <span className="mono">{String(index + 1).padStart(2, '0')}</span>
             <Icon />
             {name}
             <ArrowRight />
@@ -176,78 +218,139 @@ function AskInput({ onAsk, followUp = false }: { onAsk: (q: string) => void; fol
 }
 
 function PhoneHome({
-  go,
+  pocket,
   onAsk,
   decision,
+  open,
 }: {
-  go: ScreenProps['go']
-  onAsk: (question: string) => void
+  pocket: Pocket
+  onAsk: (q: string) => void
   decision: Decision
+  open: (sheet: Sheet) => void
 }) {
+  const { space, personal, go, hasAgent, hasDesk, canReview, agent } = pocket
   const pending = decision === 'pending'
   return (
     <>
       <div className="mp-hero">
-        <div className="mp-meta">Engineering</div>
+        <button className="mp-meta" onClick={() => go('pocket')}>
+          {space}
+          <ChevronRight />
+        </button>
         <h2>Hi, Chris.</h2>
         <OrbitArt />
       </div>
-      <AskInput onAsk={onAsk} />
-      <h3>{pending ? 'Needs attention' : 'Latest decision'}</h3>
-      <button className={'mp-card mp-notice' + (pending ? ' is-pending' : '')} onClick={() => go('approval')}>
-        <span className="mp-meta">
-          <ShieldEllipsis /> {pending ? 'Approval requested' : 'Request ' + decision}
-        </span>
-        <strong>
-          Run checkout tests <ChevronRight />
-        </strong>
-        <span>Atlas · GrokPtah · Run #184</span>
-      </button>
+      {hasDesk ? (
+        <AskInput onAsk={onAsk} />
+      ) : (
+        <button className="mp-action" onClick={() => go('assign')}>
+          <Bot />
+          Delegate to {agent}
+        </button>
+      )}
+      <div className="mp-shortcuts">
+        <button onClick={() => open('morning')}>
+          <Sun />
+          Morning brief
+        </button>
+        {hasDesk && (
+          <button onClick={() => go('capture')}>
+            <NotebookPen />
+            Capture
+          </button>
+        )}
+        {hasDesk && hasAgent && (
+          <button onClick={() => go('assign')}>
+            <Send />
+            Delegate
+          </button>
+        )}
+      </div>
+      {canReview && (
+        <>
+          <h3>{pending ? 'Needs attention' : 'Latest decision'}</h3>
+          <button
+            className={'mp-card mp-notice' + (pending ? ' is-pending' : '')}
+            onClick={() => go('approval')}
+          >
+            <span className="mp-meta">
+              <ShieldEllipsis />
+              {pending ? 'Approval requested' : 'Request ' + decision}
+            </span>
+            <strong>
+              Run checkout tests
+              <ChevronRight />
+            </strong>
+            <span>Atlas · GrokPtah · Run #184</span>
+          </button>
+        </>
+      )}
       <h3>Jump back in</h3>
       <div className="mp-resume">
-        <button onClick={() => go('alert')}>
-          <span>
-            <Radio />
-          </span>
-          <div>
-            Checkout latency<small>War Room · INC-248</small>
-          </div>
-          <ChevronRight />
-        </button>
-        <button onClick={() => onAsk(knowledge.question)}>
-          <span>
-            <BookOpen />
-          </span>
-          <div>
-            GitHub Copilot access<small>Answer · 2 sources</small>
-          </div>
-          <ChevronRight />
-        </button>
-        <button onClick={() => go('watch')}>
-          <span>
-            <Bot />
-          </span>
-          <div>
-            Checkout regression test<small>Atlas · studio-01</small>
-          </div>
-          <ChevronRight />
-        </button>
+        {hasDesk &&
+          (personal ? (
+            <button onClick={() => onAsk(trip.question)}>
+              <span>
+                <TrainFront />
+              </span>
+              <div>
+                Weekend away<small>Friday itinerary · 2 sources</small>
+              </div>
+              <ChevronRight />
+            </button>
+          ) : (
+            <>
+              <button onClick={() => go('alert')}>
+                <span>
+                  <Radio />
+                </span>
+                <div>
+                  Checkout latency<small>War Room · INC-248</small>
+                </div>
+                <ChevronRight />
+              </button>
+              <button onClick={() => onAsk(knowledge.question)}>
+                <span>
+                  <BookOpen />
+                </span>
+                <div>
+                  GitHub Copilot access<small>Answer · 2 sources</small>
+                </div>
+                <ChevronRight />
+              </button>
+            </>
+          ))}
+        {hasAgent && (
+          <button onClick={() => go('watch')}>
+            <span>
+              <Bot />
+            </span>
+            <div>
+              {canReview ? 'Checkout regression test' : agent + ' · Activity'}
+              <small>
+                {agent} · {pocket.agentHost}
+              </small>
+            </div>
+            <ChevronRight />
+          </button>
+        )}
       </div>
     </>
   )
 }
-
 function Answer({
+  personal,
   question,
   onAsk,
   open,
 }: {
+  personal: boolean
   question: string
   onAsk: (question: string) => void
   open: (sheet: Sheet) => void
 }) {
   const isIncident = /checkout|inc-248|504|payments/i.test(question)
-  const { sources } = isIncident ? incident : knowledge
+  const { sources } = personal ? trip : isIncident ? incident : knowledge
   const cite = (index: number, text: string) => (
     <span className="mp-cited">
       {text}
@@ -269,7 +372,30 @@ function Answer({
           {brand}
           <span>Qwen 3 · Ollama</span>
         </div>
-        {isIncident ? (
+        {personal ? (
+          <>
+            <p>
+              Leave by <b>7:55 AM</b> for Friday’s 8:40 train.
+            </p>
+            <p>
+              Allow 25 minutes to get to {cite(0, 'Union Station.')} That leaves 20 minutes to{' '}
+              {cite(1, 'board.')}
+            </p>
+            <div className="mp-trip">
+              <span>
+                7:55<small>Leave</small>
+              </span>
+              <ArrowRight />
+              <span>
+                8:20<small>Arrive</small>
+              </span>
+              <ArrowRight />
+              <span>
+                8:40<small>Depart</small>
+              </span>
+            </div>
+          </>
+        ) : isIncident ? (
           <>
             <p>
               The payments pool hit <b>40 of 40</b> {cite(0, 'connections.')} The gateway returned a 504 on
@@ -365,7 +491,15 @@ function Brief({ onAsk, open }: { onAsk: (q: string) => void; open: (sheet: Shee
   )
 }
 
-function Agent({ decision, go }: { decision: Decision; go: ScreenProps['go'] }) {
+function Agent({
+  decision,
+  go,
+  open,
+}: {
+  decision: Decision
+  go: ScreenProps['go']
+  open: (sheet: Sheet) => void
+}) {
   const pending = decision === 'pending'
   const approved = decision === 'approved'
   return (
@@ -403,7 +537,11 @@ function Agent({ decision, go }: { decision: Decision; go: ScreenProps['go'] }) 
         <li>
           <CircleCheck />
           <div>
-            Prepared a regression test<small>Isolated checkout-api worktree</small>
+            <button className="mp-inspect" onClick={() => open('changes')}>
+              Prepared a regression test
+              <ChevronRight />
+            </button>
+            <small>checkout.test.ts · +7 lines</small>
           </div>
         </li>
         <li>
@@ -422,18 +560,24 @@ function Agent({ decision, go }: { decision: Decision; go: ScreenProps['go'] }) 
         <ShieldCheck />
         {pending ? 'Review request' : 'View receipt'}
       </button>
+      <button className="mp-reset" onClick={() => go('assign')}>
+        <Send />
+        Delegate a task
+      </button>
     </>
   )
 }
 
 function Approval({
   offline,
+  stale,
   decision,
   decide,
   open,
   go,
 }: {
   offline: boolean
+  stale: boolean
   decision: Decision
   decide: (d: Decision) => void
   open: (sheet: Sheet) => void
@@ -472,15 +616,30 @@ function Approval({
             The test script can execute repository code and write to this worktree. Any other command requires
             a new request.
           </p>
+          <button className="mp-inspect" onClick={() => open('changes')}>
+            <ClipboardList />
+            Review changes · +7
+            <ChevronRight />
+          </button>
+          {stale && (
+            <p className="mp-warning" role="alert">
+              This request changed. Reload it before deciding.
+            </p>
+          )}
           {offline && <p className="mp-warning">Reconnect to review this request.</p>}
           <div className="mp-decide">
-            <button disabled={offline} onClick={() => decide('denied')}>
+            <button disabled={offline || stale} onClick={() => decide('denied')}>
               Deny
             </button>
-            <button className="mp-action" disabled={offline} onClick={() => open('grant')}>
+            <button className="mp-action" disabled={offline || stale} onClick={() => open('grant')}>
               Allow once
             </button>
           </div>
+          {stale && (
+            <button className="mp-reset" onClick={() => open('stale')}>
+              Refresh request
+            </button>
+          )}
         </>
       ) : (
         <>
@@ -538,8 +697,27 @@ function PhoneSheet({ children, close }: { children: ReactNode; close: () => voi
 export function Mobile({ page, go }: ScreenProps) {
   const [decision, decide] = useApproval()
   const [offline, setOffline] = useState(false)
-  const [question, setQuestion] = useState<string>(knowledge.question)
+  const [thread, setThread] = useState<{ host: string; q: string }>()
+  const [stale, setStale] = useState(false)
   const [sheet, setSheet] = useState<Sheet | null>(null)
+  const pocket = usePocket(openPage, offline)
+  const { space, personal, hasDesk, hasAgent, canReview, host } = pocket
+  const question = thread?.host === host ? thread.q : personal ? trip.question : knowledge.question
+  const activeTab =
+    page === 'approval' || page === 'assign'
+      ? 'watch'
+      : page === 'alert'
+        ? 'inbox'
+        : page === 'pair'
+          ? 'pocket'
+          : page === 'capture'
+            ? 'mobile'
+            : page
+  const unavailable =
+    (!hasDesk && ['capture', 'answer'].includes(page)) ||
+    (!hasAgent && ['watch', 'assign'].includes(page)) ||
+    (page === 'approval' && !canReview) ||
+    (page === 'alert' && (personal || !hasDesk))
   const title = stories.find((story) => story.id === page)?.title
   // Browser history can navigate away while a confirmation is open.
   useEffect(() => {
@@ -552,8 +730,11 @@ export function Mobile({ page, go }: ScreenProps) {
     go(next)
   }
   function ask(q: string) {
-    if (!/checkout|inc-248|504|payments|copilot|github/i.test(q)) return setSheet('examples')
-    setQuestion(q)
+    const known = personal
+      ? /train|union station|depart|leave/i
+      : /checkout|inc-248|504|payments|copilot|github/i
+    if (!known.test(q)) return setSheet('examples')
+    setThread({ host, q })
     openPage('answer')
   }
   const device = (
@@ -570,7 +751,12 @@ export function Mobile({ page, go }: ScreenProps) {
 
   return (
     <main className="mp-stage">
-      <Reviewer page={page} go={(next) => (next === 'answer' ? ask(knowledge.question) : openPage(next))} />
+      <Reviewer
+        page={page}
+        go={(next) =>
+          next === 'answer' ? ask(personal ? trip.question : knowledge.question) : openPage(next)
+        }
+      />
       <div className="mp-frame">
         <section className="mp-phone" aria-label="Mobile prototype">
           <div className="mp-content" inert={!!sheet}>
@@ -586,8 +772,8 @@ export function Mobile({ page, go }: ScreenProps) {
             <header>
               {page === 'mobile' ? (
                 <div>
-                  <Mark size={26} />
-                  {brand}
+                  {hasDesk ? <Mark size={26} /> : <PtahMark size={26} />}
+                  {hasDesk ? brand : 'GrokPtah'}
                 </div>
               ) : (
                 <button onClick={() => openPage(page === 'approval' ? 'watch' : 'mobile')}>
@@ -595,40 +781,62 @@ export function Mobile({ page, go }: ScreenProps) {
                   {title}
                 </button>
               )}
-              {device}
+              <div>
+                {device}
+                <button aria-label="Stories" className="mp-exit" onClick={() => go('catalog')}>
+                  <Layers />
+                </button>
+              </div>
             </header>
             {offline && <div className="mp-offline">Offline preview · Cached examples only</div>}
-            <section className="mp-page" key={page + question + decision}>
-              {page === 'mobile' && <PhoneHome go={openPage} onAsk={ask} decision={decision} />}
-              {page === 'answer' && <Answer question={question} open={setSheet} onAsk={ask} />}
-              {page === 'alert' && <Brief onAsk={ask} open={setSheet} />}
-              {page === 'watch' && <Agent decision={decision} go={openPage} />}
-              {page === 'approval' && (
-                <Approval
-                  offline={offline}
-                  decision={decision}
-                  decide={decide}
-                  open={setSheet}
-                  go={openPage}
-                />
+            <section className="mp-page" key={page + (page === 'answer' ? question : '') + decision}>
+              {unavailable ? (
+                <Unavailable pocket={pocket} />
+              ) : (
+                <>
+                  {page === 'mobile' && (
+                    <PhoneHome pocket={pocket} onAsk={ask} decision={decision} open={setSheet} />
+                  )}
+                  {page === 'answer' && (
+                    <Answer question={question} personal={personal} open={setSheet} onAsk={ask} />
+                  )}
+                  {page === 'alert' && <Brief onAsk={ask} open={setSheet} />}
+                  {page === 'watch' &&
+                    (canReview ? (
+                      <Agent decision={decision} go={openPage} open={setSheet} />
+                    ) : (
+                      <AgentHome pocket={pocket} />
+                    ))}
+                  {page === 'approval' && (
+                    <Approval
+                      stale={stale}
+                      offline={offline}
+                      decision={decision}
+                      decide={decide}
+                      open={setSheet}
+                      go={openPage}
+                    />
+                  )}
+                  {page === 'inbox' && <PhoneInbox pocket={pocket} decision={decision} />}
+                  {page === 'pocket' && <Spaces pocket={pocket} />}
+                  {page === 'pair' && <Pair pocket={pocket} />}
+                  {page === 'capture' && <Capture pocket={pocket} />}
+                  {page === 'assign' && <Assign pocket={pocket} />}
+                </>
               )}
             </section>
             <nav className="mp-tabs" aria-label="Mobile navigation">
-              {stories.slice(0, 4).map(({ id, icon: Icon, title }) => (
+              {tabs.map(({ id, icon: Icon, title }) => (
                 <button
                   key={id}
-                  aria-current={page === id || (id === 'watch' && page === 'approval') ? 'page' : undefined}
+                  aria-current={activeTab === id ? 'page' : undefined}
                   onClick={() => openPage(id)}
                 >
                   <Icon />
                   {title}
-                  {id === 'watch' && decision === 'pending' && <i />}
+                  {id === 'inbox' && canReview && decision === 'pending' && <i />}
                 </button>
               ))}
-              <button className="mp-exit" onClick={() => go('catalog')}>
-                <Layers />
-                Stories
-              </button>
             </nav>
           </div>
           {sheet && (
@@ -636,7 +844,9 @@ export function Mobile({ page, go }: ScreenProps) {
               {sheet === 'device' && (
                 <>
                   <h3 id="mp-caption">Device status</h3>
-                  <p>Chris Case · Engineering</p>
+                  <p>
+                    Chris Case · {space} · {host}
+                  </p>
                   <p>
                     This concept pairs a phone with your private hosts. Approvals are simulated and limited to
                     the selected run.
@@ -660,8 +870,8 @@ export function Mobile({ page, go }: ScreenProps) {
               {sheet === 'examples' && (
                 <>
                   <h3 id="mp-caption">Try a sample question</h3>
-                  <p>This prototype has two saved answers.</p>
-                  {[knowledge.question, incident.question].map((q) => (
+                  <p>Choose a saved answer in {space}.</p>
+                  {(personal ? [trip.question] : [knowledge.question, incident.question]).map((q) => (
                     <button key={q} className="mp-example" onClick={() => ask(q)}>
                       {q}
                       <ChevronRight />
@@ -669,22 +879,88 @@ export function Mobile({ page, go }: ScreenProps) {
                   ))}
                 </>
               )}
+              {sheet === 'morning' && <MorningBrief pocket={pocket} decision={decision} />}
+              {sheet === 'changes' && (
+                <>
+                  <div className="mp-meta">
+                    <ClipboardList />
+                    checkout-api · +7
+                  </div>
+                  <h3 id="mp-caption">checkout.test.ts</h3>
+                  <p>Atlas proposes a regression test for a full pool. Expected response · HTTP 503.</p>
+                  <pre className="mp-diff">{`+
++it('returns 503 for a full pool', async () => {
++  const pool = fakePool({ busy: 40, max: 40 })
++  const api = createApi({ pool })
++  const res = await api.post('/checkout')
++  expect(res.status).toBe(503)
++})`}</pre>
+                  <small>Isolated test only. Approval does not merge or push changes.</small>
+                </>
+              )}
+              {sheet === 'stale' && (
+                <>
+                  <h3 id="mp-caption">Request changed</h3>
+                  <p role="alert">
+                    The host replaced the pending test request. No permission was sent or queued.
+                  </p>
+                  <button
+                    className="mp-action"
+                    disabled={offline}
+                    onClick={() => {
+                      setStale(false)
+                      setSheet(null)
+                    }}
+                  >
+                    <RotateCcw />
+                    Load latest request
+                  </button>
+                </>
+              )}
+              {sheet === 'locked' && (
+                <>
+                  <div className="mp-meta">
+                    <Fingerprint />
+                    Device verification
+                  </div>
+                  <h3 id="mp-caption">Identity unverified</h3>
+                  <p role="alert">The simulated biometric check failed. The request remains pending.</p>
+                  <button className="mp-action" onClick={() => setSheet(null)}>
+                    Back to request
+                  </button>
+                </>
+              )}
               {sheet === 'grant' && (
                 <>
+                  <div className="mp-meta">
+                    <Fingerprint /> Simulated biometric check
+                  </div>
                   <h3 id="mp-caption">Approve once?</h3>
                   <p>
                     Allow Atlas to run <code>{agentCommand}</code> once on studio-01 for run #184.
                   </p>
                   <button
                     className="mp-action"
-                    disabled={offline || decision !== 'pending'}
+                    disabled={offline || stale || decision !== 'pending'}
                     onClick={() => {
                       decide('approved')
                       setSheet(null)
                     }}
                   >
-                    <Check />
+                    <Fingerprint />
                     Confirm approval
+                  </button>
+                  <button
+                    className="mp-reset"
+                    onClick={() => {
+                      setStale(true)
+                      setSheet('stale')
+                    }}
+                  >
+                    Simulate stale request
+                  </button>
+                  <button className="mp-reset" onClick={() => setSheet('locked')}>
+                    Simulate failed verification
                   </button>
                   <button className="mp-reset" onClick={() => setSheet(null)}>
                     Cancel

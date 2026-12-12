@@ -12,6 +12,9 @@ import {
   Database,
   Grid2X2,
   Maximize2,
+  Layers3,
+  Palette,
+  ListTodo,
   Moon,
   Play,
   Radio,
@@ -23,6 +26,7 @@ import {
 import { brand } from './brand'
 import type { Page, ScreenProps } from './model'
 import { chapters, pages, stories } from './stories'
+import { PtahMark } from './PtahMark'
 import { Mark } from './ui'
 import './styles/catalog.css'
 
@@ -32,11 +36,13 @@ const thumbnails = import.meta.glob('./previews/*.webp', {
   import: 'default',
 }) as Record<string, string>
 const chaptersWithAll = ['All screens', ...chapters]
-const icons = [Grid2X2, Compass, Database, Activity, Radio, Bot, Smartphone]
+const icons = [Grid2X2, Compass, Database, Layers3, Activity, Radio, Bot, Smartphone, Palette]
 const tours: { name: string; steps: Page[] }[] = [
+  { name: 'Build your first agent', steps: ['command', 'builder', 'agents', 'routines'] },
+  { name: 'Connect your spaces', steps: ['setup', 'server', 'join', 'spaces', 'scope', 'sync', 'web'] },
   { name: 'From question to memory', steps: ['home', 'ask', 'memory', 'archive'] },
   { name: 'Investigate a timeout', steps: ['import', 'logs', 'map', 'war', 'review', 'build'] },
-  { name: 'Review a remote run', steps: ['agents', 'service', 'watch', 'approval', 'run'] },
+  { name: 'Review a remote run', steps: ['service', 'pair', 'mobile', 'assign', 'watch', 'approval', 'run'] },
 ]
 type CatalogProps = {
   light: boolean
@@ -49,6 +55,8 @@ type CatalogProps = {
 }
 
 export function Catalog({ light, toggleTheme, open, chapter, setChapter, query, setQuery }: CatalogProps) {
+  const ptah = chapter === 'GrokPtah'
+  const launch = () => open(ptah ? 'command' : 'home', [])
   const input = useRef<HTMLInputElement>(null)
   const section = (title: string) =>
     pages.filter((id) => title === 'All screens' || stories[id].chapter === title)
@@ -72,14 +80,19 @@ export function Catalog({ light, toggleTheme, open, chapter, setChapter, query, 
   const select = (name: string) => {
     setQuery('')
     setChapter(name)
+    history.replaceState(
+      null,
+      '',
+      name === 'All screens' ? '#catalog' : '#catalog/' + encodeURIComponent(name),
+    )
     window.scrollTo(0, 0)
   }
   return (
-    <div className="sb-catalog">
+    <div className={ptah ? 'sb-catalog pt-theme' : 'sb-catalog'}>
       <aside>
-        <button className="sb-logo" onClick={() => open('home', [])}>
-          <Mark size={32} />
-          {brand}
+        <button className="sb-logo" onClick={launch}>
+          {ptah ? <PtahMark size={32} /> : <Mark size={32} />}
+          {ptah ? 'GrokPtah' : brand}
         </button>
         <nav aria-label="Chapters">
           {chaptersWithAll.map((name, i) => {
@@ -106,9 +119,9 @@ export function Catalog({ light, toggleTheme, open, chapter, setChapter, query, 
             </button>
           ))}
         </div>
-        <button className="btn sb-open" onClick={() => open('home', [])}>
+        <button className="btn sb-open" onClick={launch}>
           <ArrowLeft />
-          Open workspace
+          {ptah ? 'Open GrokPtah' : 'Open workspace'}
         </button>
       </aside>
       <main>
@@ -121,8 +134,12 @@ export function Catalog({ light, toggleTheme, open, chapter, setChapter, query, 
             <button className="icon-btn" aria-label="Toggle theme" onClick={toggleTheme}>
               {light ? <Moon size={19} /> : <Sun size={19} />}
             </button>
-            <button className="btn primary" onClick={() => open('home', [])}>
-              Open workspace <ArrowUpRight />
+            <button className="btn" onClick={() => open('plan', [])}>
+              <ListTodo />
+              Implementation plan
+            </button>
+            <button className="btn primary" onClick={launch}>
+              {ptah ? 'Open GrokPtah' : 'Open workspace'} <ArrowUpRight />
             </button>
           </div>
         </header>
@@ -228,10 +245,22 @@ export function ReviewBar({ page, go, tour, close }: ScreenProps & { tour: Page[
           {index === tour.length - 1 ? <X /> : <ChevronRight size={18} />}
         </button>
       </div>
-      <button title="Hide review controls" onClick={close} aria-label="Hide review controls">
-        <Maximize2 size={16} />
-        <span>Focus view</span>
-      </button>
+      <div className="row sb-actions">
+        <button
+          title="Related stories"
+          aria-label="Related stories"
+          onClick={() => {
+            location.hash = 'plan/screen-' + page
+          }}
+        >
+          <ListTodo size={16} />
+          <span>Stories</span>
+        </button>
+        <button title="Hide review controls" onClick={close} aria-label="Hide review controls">
+          <Maximize2 size={16} />
+          <span>Focus view</span>
+        </button>
+      </div>
     </nav>
   )
 }

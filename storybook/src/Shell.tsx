@@ -1,3 +1,4 @@
+import { useSpace } from './Spaces'
 import { useEffect, useState, type ReactNode } from 'react'
 import {
   Bell,
@@ -25,6 +26,10 @@ import { Mark, Modal } from './ui'
 import './styles/shell.css'
 
 const activeParent: Partial<Record<Page, Page>> = {
+  scope: 'spaces',
+  members: 'spaces',
+  sync: 'spaces',
+  web: 'spaces',
   map: 'logs',
   archive: 'ask',
   team: 'war',
@@ -40,7 +45,7 @@ const activeParent: Partial<Record<Page, Page>> = {
 }
 const sections: { label: string; items: Page[] }[] = [
   { label: 'Workspace', items: ['home', 'ask', 'logs', 'war', 'agents', 'console'] },
-  { label: 'Library', items: ['sources', 'memory', 'skills'] },
+  { label: 'Library', items: ['spaces', 'sources', 'memory', 'skills'] },
 ]
 
 export function Shell({
@@ -60,6 +65,7 @@ export function Shell({
   recentChat: () => void
   pending?: boolean
 }) {
+  const [spaceName] = useSpace()
   const [small, setSmall] = useState(false)
   const [drawer, setDrawer] = useState(false)
   const [popup, setPopup] = useState<'search' | 'inbox' | 'workspace' | 'help' | 'settings' | null>(null)
@@ -139,11 +145,11 @@ export function Shell({
                       className="cd-nav"
                       key={key}
                       title={name}
-                      onClick={() => visit(key === 'war' ? 'team' : key)}
+                      onClick={() => visit(key === 'war' ? 'team' : key === 'agents' ? 'command' : key)}
                       aria-current={key === parent ? 'page' : undefined}
                     >
                       <Icon size={18} />
-                      <span>{name}</span>
+                      <span>{key === 'agents' ? 'GrokPtah' : name}</span>
                       {key === 'agents' && pending && <b>1</b>}
                     </button>
                   )
@@ -202,7 +208,12 @@ export function Shell({
             </button>
             <i />
             <button className="cd-workspace" onClick={() => setPopup('workspace')}>
-              Engineering <ChevronDown size={13} />
+              {['spaces', 'scope', 'web'].includes(page)
+                ? spaceName
+                : page === 'sync'
+                  ? 'Devices'
+                  : 'Engineering'}{' '}
+              <ChevronDown size={13} />
             </button>
             <ChevronRight size={14} />
             {current.chapter === 'GrokPtah' && (
@@ -319,18 +330,26 @@ export function Shell({
           {popup === 'workspace' && (
             <div className="stack">
               <div className="row">
-                <span className="cd-avatar">CC</span> Chris Case <span className="pill">Local workspace</span>
+                <span className="cd-avatar">CC</span> Chris Case <span className="pill">Demo workspace</span>
               </div>
               <div className="cd-results">
                 <button onClick={() => visit('home')}>
                   <Check />
-                  Engineering<small>Current</small>
+                  Engineering<small>Team</small>
+                </button>
+                <button onClick={() => visit('spaces')}>
+                  <stories.spaces.icon />
+                  All spaces
+                </button>
+                <button onClick={() => visit('sync')}>
+                  <stories.sync.icon />
+                  Sync & devices
                 </button>
                 <button onClick={() => visit('personal')}>
                   <stories.personal.icon />
                   Personal<small>On device</small>
                 </button>
-                <button onClick={() => visit('welcome')}>
+                <button onClick={() => visit('setup')}>
                   <Plus />
                   Set up a workspace
                 </button>
@@ -351,7 +370,7 @@ export function Shell({
           )}
           {popup === 'settings' && (
             <div className="cd-results">
-              {(['models', 'access', 'sources', 'service'] as const).map((id) => {
+              {(['models', 'access', 'sources', 'members', 'sync', 'setup', 'service'] as const).map((id) => {
                 const { icon: Icon, name } = stories[id]
                 return (
                   <button key={id} onClick={() => visit(id)}>

@@ -8,7 +8,7 @@
     "build": "npm run typecheck && vite build && node scripts/notices.mjs",
     "typecheck": "tsc --noEmit",
     "preview": "vite preview",
-    "test": "npm run build && node tests/flows.mjs",
+    "test": "npm run build && node tests/flows.mjs && node tests/family.mjs && node tests/operations.mjs && node tests/spaces.mjs && node tests/setup.mjs && node tests/mobile.mjs",
     "previews": "npm run build && node tests/previews.mjs && npm run build",
     "format": "prettier --write src tests scripts vite.config.ts",
     "lint": "prettier --check src tests scripts vite.config.ts"
