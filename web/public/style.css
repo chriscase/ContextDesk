@@ -215,3 +215,14 @@ footer { padding: 1rem 0 1.25rem; font-size: 0.85rem; }
   #compare { flex: 1; }
   #compare-limit { flex-basis: 100%; }
 }
+
+.companion-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  margin-top: 1rem;
+  color: var(--accent);
+  font-weight: 550;
+  text-underline-offset: 4px;
+}
+.companion-link:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }

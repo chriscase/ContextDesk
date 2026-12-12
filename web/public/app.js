@@ -1,3 +1,5 @@
+import "./session-guard.js";
+
 const $ = (selector) => document.querySelector(selector);
 const text = (selector, value) => {
   $(selector).textContent = value;
@@ -23,14 +25,16 @@ let hits = [];
 
 // One active request per tab. Discard superseded reads even if abort races JSON parsing.
 function cancel() {
-  current?.abort();
+  if (current && !current.keepalive) current.controller.abort();
   current = undefined;
 }
 
 async function request(path, payload, version, receive, fail) {
   cancel();
   const controller = new AbortController();
-  current = controller;
+  // A navigation must cancel stale reads without undoing an explicit sign-out.
+  const task = { controller, keepalive: path === "logout" };
+  current = task;
   const timer = setTimeout(() => controller.abort(), 30000);
   const headers = { "X-ContextDesk": "web" };
   if (payload) headers["Content-Type"] = "application/json";
@@ -43,17 +47,18 @@ async function request(path, payload, version, receive, fail) {
       cache: "no-store",
       redirect: "error",
       signal: controller.signal,
+      keepalive: task.keepalive,
       body: JSON.stringify(payload),
     });
-    if (current !== controller) return;
+    if (current !== task) return;
     if (!response.ok) return fail(response.status);
     const data = response.status === 204 ? null : await response.json();
-    if (current === controller) receive(data);
+    if (current === task) receive(data);
   } catch {
-    if (current === controller) fail(0);
+    if (current === task) fail(0);
   } finally {
     clearTimeout(timer);
-    if (current === controller) current = undefined;
+    if (current === task) current = undefined;
   }
 }
 
@@ -70,6 +75,7 @@ function reset() {
   clearResults();
   clearTimeout(expiryTimer);
   session = undefined;
+  window.dispatchEvent(new CustomEvent("cd-session", { detail: null }));
   space.replaceChildren();
   compare.replaceChildren();
   $("#compare-row").hidden = true;
@@ -165,6 +171,7 @@ function open(data) {
     return signIn(unavailable, true);
   }
   session = data;
+  window.dispatchEvent(new CustomEvent("cd-session", { detail: data.version }));
   text("#upstream", data.upstream);
   if (!active()) return;
   for (const item of session.workspaces)
@@ -186,13 +193,13 @@ function open(data) {
   query.focus();
 }
 
-function connect(payload) {
+function connect(payload, version) {
   reset();
   text("#pending", payload ? "Signing in…" : "Checking browser session…");
   request(
     "session",
     payload,
-    null,
+    version,
     (data) => {
       if (payload) channel?.postMessage("changed");
       open(data);
@@ -378,14 +385,27 @@ if (channel)
     if (data === "changed" || data?.revoked === session?.version)
       signIn(closed);
   };
-window.addEventListener("pagehide", reset);
+window.addEventListener("cd-revoke", () => {
+  if (session)
+    signIn(
+      "Session unavailable. Check your connection or sign in again.",
+      true,
+    );
+});
+let suspended;
+window.addEventListener("pagehide", () => {
+  suspended = session?.version;
+  reset();
+});
 window.addEventListener("pageshow", (event) => {
-  if (event.persisted) connect();
+  if (!event.persisted) return;
+  if (suspended) connect(undefined, suspended);
+  else signIn();
+  suspended = undefined;
 });
 document.addEventListener("visibilitychange", () => {
-  if (!document.hidden && session) {
-    if (channel) armExpiry();
-    else connect();
-  }
+  // session-guard.js separately checks the previous version even on browsers
+  // without BroadcastChannel. Never adopt a replacement cookie on resume.
+  if (!document.hidden && session) armExpiry();
 });
 connect();

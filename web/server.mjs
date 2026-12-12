@@ -1,5 +1,6 @@
 // Single-operator browser gateway. Only the configured cd-server receives
 // the upstream token. The browser gets a revocable, read-only session.
+import { loadCompanion } from "./companion.mjs";
 import { randomBytes, timingSafeEqual } from "node:crypto";
 import { readFile, readFileSync } from "node:fs";
 import { promisify } from "node:util";
@@ -108,6 +109,7 @@ export function createGateway({
   upstream,
   token,
   spaces,
+  companion = false,
   now = Date.now,
   request = fetch,
 }) {
@@ -127,7 +129,15 @@ export function createGateway({
     );
   }
   const allowed = new Set(spaces);
+  // Browsers collapse whitespace in native select labels. Never allow two
+  // visually identical options to designate different query destinations.
+  const labels = new Set(
+    [...allowed].map((s) => s.trim().replace(/\s+/g, " ").normalize("NFC")),
+  );
+  if (labels.size !== allowed.size)
+    throw new Error("Workspace labels must be distinct");
   const product = productTitle();
+  const companionAsset = companion ? loadCompanion() : null;
   const secure = host.protocol === "https:";
   const cookie = secure ? "__Host-cd-read" : "cd-loopback-read";
   const attributes =
@@ -209,19 +219,35 @@ export function createGateway({
     const { workspaces } = await upstreamJson(membershipPath, signal);
     if (!Array.isArray(workspaces)) throw new Failure(502);
     const result = [];
+    const seen = new Set();
     for (const item of workspaces) {
       if (
         !item ||
         typeof item.workspace_id !== "string" ||
+        !item.workspace_id.trim() ||
+        seen.has(item.workspace_id) ||
         !["member", "admin"].includes(item.role)
       ) {
         throw new Failure(502);
       }
+      seen.add(item.workspace_id);
       if (allowed.has(item.workspace_id))
         result.push({ workspace_id: item.workspace_id, role: item.role });
     }
     if (!result.length) throw new Failure(403);
     return result;
+  }
+
+  function checkScope(session, workspaces) {
+    // Bind the exact effective roles, independent of server list ordering.
+    // Newly granted workspaces require a fresh sign-in as well.
+    const scope = JSON.stringify(
+      workspaces
+        .map((w) => [w.workspace_id, w.role])
+        .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)),
+    );
+    if (session.scope && session.scope !== scope) throw new Failure(403);
+    session.scope = scope;
   }
 
   function requireCurrent(session) {
@@ -248,9 +274,24 @@ export function createGateway({
     let session;
     try {
       if (req.headers.host !== host.host) throw new Failure(403);
+      if (req.method === "GET" && companionAsset) {
+        const asset = companionAsset(path, escapeTitle(product));
+        if (asset) {
+          if (path === "/companion/") {
+            // React Native Web generates styles at runtime. Only this document
+            // permits inline styling and it still forbids inline scripts.
+            res.setHeader(
+              "Content-Security-Policy",
+              "default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'",
+            );
+          }
+          res.setHeader("Content-Type", asset.type);
+          return res.end(asset.body);
+        }
+      }
       if (
         req.method === "GET" &&
-        (/^\/(index\.html|app\.js|style\.css)$/.test(path) ||
+        (/^\/(index\.html|app\.js|session-guard\.js|style\.css)$/.test(path) ||
           /^\/assets\/[a-zA-Z0-9_-]+\.(svg|webp|woff2)$/.test(path))
       ) {
         const data = await load(new URL(path.slice(1), publicRoot));
@@ -259,15 +300,29 @@ export function createGateway({
           path === "/index.html"
             ? data
                 .toString("utf8")
+                .replace(
+                  "<!-- companion -->",
+                  companionAsset
+                    ? '<a class="companion-link" href="/companion/">Open phone layout →</a>'
+                    : "",
+                )
                 .replace("{{product}}", () => escapeTitle(product))
             : data,
         );
         return;
       }
-      if (!["/api/session", "/api/search", "/api/logout"].includes(path))
+      if (
+        !["/api/session", "/api/search", "/api/logout", "/api/watch"].includes(
+          path,
+        )
+      )
         throw new Failure(404);
       const post = req.method === "POST";
-      if (!post && (path !== "/api/session" || req.method !== "GET"))
+      const watch = path === "/api/watch";
+      if (
+        (watch && post) ||
+        (!post && ((!watch && path !== "/api/session") || req.method !== "GET"))
+      )
         throw new Failure(405);
       if (
         req.headers["x-contextdesk"] !== "web" ||
@@ -309,7 +364,10 @@ export function createGateway({
           .map((s) => s.trim());
         if (
           !cookies.includes(cookie + "=" + session.id) ||
-          (post && req.headers["x-workspace-session"] !== session.version)
+          ((post ||
+            watch ||
+            req.headers["x-workspace-session"] !== undefined) &&
+            req.headers["x-workspace-session"] !== session.version)
         ) {
           session = undefined;
           throw new Failure(401);
@@ -328,6 +386,8 @@ export function createGateway({
       requireCurrent(session);
       const workspaces = await membership(signal);
       requireCurrent(session);
+      checkScope(session, workspaces);
+      if (watch) return send(204);
       if (path === "/api/session") {
         if (post)
           res.setHeader(
@@ -397,8 +457,10 @@ export function createGateway({
         }),
       );
       const hits = groups.flat();
-      if (!authorized(await membership(signal))) throw new Failure(403);
+      const after = await membership(signal);
       requireCurrent(session);
+      checkScope(session, after);
+      if (!authorized(after)) throw new Failure(403);
       return send(200, { hits });
     } catch (error) {
       const status = error instanceof Failure ? error.status : 502;
@@ -425,12 +487,16 @@ if (
   const port = Number(process.env.CONTEXTDESK_WEB_PORT || 4312);
   if (!Number.isInteger(port) || port < 1 || port > 65535)
     throw new Error("Invalid CONTEXTDESK_WEB_PORT");
-  const origin = process.env.CONTEXTDESK_WEB_ORIGIN || "http://127.0.0.1:" + port;
+  const origin =
+    process.env.CONTEXTDESK_WEB_ORIGIN || "http://127.0.0.1:" + port;
   const gateway = createGateway({
     origin,
     upstream: process.env.CONTEXTDESK_WEB_UPSTREAM,
+    companion: process.env.CONTEXTDESK_WEB_COMPANION === "1",
     token: process.env.CONTEXTDESK_WEB_TOKEN,
-    spaces: (process.env.CONTEXTDESK_WEB_SPACES || "").split(",").map((s) => s.trim()),
+    spaces: (process.env.CONTEXTDESK_WEB_SPACES || "")
+      .split(",")
+      .map((s) => s.trim()),
   });
   gateway.server.listen(port, "127.0.0.1", () => {
     function printCode() {
@@ -445,6 +511,9 @@ if (
     process.stderr.write(
       "Press Enter to revoke and issue a new code. Press Ctrl+C to stop.\n",
     );
+    if (process.env.CONTEXTDESK_WEB_COMPANION === "1") {
+      process.stderr.write("Phone layout  " + origin + "/companion/\n");
+    }
     printCode();
     createInterface({ input: process.stdin })
       .on("line", printCode)

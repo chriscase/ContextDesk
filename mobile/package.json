@@ -10,7 +10,7 @@
     "build": "expo export --platform web",
     "typecheck": "tsc --noEmit",
     "test": "node --test tests/*.test.mjs",
-    "test:web": "node tests/web.mjs"
+    "test:web": "node tests/web.mjs && node tests/hosted-web.mjs"
   },
   "engines": {
     "node": "^22.18.0 || ^24.3.0 || ^26.0.0 || >=27.0.0"

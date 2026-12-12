@@ -391,3 +391,84 @@ test("withholds credentials if public product or protocol no longer matches", as
     assert.equal(calls.length, 0);
   }
 });
+
+test("watch requires the current cookie and generation, never renews and detects role drift", async (t) => {
+  let admin = false;
+  const { login, send, calls } = await harness(
+    t,
+    (url) =>
+      admin &&
+      url.endsWith("membership") &&
+      Response.json({ workspaces: [{ ...space, role: "admin" }] }),
+  );
+  const auth = await login();
+  assert.equal(
+    (await send("/api/watch", null, { Cookie: auth.Cookie })).status,
+    401,
+  );
+  assert.equal((await send("/api/watch", {}, auth)).status, 405);
+  const ok = await send("/api/watch", null, auth);
+  assert.equal(ok.status, 204);
+  assert.equal(ok.data, "");
+  assert.equal(ok.headers["set-cookie"], undefined);
+  admin = true;
+  assert.equal((await send("/api/watch", null, auth)).status, 403);
+  assert.equal((await send("/api/search", query, auth)).status, 401);
+  assert.equal(calls.filter((c) => c.url.endsWith("/search")).length, 0);
+});
+
+test("retiring a role in another space invalidates the whole view before a query", async (t) => {
+  let change = false;
+  const { login, send, calls } = await harness(
+    t,
+    (url) =>
+      change &&
+      url.endsWith("membership") &&
+      Response.json({ workspaces: [space] }),
+    undefined,
+    true,
+  );
+  const auth = await login();
+  change = true;
+  const res = await send("/api/search", query, auth);
+  assert.equal(res.status, 403);
+  assert.equal(res.data, "");
+  assert.equal(calls.filter((c) => c.url.endsWith("/search")).length, 0);
+});
+
+test("companion assets stay disabled by default", async (t) => {
+  const { send } = await harness(t);
+  for (const path of [
+    "/companion/",
+    "/companion/index.html",
+    "/metadata.json",
+    "/_expo/static/js/web/index-0123456789abcdef0123456789abcdef.js",
+  ]) {
+    assert.equal((await send(path)).status, 404);
+  }
+  const html = await send("/");
+  assert.equal(html.status, 200);
+  assert.ok(!html.data.includes("Open phone layout"));
+  assert.ok(!html.headers["content-security-policy"].includes("unsafe-inline"));
+});
+
+test("a suspended page cannot adopt a different session on restore", async (t) => {
+  const { login, send } = await harness(t);
+  const auth = await login();
+  const stale = { ...auth, "X-Workspace-Session": "expired" };
+  assert.equal((await send("/api/session", null, stale)).status, 401);
+  assert.equal((await send("/api/session", null, auth)).status, 200);
+  assert.equal(
+    (await send("/api/session", null, { Cookie: auth.Cookie })).status,
+    200,
+  );
+});
+
+test("refuses ambiguous workspace labels before either browser can send a query", () => {
+  for (const spaces of [
+    ["Service desk", "Service  desk"],
+    ["Labs", "Labs "],
+    ["é", "e\u0301"],
+  ])
+    assert.throws(() => createGateway({ ...config, spaces }), /distinct/);
+});

@@ -72,6 +72,8 @@ from a document. Check the cited filename and lines. Press Enter in the gateway
 terminal to revoke the session and issue a fresh code. Stop the gateway first,
 then the server, with Ctrl+C. Restart using the same two commands.
 
+To add the optional [phone layout](README.md#phone-layout), build the mobile web export first. Include `CONTEXTDESK_WEB_COMPANION=1` on the gateway command and open [the companion](http://127.0.0.1:4312/companion/) on the same computer. A separate phone requires a dedicated private HTTPS origin. Keep both listeners on loopback.
+
 The browser gateway exposes membership and read-only search. The upstream
 member credential has [additional permissions](../docs/DEV.md#cd-server-headless).
 Loopback binding comes from the launch command. Keep both services on this

@@ -1,6 +1,6 @@
 # Mobile companion
 
-A React Native app for iOS, Android and web built with Expo SDK 58. Service data is read-only. Choose ContextDesk, GrokPtah or both. The fictional examples and Inter fonts are bundled, so you can explore the app offline once it loads. Sessions reset on reload.
+A React Native app for iOS, Android and web built with Expo SDK 58. By default, choose ContextDesk, GrokPtah or both and explore bundled examples offline. Sample sessions reset on reload. An optional [hosted phone layout](#hosted-phone-layout) provides live, read-only keyword search in a browser.
 
 | Home | Incident evidence | Personal trip |
 | --- | --- | --- |
@@ -16,6 +16,21 @@ npm run web
 ```
 
 For a simulator or device, run `npm start` and use a compatible SDK 58 Expo client. Expo’s development server must be reachable from that client. The app itself needs no account, model key or host setup. For a static web export run `npm run build` and serve the contents of `dist/` at the site root.
+
+## Hosted phone layout
+
+Use a private, single-operator [browser gateway](../web/README.md) to search actual ContextDesk indexes. This layout has no demo records, personal capture, model calls or GrokPtah access.
+
+1. In `mobile/`, run `npm ci` and `npm run build`. Keep the default asset paths. Restart the gateway after each rebuild.
+2. Follow the [gateway setup](../web/README.md#first-run) at the repository root. Include `CONTEXTDESK_WEB_COMPANION=1` in the environment of the gateway process alongside the upstream origin, member key and workspace list. Keep the key on the server.
+3. Open **Phone layout** at the exact gateway origin, for example [the local companion](http://127.0.0.1:4312/companion/). Loopback reaches the current device only. For another device, use a dedicated trusted HTTPS origin as described in the [gateway security notes](../web/README.md#trust-boundary).
+4. This page shares the gateway's 30-minute HttpOnly browser session. If signed out, enter the one-use 24-character code from the private terminal within five minutes. Never place codes in a URL. The browser never needs a member key.
+5. Check the index host, workspace and role before entering keywords. Expand a passage to inspect its filename, lines, excerpt and match score. **Sources** groups by workspace and temporary source number. One workspace returns up to 12 passages. **Compare with** returns up to six per workspace, ranked separately. If either side fails, both remain empty.
+6. Changing a workspace clears the query and results. **Sign out** revokes the shared session across tabs. Press Enter in the gateway terminal to revoke and issue a new code. The gateway checks access periodically and on return to a visible tab. Revocation cannot recall previously delivered text from another screen.
+
+Hosted search runs only in the web export at `/companion/` with the gateway's `search-v1` marker over HTTPS or loopback HTTP at `127.0.0.1`. This marker selects the interface. The gateway enforces access. All API requests use the same origin, including the session guard's `/api/watch` check. Native bundles omit the hosted adapter.
+
+The client keeps queries and passages in memory and clears them on page exit, expiry or failed session checks. Returning through the browser's back-forward cache can resume only the previous session version. If another tab has replaced it, sign in again. Sign-out uses an independent keepalive request so leaving the page does not cancel it. Wait for **Signed out** to confirm the server received it.
 
 ## Try the samples
 
@@ -39,7 +54,7 @@ Use **Inbox → All** or search for a phrase in **Ask**. Note lookup matches tex
 
 Choose ContextDesk or Both services to see **Spaces → Check a host**. Enter an HTTPS origin and tap **Check compatibility** to issue a single unauthenticated `GET /health`. The request omits credentials, rejects redirects and has a five-second timeout. Only a JSON reply within 4 KiB matching the configured product, `ok: true` and protocol `cd.v1` qualifies. This checks the public response format. It cannot authenticate the server, pair a device or replace the offline data. The web build also requires the host to permit the browser origin.
 
-GrokPtah remote probes require service authorization. The app does not contact that service. Live data requires separately scoped, revocable mobile grants for each product. No persistent storage, background subscriptions, push delivery, model calls or capture permissions are used.
+GrokPtah remote probes require service authorization. The app does not contact that service. Live native data requires separately scoped, revocable mobile grants for each product. The standalone samples use no persistent storage, background subscriptions, push delivery, model calls or capture permissions.
 
 ## Verification
 
@@ -50,7 +65,9 @@ npm run build
 npm run test:web
 ```
 
-The Node tests cover source selection, unsupported projections, cross-space isolation, duplicate records, answer lookup, private note confirmation, destination checks and the public probe contract. The browser test needs Chromium at `/usr/bin/chromium`, a `CHROMIUM_PATH` override or a Playwright browser installed with `npx playwright install chromium`. It loads the web export in an offline browser, fulfills the health response in memory, and checks navigation at 320, 390 and 430 px. Set `SCREENSHOTS=artifacts/screens` to save captures.
+The Node tests cover sample isolation, answer lookup, private note confirmation, destination checks and the public probe contract. They also verify hosted request bodies, credentials policy, stale responses, scope changes, malformed citations, session replacement and expiry.
+
+The browser tests need Chromium at `/usr/bin/chromium`, a `CHROMIUM_PATH` override or a Playwright browser installed with `npx playwright install chromium`. They load the export offline and simulate the health and gateway replies in memory. They exercise the standalone samples at 320, 390 and 430 px, then test the hosted boundary, sign-in, comparison, source expansion, credential reset and sign-out. Set `SCREENSHOTS=artifacts/screens` to save captures. See [gateway tests](../web/README.md#automated-verification) for real loopback integration.
 
 The following command generates Hermes bundles for both native platforms. Signing, installation and device testing are separate checks.
 
@@ -58,4 +75,4 @@ The following command generates Hermes bundles for both native platforms. Signin
 npx expo export --platform android --platform ios --output-dir artifacts/native
 ```
 
-See the [design references](../storybook/specs/mobile.md) and [rollout plan](../storybook/plan/05-mobile.md). This package implements the sample flows for E5-01 and E5-04 through E5-09. Secure enrollment, live research, streaming, native media acquisition, durable notes, delegation and one-time decisions remain future work.
+See the [design references](../storybook/specs/mobile.md) and [rollout plan](../storybook/plan/05-mobile.md). This package implements the sample flows for E5-01 and E5-04 through E5-09 plus browser-only keyword search. Secure native enrollment, agentic research, streaming, native media acquisition, durable notes, delegation and one-time decisions remain future work.

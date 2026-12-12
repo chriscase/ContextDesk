@@ -18,6 +18,7 @@ import { Inter_600SemiBold } from '@expo-google-fonts/inter/600SemiBold'
 import { AgentList, Home, InboxScreen, RunDetail } from './Activity'
 import { CitedAnswer, Suggestions } from './Answers'
 import { Spaces, Welcome } from './Spaces'
+import { Hosted, isHosted } from './Hosted'
 import { Capture } from './Capture'
 import { canCapture, noteMatches, saveReviewedNote, visibleNotes, type SessionNote } from './notes'
 import { findAnswer, readCatalog, type Entry, type Mode, type Scope } from './catalog'
@@ -257,25 +258,28 @@ export function App() {
             behavior={Platform.OS === 'ios' ? 'padding' : undefined}
             style={[layout.frame, { backgroundColor: c.bg }]}
           >
-            {(loaded || error) && (
-              <Workspace
-                key={JSON.stringify(scope)}
-                initialTab={tab}
-                scope={scope}
-                changeScope={(next, initialTab) =>
-                  setSession((current) => ({ ...current, scope: next, tab: initialTab }))
-                }
-                notes={scope ? visibleNotes(scope, session.notes) : []}
-                confirmNote={(reviewed) =>
-                  setSession((current) => {
-                    if (!current.scope) return current
-                    const notes = saveReviewedNote(current.scope, current.notes, reviewed)
-                    return notes === current.notes ? current : { ...current, notes }
-                  })
-                }
-                toggleTheme={() => setPalette(c === dark ? light : dark)}
-              />
-            )}
+            {(loaded || error) &&
+              (isHosted ? (
+                <Hosted toggleTheme={() => setPalette(c === dark ? light : dark)} />
+              ) : (
+                <Workspace
+                  key={JSON.stringify(scope)}
+                  initialTab={tab}
+                  scope={scope}
+                  changeScope={(next, initialTab) =>
+                    setSession((current) => ({ ...current, scope: next, tab: initialTab }))
+                  }
+                  notes={scope ? visibleNotes(scope, session.notes) : []}
+                  confirmNote={(reviewed) =>
+                    setSession((current) => {
+                      if (!current.scope) return current
+                      const notes = saveReviewedNote(current.scope, current.notes, reviewed)
+                      return notes === current.notes ? current : { ...current, notes }
+                    })
+                  }
+                  toggleTheme={() => setPalette(c === dark ? light : dark)}
+                />
+              ))}
           </KeyboardAvoidingView>
         </SafeAreaView>
       </Theme.Provider>
