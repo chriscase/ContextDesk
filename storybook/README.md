@@ -10,7 +10,7 @@ Browse **53 interactive studies** for ContextDesk desktop and web, setup, Spaces
 
 Start with the [engineering handoff](HANDOFF.md). Browse [full-size dark and light studies](references/README.md), [semantic colors and typography](design/TOKENS.md), [SVG and Canvas artwork](art/README.md) and [the five GitHub epics](plan/README.md#github-tracking). Each reference links to layout, behavior, source and acceptance criteria.
 
-See [Workspace Home in the real desktop shell](implementation/README.md) for the opt-in switch, test paths, current screenshots and remaining work.
+See [the desktop, War Room, browser and mobile implementations](implementation/README.md) for the opt-in switch, test paths, current screenshots and remaining work.
 
 ## Open it
 

@@ -1,32 +1,59 @@
-# Workspace Home in the desktop app
+# ContextDesk implementation gallery
 
-First delivery for [E2-01](../plan/02-contextdesk.md#e2-01-open-a-useful-local-workspace-immediately) in [#1230](https://github.com/chriscase/ContextDesk/issues/1230). Compare the [design target](../specs/contextdesk.md#home) with the current implementation below. These captures show the desktop React app in Chromium. Populated states use synthetic host replies. The unconfigured state uses the browser fallback. None establishes native Tauri behavior.
+The [design gallery](../references/README.md) shows the target. These screenshots show the current applications on `integrate/design-studio`. The [story status](STATUS.md) records what still needs engineering and verification. The [GrokPtah gallery](https://github.com/chriscase/GrokPtah/blob/integrate/design-studio/storybook/implementation/README.md) covers the independent agent app.
 
-## Try it
+## Desktop
 
-1. In the desktop app, open **Settings → Appearance → Show workspace Home in new chats**. The preview starts off. It is a device preference.
-2. Return to **Chat** and choose **New**. If setup is incomplete, follow the setup action or browse local logs. A provider warning offers a connection check. The page never runs a model request to decide what to display.
-3. With setup complete, choose a prompt. Verify the composer receives focus and leaves the text for review. Try an existing draft and check that it survives. Open a recent chat and a log-linked chat. The latter keeps its triage experience.
-4. Turn the switch off. Create a fresh chat to verify the original view. No data conversion or service restart is needed.
+On a clean profile choose **Try sample data** to search a checkout incident offline. Follow a citation to the original lines. The sample stays separate from real folders, models, transcripts and memory. **Start on this computer** opens the existing local setup. Configured profiles retain their startup flow.
 
-## Current scope
+| First run | Offline passage |
+| --- | --- |
+| [![First run with local and sample choices](first-run.png)](first-run.png) | [![Cited local sample](offline.png)](offline.png) |
 
-[StudioHome](../../desktop/src/components/shell/StudioHome.tsx) uses the existing [chat pane](../../desktop/src/components/shell/ChatPane.tsx), host-authorized index status, recent open conversations, log library count and existing preflight checks. During indexing it rechecks the local snapshot every two seconds, one request at a time. It stops on completion, loss of authorization or unmount. The drawing is an inline theme-aware SVG. The existing shell, composer and theme remain in place.
+Select **Settings → Appearance → Show workspace Home in new chats**, then **New chat**. The switch starts off. It applies to the sidebar, Home, conversations and settings on this device. A previous chat linked to a log corpus still opens its triage view. Turn off the switch to restore the original layout. The two layouts remember independent rail choices and widths.
 
-The pane registry migration, per-source freshness and retry state, complete startup and keyboard checks on native hosts, and the full navigation redesign remain open. Keep hidden or stale sources out of the data layer.
+![Desktop Home with a local workspace, three conversations and the prompt composer](home-dark.png)
 
-From `desktop/`, after `npm ci`, run `npm test`, `npm run lint` and `npm run build`. Focused cases cover [empty and linked chats](../../desktop/src/components/shell/ChatPane.empty.test.tsx), [preference behavior](../../desktop/src/components/settings/AppearanceSection.test.tsx) and [keyboard focus](../../desktop/src/styles/focusAndTargets.test.ts).
+- A prompt starter fills the composer for review. Selecting a recent conversation opens the existing session. Neither action sends a request to a model.
+- Use Ctrl+K or Cmd+K, type **Open Tasks** and press Enter. Return to chat after resizing. The draft stays attached to the session. The compact rail opens a drawer. Escape returns focus to its toggle.
+- Home uses host-authorized workspace information. During active indexing it polls a single snapshot at a time. Missing, partial and unverified states remain visible. **Sources** opens the existing connection settings. Confluence checks that persist settings ask before saving. An empty space filter can include every upstream space the credential can access.
+- **AI / Models** shows scope and credential status for the draft. Use the existing checks to test a provider. Settings previews do not validate access or guarantee a billing route.
+- Open a numbered citation to inspect the title and location. File and log actions use the original authorized host paths. A missing or ambiguous identifier cannot silently select another corpus.
 
-## Captures
+| Light, incomplete setup | Forest, unverified provider | Compact desktop |
+| --- | --- | --- |
+| [![Setup recovery](home-light.png)](home-light.png) | [![Existing theme](home-forest.png)](home-forest.png) | [![Compact layout](home-compact.png)](home-compact.png) |
 
-**Dark · 1440 × 920** · Engineering workspace, 1,082 scanned entries, two imported collections and three recent conversations.
+| Connector scope | Model routing | Chat citations |
+| --- | --- | --- |
+| [![Sources](settings-sources.png)](settings-sources.png) | [![Model](settings-model.png)](settings-model.png) | [![Inline inspector](citation.png)](citation.png) |
 
-![Dark layout with prompt starters, workspace status, logs and recent chats](home-dark.png)
+## Investigations
 
-**Light · 1060 × 820** · No configured workspace or provider. No fictional recent chats are inserted.
+Review an import before publication. Changing the preview, path, corpus name or selection requires fresh confirmation. Inspect omissions and parsing information. Log Explorer can merge the loaded records, move between errors and compare events on a shared trace. Timestamps are observations from different clocks. A short interval is a lead to investigate.
 
-![Light layout offering workspace setup, logs and Preflight](home-light.png)
+| Import review | Merged records |
+| --- | --- |
+| [![Import scope and exclusions](import.png)](import.png) | [![Different logs with a shared trace](logs.png)](logs.png) |
 
-**Forest · 740 × 860** · Configured workspace with an unverified provider.
+In War Room, select **Interface theme → Studio** in the account menu. Other themes and the default remain available. Open an investigation and inspect **Recorded activity**. The chart summarizes the loaded case activity. It counts case actions, independently of log event volume. Use the timeline and filtered views to inspect evidence, tasks and discussion. Leaving an unsent discussion draft asks before discarding it.
 
-![Narrow view with the existing Forest theme and a test connection action](home-forest.png)
+[![War Room recorded activity in Studio](case.png)](case.png)
+
+[Compact investigation](case-compact.png) · [War Room implementation](../../collab/web/src/investigations/war-room/IncidentActivity.tsx)
+
+## Browser search and mobile
+
+The [single-operator gateway](../../web/README.md) searches authorized server indexes and shows cited lines. A comparison is explicit and stays on one server. [Local setup](../../web/SETUP.md) starts with a review of the folder and a private server configuration. The [React Native companion](../../mobile/README.md) has offline examples for either product, a public compatibility check and private session-only notes. It has no live device grants.
+
+| Browser comparison | Narrow browser | Companion |
+| --- | --- | --- |
+| [![Two approved spaces](compare.png)](compare.png) | [![Phone browser](web-compact.png)](web-compact.png) | [![Shared mobile brief](../../mobile/docs/home.png)](../../mobile/README.md) |
+
+## Reproduction and evidence
+
+All captures use synthetic records. Desktop Chromium exercises React with fixture host reads or a browser fallback. Component captures isolate specific settings, citation and import states. War Room uses the synthetic build. Browser search uses a real loopback gateway with a synthetic upstream. These do not certify an installed Tauri app, a live team service or a signed phone build.
+
+- In `desktop/` run `npm ci`, `npm run typecheck`, `npm test`, `npm run lint` and `npm run build`. Run `STUDIO_SCREENSHOT_DIR=../storybook/implementation node --test scripts/studio-browser.mjs` to refresh Home captures. Set `CHROMIUM_PATH` if needed.
+- In `storybook/` run `npm ci` and `npm run handoff:check`. [The asset exporter](../scripts/desktop-art.mjs) copies the SVGs and renders the seeded landscape to WebP for the app. Invoke it with `CHROMIUM_PATH=/path/to/chromium node scripts/desktop-art.mjs`. Keep [tokens](../design/TOKENS.md) and [artwork sources](../art/README.md) under review. No gallery code runs in the desktop shell.
+- In `collab/` install dependencies with `npm ci`. In `collab/web/` run `npm test -- --maxWorkers=2`, `npm run lint`, `npm run build` and `npm run build:demo`. Run the [gateway tests](../../web/README.md#automated-verification) and [mobile checks](../../mobile/README.md#verification) separately.
