@@ -12,10 +12,10 @@
     "tokens:check": "node scripts/tokens.mjs --check && node --test design/tokens.test.mjs",
     "references": "npm run build && node scripts/references.mjs && node scripts/reference-index.mjs",
     "index:references": "node scripts/reference-index.mjs",
-    "handoff:check": "npm run tokens:check && node scripts/reference-index.mjs --check && node art/extract.mjs --check",
+    "handoff:check": "npm run tokens:check && node --experimental-strip-types --test contracts/discovery.test.mjs && node scripts/reference-index.mjs --check && node art/extract.mjs --check",
     "previews": "npm run build && node tests/previews.mjs && npm run build",
-    "format": "prettier --write src tests scripts vite.config.ts index.html",
-    "lint": "prettier --check src tests scripts vite.config.ts index.html"
+    "format": "prettier --write src contracts tests scripts vite.config.ts index.html",
+    "lint": "prettier --check src contracts tests scripts vite.config.ts index.html"
   },
   "dependencies": {
     "@fontsource-variable/inter": "^5.2.8",

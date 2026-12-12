@@ -41,6 +41,8 @@ Use the [versioned JSON](design/tokens.json) for exact values, including spacing
 
 ## Host boundaries
 
+The [offline discovery proposal](contracts/README.md) includes executable examples for selecting either service, matching a known installation and handling host changes before authentication.
+
 | Surface | Source of truth | Preserve |
 | --- | --- | --- |
 | ContextDesk Tauri | Rust host, validated workspace scope and current preflight | No extra remote probes on empty chat. The initial Home treatment stays opt-in. Host policy controls every write. |
