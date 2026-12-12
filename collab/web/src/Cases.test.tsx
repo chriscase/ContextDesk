@@ -1201,6 +1201,67 @@ describe("situation briefing", () => {
 });
 
 describe("focused investigation view", () => {
+  it("filters timeline records and routes to the selected immutable snapshot without writing", async () => {
+    const navigate = vi.fn();
+    const requests = stubCaseFetch({
+      onRequest: (url) => url.endsWith("/timeline")
+        ? Promise.resolve({ ok: true, json: async () => ({
+            events: ["snapshot_frozen", "case_created", "evidence_registered", "evidence_recheck",
+              "case_status", "corpus_intake_committed"].map((kind, seq) => ({
+              seq, kind, targetId: "event-" + seq, actorUsername: "dave",
+              serverTime: "2026-08-24T12:00:0" + seq + ".000Z", payload: "{}",
+            })),
+          }) })
+        : null,
+    });
+    render(<Cases roles={["contributor"]} readOnly focusCaseId="c1" onOpenCase={vi.fn()}
+      onDeepNavigate={navigate} />);
+    const timeline = within(await screen.findByRole("region", { name: "Recorded activity" }));
+    await timeline.findByText("6 timeline events");
+    expect(screen.getByRole("img", { name: /Case activity from/ })).toBeTruthy();
+    expect(timeline.queryByText("froze an evidence snapshot")).toBeNull();
+    fireEvent.click(timeline.getByRole("button", { name: "Show older events" }));
+    expect(timeline.getByText("froze an evidence snapshot")).toBeTruthy();
+    fireEvent.click(timeline.getByRole("button", { name: "Evidence" }));
+    expect(timeline.getByText("added evidence")).toBeTruthy();
+    expect(timeline.getByText("committed a log intake batch")).toBeTruthy();
+    expect(timeline.queryByText("froze an evidence snapshot")).toBeNull();
+    fireEvent.click(timeline.getByRole("button", { name: "Snapshots" }));
+    expect(timeline.queryByText("added evidence")).toBeNull();
+    fireEvent.click(timeline.getByText("froze an evidence snapshot"));
+    expect(navigate).toHaveBeenCalledWith("analyze", {
+      section: "triage-evidence-board", item: "event-0", itemKind: "snapshot",
+      lane: null, experiment: null,
+    });
+    expect(requests.mock.calls.some(([, init]) => init?.method === "POST")).toBe(false);
+  });
+
+  it("reports a failed timeline read and recovers in place without an invented count", async () => {
+    let unavailable = true;
+    stubCaseFetch({
+      onRequest: (url) => url.endsWith("/timeline") && unavailable
+        ? Promise.resolve({ ok: false, status: 503 }) : null,
+    });
+    render(<Cases roles={["case-lead"]} focusCaseId="c1" onOpenCase={vi.fn()} />);
+    const timeline = within(await screen.findByRole("region", { name: "Recorded activity" }));
+    await timeline.findByText(/Could not load all case activity/);
+    expect(timeline.queryByText("0 timeline events")).toBeNull();
+    unavailable = false;
+    fireEvent.click(timeline.getByRole("button", { name: "Refresh timeline" }));
+    await timeline.findByText("0 timeline events");
+    expect(timeline.getByText(/Updated .* UTC/)).toBeTruthy();
+  });
+
+  it("jumps directly to the log workbench and keeps the chosen stage current", async () => {
+    stubCaseFetch();
+    render(<Cases roles={["contributor"]} />);
+    fireEvent.click(await screen.findByRole("button", { name: "Fixture incident" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Log workbench" }));
+    expect(document.activeElement?.id).toBe("triage-log-workbench");
+    const nav = within(screen.getByRole("navigation", { name: "Investigation stages" }));
+    expect(nav.getByRole("button", { name: /Analyze/ }).getAttribute("aria-current")).toBe("page");
+  });
+
   it("routes investigation-local activity to its exact typed record item", async () => {
     const onDeepNavigate = vi.fn();
     stubCaseFetch({
@@ -2758,6 +2819,11 @@ describe("case discussion panel", () => {
       name: "Message",
     }) as HTMLTextAreaElement;
     fireEvent.change(messageBox, { target: { value: "half-written thought" } });
+
+    // The header toggle must use the same guard as the in-panel close control.
+    fireEvent.click(toggle);
+    fireEvent.click(within(panel).getByRole("button", { name: "Keep editing" }));
+    expect(messageBox.value).toBe("half-written thought");
 
     // Escape path: close is refused, the inline confirmation takes focus.
     fireEvent.keyDown(panel, { key: "Escape" });

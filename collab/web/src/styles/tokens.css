@@ -91,3 +91,23 @@ body {
   color: var(--fg);
   font-family: var(--font);
 }
+
+/* Studio is selectable alongside the existing skins. Preserve saved theme IDs. */
+html[data-theme="studio"] {
+  color-scheme: dark;
+  --bg: #0d1018;
+  --fg: #eff2fb;
+  --muted: #a5adc1;
+  --accent: #b09bff;
+  --border: #292f3e;
+  --surface: #151924;
+  --surface-deep: #10131c;
+  --surface-input: #0d1018;
+  --accent-soft: #987aff1a;
+  --success: #54dabb;
+  --warning: #ffba73;
+  --danger: #ff8591;
+  --incident-primary: #6545d1;
+  --incident-on-primary: white;
+  --font: Inter, "Segoe UI", system-ui, sans-serif;
+}

@@ -27,7 +27,8 @@ import {
 import { EmptyState, StageFlowDiagram, StageIcon } from "./graphics.js";
 import { ArtifactExcerpt } from "./evidence-excerpt.js";
 import { focusArrivalCopy } from "./route-focus-copy.js";
-import { useRoutedItemPresence } from "./route-focus.js";
+import { ActivitySignal, IncidentActivity, RoomIcon } from "./investigations/war-room/IncidentActivity.js";
+import { focusVisibleSectionTarget, useRoutedItemPresence } from "./route-focus.js";
 import { protectedApiFetch } from "./protected-api.js";
 import { InvestigationRecordPanel } from "./InvestigationRecord.js";
 import {
@@ -817,15 +818,27 @@ export function Cases(props: {
   const [resolutionOpen, setResolutionOpen] = useState(false);
   const [resolutionPrompted, setResolutionPrompted] = useState(false);
   const [resolutionError, setResolutionError] = useState<string | null>(null);
-  const [events, setEvents] = useState<TimelineEvent[]>([]);
-  const [contributions, setContributions] = useState<ContributionView[]>([]);
+  // Only project activity returned for this investigation, including during a case switch.
+  const [record, setRecord] = useState<{
+    id: string;
+    events: TimelineEvent[];
+    contributions: ContributionView[];
+    runs: RunRow[];
+    state: "loading" | "ready" | "unavailable";
+    refreshed: string | null;
+  } | null>(null);
+  const activity = record?.id === focusCaseId ? record : null;
+  const events = activity?.events ?? [];
+  const contributions = activity?.contributions ?? [];
+  const runs = activity?.runs ?? [];
+  const discussionClose = useRef<(() => void) | null>(null);
+  const logJump = useRef<string | null>(null);
   const [title, setTitle] = useState("");
   const [newSituation, setNewSituation] = useState<SituationDraft>(EMPTY_SITUATION);
   const [situationDraft, setSituationDraft] = useState<SituationDraft>(EMPTY_SITUATION);
   const [situationEditing, setSituationEditing] = useState(false);
   const [situationConflict, setSituationConflict] = useState(false);
   const [sources, setSources] = useState<SourceOption[]>([]);
-  const [runs, setRuns] = useState<RunRow[]>([]);
   const [importError, setImportError] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
   const [discussionOpen, setDiscussionOpen] = useState(false);
@@ -961,25 +974,43 @@ export function Cases(props: {
   }, []);
 
   const loadTimeline = useCallback(async (id: string, signal?: AbortSignal) => {
+    if (activeCaseRef.current !== id) return;
     const generation = ++loadGeneration.current;
-    const isCurrent = () => generation === loadGeneration.current && activeCaseRef.current === id;
+    const isCurrent = () => generation === loadGeneration.current && activeCaseRef.current === id && !signal?.aborted;
     const requestInit = signal ? { signal } : undefined;
-    const res = await protectedApiFetch(`/api/cases/${id}/timeline`, requestInit);
-    if (!res.ok || !isCurrent()) return;
-    const body = (await res.json()) as { events?: TimelineEvent[] };
-    if (!isCurrent()) return;
-    setEvents(body.events ?? []);
-    const contributionResponse = await protectedApiFetch(`/api/cases/${id}/contributions`, requestInit);
-    if (contributionResponse.ok && isCurrent()) {
-      const contributionBody = (await contributionResponse.json()) as {
-        contributions?: ContributionView[];
-      };
-      setContributions(contributionBody.contributions ?? []);
-    }
-    const imported = await protectedApiFetch(`/api/cases/${id}/imports`, requestInit);
-    if (imported.ok && isCurrent()) {
-      const list = (await imported.json()) as { runs?: RunRow[] };
-      if (isCurrent()) setRuns(list.runs ?? []);
+    setRecord((last) => last?.id === id ? { ...last, state: "loading" } : null);
+    let events: TimelineEvent[] = [];
+    let contributions: ContributionView[] = [];
+    let runs: RunRow[] = [];
+    let complete = false;
+    try {
+      const res = await protectedApiFetch(`/api/cases/${id}/timeline`, requestInit);
+      if (!res.ok || !isCurrent()) return;
+      const body = (await res.json()) as { events?: TimelineEvent[] };
+      if (!isCurrent()) return;
+      events = body.events ?? [];
+      const contributionResponse = await protectedApiFetch(`/api/cases/${id}/contributions`, requestInit);
+      if (!isCurrent()) return;
+      if (contributionResponse.ok) {
+        const data = (await contributionResponse.json()) as { contributions?: ContributionView[] };
+        if (!isCurrent()) return;
+        contributions = data.contributions ?? [];
+      }
+      const imported = await protectedApiFetch(`/api/cases/${id}/imports`, requestInit);
+      if (!isCurrent()) return;
+      if (imported.ok) {
+        const data = (await imported.json()) as { runs?: RunRow[] };
+        runs = data.runs ?? [];
+      }
+      complete = contributionResponse.ok && imported.ok;
+    } catch {
+      // Keep successful projections only. The UI offers an explicit retry.
+    } finally {
+      if (isCurrent()) setRecord({
+        id, events, contributions, runs,
+        state: complete ? "ready" : "unavailable",
+        refreshed: complete ? new Date().toISOString() : null,
+      });
     }
   }, []);
 
@@ -1036,9 +1067,7 @@ export function Cases(props: {
     const controller = new AbortController();
     activeCaseRef.current = focusCaseId;
     loadGeneration.current += 1;
-    setEvents([]);
-    setContributions([]);
-    setRuns([]);
+    setRecord(null);
     setActionError(null);
     setImportError(null);
     setSituationEditing(false);
@@ -1068,7 +1097,12 @@ export function Cases(props: {
       return;
     }
     if (previousStage.current !== null && previousStage.current !== stage) {
-      document.getElementById(`stage-${stage}`)?.focus();
+      if (stage === "analyze" && logJump.current === focusCaseId) {
+        focusVisibleSectionTarget("triage-log-workbench");
+      } else {
+        document.getElementById(`stage-${stage}`)?.focus();
+      }
+      logJump.current = null;
     }
     previousStage.current = stage;
   }, [stage, focusCaseId]);
@@ -2079,7 +2113,7 @@ export function Cases(props: {
       </nav>
       <header className="focus-head">
         <div className="focus-head__primary">
-          <p className="focus-head__eyebrow">Focused investigation</p>
+          <p className="sr-only">Focused investigation</p>
           <h2 className="case-view__title" id="focus-case-title">
             {current.title}
           </h2>
@@ -2090,21 +2124,32 @@ export function Cases(props: {
             </span>
             {openedLine(current) ? <span>{openedLine(current)}</span> : null}
           </p>
-          <p className="focus-head__next">
-            <strong>Next best step:</strong> {STAGE_NEXT_ACTIONS[stage]}
-          </p>
         </div>
         <div className="focus-head__discussion">
+          {stage === "situation" ? (
+            <button className="incident-action" type="button" onClick={() => {
+              logJump.current = current.id;
+              selectStage("analyze");
+            }}>
+              <RoomIcon name="logs" /> Log workbench
+            </button>
+          ) : null}
           <button
             type="button"
             ref={discussionToggleRef}
             className="focus-head__discussion-toggle"
             aria-expanded={discussionOpen}
             aria-controls="case-discussion"
-            onClick={() => (discussionOpen ? closeDiscussion() : setDiscussionOpen(true))}
+            onClick={() => (discussionOpen ? discussionClose.current?.() : setDiscussionOpen(true))}
           >
-            Discussion
+            <RoomIcon name="discussion" /> Discussion
           </button>
+          {stage === "situation" ? (
+            <button className="incident-action incident-action--primary" type="button"
+              onClick={() => selectStage("compare")}>
+              <StageIcon stage="compare" size={16} /> Compare findings
+            </button>
+          ) : null}
           {discussionPresence !== null ? (
             <p className="focus-head__discussion-context">
               {discussionPresence} active now (polled)
@@ -2134,6 +2179,9 @@ export function Cases(props: {
           ))}
         </ul>
       </nav>
+      {stage !== "situation" ? (
+        <p className="focus-head__next"><strong>Next best step:</strong> {STAGE_NEXT_ACTIONS[stage]}</p>
+      ) : null}
       {actionError ? (
         <p className="case-memory__error" role="alert">
           {actionError}
@@ -2157,36 +2205,48 @@ export function Cases(props: {
           tabIndex={-1}
           hidden={stage !== "situation"}
         >
-          <header className="stage-panel__intro">
-            <h3 className="stage-panel__title">Situation</h3>
-            <p className="stage-panel__purpose">
-              Start with the shared picture: what happened, who or what is affected, and what is
-              still unanswered.
-            </p>
-            <p className="stage-panel__next">
-              <strong>Start here:</strong> Write the problem and open questions, then move to
-              Capture to add the evidence.
-            </p>
-          </header>
-          <section className="situation__summary" aria-labelledby="situation-summary-title">
-            <div className="situation__summary-head">
+          <section className="incident-overview" aria-label="Recorded context">
+            <div className="incident-lead">
               <div>
-                <h4 id="situation-summary-title">Recorded context</h4>
-                <p>Recorded context for everyone working this investigation.</p>
+                <div className="incident-heading">
+                  <h3>Situation</h3>
+                  {canWrite && !situationEditing ? (
+                    <button
+                      type="button"
+                      className="situation__edit"
+                      onClick={() => {
+                        setSituationDraft(draftFor(current));
+                        setSituationEditing(true);
+                        setSituationConflict(false);
+                      }}
+                    >
+                      <RoomIcon name="edit" /> Edit situation
+                    </button>
+                  ) : null}
+                </div>
+                {!situationEditing && (
+                  <>
+                    <p className="incident-problem">{current.problemStatement || "Not recorded"}</p>
+                    <p className="incident-impact"><strong>Impact</strong> <span>{current.impact || "Not recorded"}</span></p>
+                  </>
+                )}
               </div>
-              {canWrite && !situationEditing ? (
-                <button
-                  type="button"
-                  className="situation__edit"
-                  onClick={() => {
-                    setSituationDraft(draftFor(current));
-                    setSituationEditing(true);
-                    setSituationConflict(false);
-                  }}
-                >
-                  Edit situation
-                </button>
-              ) : null}
+              <ActivitySignal events={events} />
+              <button className="incident-freeze" type="button" onClick={() => {
+                if (props.onDeepNavigate) props.onDeepNavigate("analyze", {
+                  section: "triage-evidence-board", item: null, itemKind: null, lane: null, experiment: null,
+                });
+                else selectStage("analyze");
+              }}>
+                <RoomIcon name="lock" />
+                <span>
+                  <strong>Evidence board</strong>
+                  {activity?.state === "ready" ? (
+                    <small>{evidence.registered} registered · {evidence.snapshots} frozen snapshot{evidence.snapshots === 1 ? "" : "s"}</small>
+                  ) : <small>{activity?.state === "unavailable" ? "Totals unavailable" : "Checking totals…"}</small>}
+                </span>
+                <RoomIcon name="arrow" />
+              </button>
             </div>
             {situationEditing ? (
               <form className="situation__form" onSubmit={(event) => void saveSituation(event)}>
@@ -2295,54 +2355,79 @@ export function Cases(props: {
                 </div>
               </form>
             ) : (
-              <div className="situation__summary-grid">
-                <section className="situation__summary-primary">
-                  <h5>Problem statement</h5>
-                  <p>{current.problemStatement || "Not recorded"}</p>
-                </section>
-                <section>
-                  <h5>Affected people or systems</h5>
-                  <p>{current.affectedParties || "Not recorded"}</p>
-                </section>
-                <section>
-                  <h5>Impact</h5>
-                  <p>{current.impact || "Not recorded"}</p>
-                </section>
-                <section>
-                  <h5>Scope</h5>
-                  <p>{current.scope || "Not recorded"}</p>
-                </section>
-                <section className="situation__summary-primary">
-                  <h5>Structured investigation context</h5>
-                  <dl className="situation__context-summary">
-                    {INVESTIGATION_CONTEXT_FIELDS.map((field) => (
-                      <div key={field}>
-                        <dt>{CONTEXT_FIELD_LABELS[field]}</dt>
-                        <dd>{current.investigationContext?.[field] || "Not recorded"}</dd>
-                      </div>
-                    ))}
-                  </dl>
-                  <p className="situation__context-note">
-                    These fields describe the software or product context. Flexible tags are not
-                    part of this slice.
-                  </p>
-                </section>
-                <section className="situation__summary-primary">
+              <div className="incident-panels">
+                <IncidentActivity
+                  key={current.id}
+                  state={activity?.state ?? "loading"}
+                  refreshed={activity?.refreshed ?? null}
+                  events={events}
+                  contributionCount={contributions.filter((row) => !row.tombstoned).length}
+                  importedRunCount={runs.length}
+                  refresh={() => void loadTimeline(current.id)}
+                  describe={(event) => {
+                    const contribution = event.targetId
+                      ? contributions.find((row) => row.id === event.targetId)
+                      : undefined;
+                    const item = {
+                      caseId: current.id,
+                      caseTitle: current.title,
+                      caseStatus: current.status,
+                      caseSeverity: current.severity,
+                      seq: event.seq,
+                      kind: event.kind,
+                      actorUsername: event.actorUsername,
+                      targetId: event.targetId ?? null,
+                      occurredAt: event.serverTime,
+                      details: contribution ? { kind: contribution.kind } : {},
+                    };
+                    const destination = event.kind.startsWith("experiment_")
+                      ? activityDestination(item)
+                      : investigationEventDestination(event, contribution);
+                    return {
+                      label: activityLabel(item),
+                      stage: destination.stage,
+                      open: () => {
+                        if (props.onDeepNavigate) props.onDeepNavigate(destination.stage, destination.focus);
+                        else selectStage(destination.stage);
+                      },
+                    };
+                  }}
+                />
+                <div className="incident-context">
+                  <h4 id="situation-summary-title">Recorded context</h4>
                   <h5>Open questions</h5>
                   {(current.openQuestions ?? []).length ? (
                     <ul>
                       {(current.openQuestions ?? []).map((question, index) => (
-                        <li key={`${index}:${question}`}>{question}</li>
+                        <li key={index}>{question}</li>
                       ))}
                     </ul>
-                  ) : (
-                    <p>None recorded</p>
-                  )}
-                </section>
+                  ) : <p>None recorded</p>}
+                  <h5>Affected people or systems</h5>
+                  <p>{current.affectedParties || "Not recorded"}</p>
+                  <h5>Scope</h5>
+                  <p>{current.scope || "Not recorded"}</p>
+                  <details key={current.id} open={Boolean(current.investigationContext)}>
+                    <summary>Structured investigation context</summary>
+                    <dl className="situation__context-summary">
+                      {INVESTIGATION_CONTEXT_FIELDS.map((field) => (
+                        <div key={field}>
+                          <dt>{CONTEXT_FIELD_LABELS[field]}</dt>
+                          <dd>{current.investigationContext?.[field] || "Not recorded"}</dd>
+                        </div>
+                      ))}
+                    </dl>
+                  </details>
+                  <details>
+                    <summary>Stage guide</summary>
+                    <p>{STAGE_NEXT_ACTIONS.situation}</p>
+                    <p>Write the problem and open questions, then move to Capture to add the evidence.</p>
+                  </details>
+                </div>
               </div>
             )}
           </section>
-          <section className="situation__briefing" aria-labelledby="situation-briefing-title">
+          <section className="situation__briefing" aria-labelledby="situation-briefing-title" hidden={activity?.state === "unavailable"}>
             <div className="situation__briefing-head">
               <h4 id="situation-briefing-title">Where the investigation stands</h4>
               <p>
@@ -2546,64 +2631,6 @@ export function Cases(props: {
             onInvolvementChanged={refreshRecordGraph}
             onOpenInvestigation={(id) => openCase(id)}
           />
-          <section className="situation__activity" aria-label="Recorded activity">
-            <h4>Recorded activity</h4>
-            <ul>
-              <li>
-                {events.length} timeline event{events.length === 1 ? "" : "s"}
-              </li>
-              <li>
-                {contributions.filter((row) => !row.tombstoned).length} recorded contribution
-                {contributions.filter((row) => !row.tombstoned).length === 1 ? "" : "s"}
-              </li>
-              <li>
-                {runs.length} imported external run{runs.length === 1 ? "" : "s"}
-              </li>
-            </ul>
-            <p className="stage-panel__note">
-              Counts restate what the case has recorded. They do not measure progress or
-              completeness.
-            </p>
-            {events.length ? (
-              <ol className="situation__recent">
-                {events.slice(-5).reverse().map((event) => {
-                  const contribution = event.targetId
-                    ? contributions.find((row) => row.id === event.targetId)
-                    : undefined;
-                  const destination = investigationEventDestination(event, contribution);
-                  return (
-                    <li key={event.seq}>
-                      <button
-                        type="button"
-                        className="situation__activity-link"
-                        onClick={() => {
-                          if (props.onDeepNavigate) {
-                            props.onDeepNavigate(destination.stage, destination.focus);
-                          } else {
-                            selectStage(destination.stage);
-                          }
-                        }}
-                      >
-                        <strong>{activityLabel({
-                          caseId: current.id,
-                          caseTitle: current.title,
-                          caseStatus: current.status,
-                          caseSeverity: current.severity,
-                          seq: event.seq,
-                          kind: event.kind,
-                          actorUsername: event.actorUsername,
-                          targetId: event.targetId ?? null,
-                          occurredAt: event.serverTime,
-                          details: contribution ? { kind: contribution.kind } : {},
-                        })}</strong>
-                        <span>{event.actorUsername} · {activityTime(event.serverTime)}</span>
-                      </button>
-                    </li>
-                  );
-                })}
-              </ol>
-            ) : null}
-          </section>
           <section className="situation__next" aria-label="Work areas">
             <h4>Work areas</h4>
             <ul className="situation__links">
@@ -2948,6 +2975,7 @@ export function Cases(props: {
           canWrite={canWrite}
           readOnly={readOnly}
           onClose={closeDiscussion}
+          closeRequest={discussionClose}
           onPosted={() => void loadTimeline(current.id)}
           onPresence={setDiscussionPresence}
           {...(props.focus ? { routeFocus: props.focus } : {})}
