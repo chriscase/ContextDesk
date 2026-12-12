@@ -82,7 +82,9 @@ npm ci
 npm run demo
 ```
 
-Sign in with **demo** / **demo** at the printed loopback URL. In the account menu, choose **Interface theme → Studio**. Open the checkout investigation and select **Situation** for the pictured view. See the [walkthrough](docs/war-room/END_TO_END.md) and [operator guide](docs/war-room/OPERATOR_GUIDE.md) for team deployments.
+Sign in with **demo** / **demo** at the printed loopback URL. In the account menu, choose **Interface theme → Studio**. Open the checkout investigation and select **Situation** for the pictured view. You can also [build a read-only snapshot](collab/README.md#synthetic-demo) with `npm run demo:static` from `collab`.
+
+[War Room walkthrough](docs/war-room/END_TO_END.md) · [Team deployment guide](docs/war-room/OPERATOR_GUIDE.md)
 
 **Hand off a follow-up.** In Studio, use **Decide → Case export tools → Write a summary**. Review the text before taking the unsigned JSON into [GrokPtah's agent builder](https://github.com/chriscase/GrokPtah/blob/integrate/design-studio/README.md). It opens as a disabled proposal. Transferring the summary grants no permission and starts no job.
 

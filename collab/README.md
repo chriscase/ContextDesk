@@ -353,8 +353,13 @@ its temporary evidence when it stops. `COLLAB_DEMO_PORT` selects a different
 loopback port. The production entry point and readiness contract are unchanged.
 
 `npm run demo:static` generates a self-contained, read-only fallback at
-`collab/.demo/contextdesk-synthetic-demo.html`. The presenter sequence and the
-local-only external-chat intake workflow are documented in
+`collab/.demo/contextdesk-synthetic-demo.html`. On **Overview**, open the first checkout
+discussion in **Latest activity** to see the recorded comment. The snapshot
+includes the unfiltered activity pages and the exact destinations the demo
+account could open at capture time. It skips unavailable destinations. Use
+the local server for live filters and edits.
+
+The presenter sequence and the local-only external-chat intake workflow are documented in
 [`CONTEXTDESK_DEMO_RUNBOOK.md`](../docs/benchmarks/CONTEXTDESK_DEMO_RUNBOOK.md).
 
 ## Operator readiness
