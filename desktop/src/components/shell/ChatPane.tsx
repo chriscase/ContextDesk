@@ -12,6 +12,7 @@ import { SessionContextBar } from "../SessionContextBar";
 import { useMessageWindow } from "../../hooks/useMessageWindow";
 import type { ChatSession, Msg } from "../../lib/session";
 import {
+  hostGetIndexStatus,
   hostOpenLogExplorer,
   hostOpenLogExplorerTarget,
   hostSuppressDeveloperActivityDetail,
@@ -20,6 +21,7 @@ import {
 } from "../../lib/host";
 import { openPersistedLogCitation as openPersistedLogCitationCore } from "../../lib/citations";
 import { IconPin } from "../icons";
+import { StudioHome, type StudioHomeOptions } from "./StudioHome";
 import { MessageRow } from "./MessageRow";
 import { useActivityInspector } from "../../hooks/useActivityInspector";
 import { buildActivityTurn } from "../../lib/activity/adapter";
@@ -56,7 +58,7 @@ export function canDockActivityInWidth(width: number | null): boolean {
   );
 }
 
-type Starter = {
+export type Starter = {
   label: string;
   outcome: string;
   prompt: string;
@@ -121,6 +123,7 @@ export async function openPersistedLogCitation(
 
 export type ChatPaneProps = {
   branding: BrandingDto;
+  studioHome?: StudioHomeOptions;
   openChatSessions: ChatSession[];
   resolvedSessionId: string;
   messages: Msg[];
@@ -266,6 +269,11 @@ export function ChatPane(props: ChatPaneProps) {
     setTriageMode("standard");
   }, [resolvedSessionId, linkedCorpusId]);
 
+  // A linked log chat already has an explicit triage scope, even before
+  // the first turn. Keep its existing context and composer together.
+  const home =
+    messages.length === 0 && !linkedCorpusId ? props.studioHome : undefined;
+  const [logCount, setLogCount] = useState<number | null>();
   const fillStarter = (prompt: string) => {
     setSeedRequest({ id: Date.now(), text: prompt });
   };
@@ -646,6 +654,17 @@ export function ChatPane(props: ChatPaneProps) {
         no tab of its own, so `role="tabpanel"` here described a relationship
         that does not exist.
       */}
+      {home ? (
+        <StudioHome
+          key={resolvedSessionId}
+          options={home}
+          chat={props}
+          starters={starters}
+          fillStarter={fillStarter}
+          logCount={logCount}
+          readIndex={hostGetIndexStatus}
+        />
+      ) : (
       <div
         id="session-panel-chat"
         role="region"
@@ -999,9 +1018,11 @@ export function ChatPane(props: ChatPaneProps) {
           </button>
         ) : null}
       </div>
+      )}
       <div className="composer-dock">
         <SessionContextBar
           sessionId={resolvedSessionId || null}
+          onLogCount={props.studioHome ? setLogCount : undefined}
           disabled={busy || contextMutationPending}
           updating={contextMutationPending}
           pinnedSkillId={pinnedSkillId}

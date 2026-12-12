@@ -2,9 +2,8 @@
 import type { ReactNode } from "react";
 import type { AppSetupState, PreflightReport } from "../lib/preflight";
 import type { ModelReadinessUpdate } from "../lib/modelReadiness";
-import type { SkinId } from "../lib/skins";
 import { helpPageForSettingsSection } from "../lib/help";
-import { AppearanceSection } from "./settings/AppearanceSection";
+import { AppearanceSection, type AppearanceSectionProps } from "./settings/AppearanceSection";
 import { AiSection } from "./settings/AiSection";
 import { BackupSection } from "./settings/BackupSection";
 import { ConnectorsSection } from "./settings/ConnectorsSection";
@@ -30,15 +29,12 @@ import {
 } from "./icons";
 export type { SettingsSection };
 
-type Props = {
+type Props = Omit<AppearanceSectionProps, "baseId" | "uiScale"> & {
   open: boolean;
   initialSection?: SettingsSection;
   setup: AppSetupState;
-  theme: SkinId;
-  onThemeChange: (t: SkinId) => void;
   /** Type scale multiplier (#151). */
-  uiScale?: "90" | "100" | "110";
-  onUiScaleChange?: (s: "90" | "100" | "110") => void;
+  uiScale?: AppearanceSectionProps["uiScale"];
   onClose: () => void;
   onSaveSetup: (next: AppSetupState) => void;
   onRecheckHost?: () => void | Promise<void>;
@@ -91,6 +87,7 @@ export function SettingsModal({
   onThemeChange,
   uiScale = "100",
   onUiScaleChange,
+  studioHome,
   onClose,
   onSaveSetup,
   onRecheckHost,
@@ -266,6 +263,7 @@ export function SettingsModal({
                 theme={theme}
                 onThemeChange={onThemeChange}
                 uiScale={uiScale}
+                studioHome={studioHome}
                 onUiScaleChange={onUiScaleChange}
               />
             ) : null}

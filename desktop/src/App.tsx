@@ -27,6 +27,7 @@ import { useComposerDrafts } from "./hooks/useComposerDrafts";
 import { useKeyboardShortcuts } from "./hooks/useKeyboardShortcuts";
 import { useLinkedCorpusAttachment } from "./hooks/useLinkedCorpusAttachment";
 import { useResponsiveSidebar } from "./hooks/useResponsiveSidebar";
+import { useStudioHome } from "./hooks/useStudioHome";
 import { useShellState } from "./hooks/useShellState";
 import { useTurnController } from "./hooks/useTurnController";
 import {
@@ -78,6 +79,7 @@ const tauriEngine = createTauriEngineClient();
 
 export function App() {
   const shell = useShellState();
+  const studioHome = useStudioHome();
   const responsiveSidebar = useResponsiveSidebar(
     shell.sidebarCollapsed,
     shell.setSidebarCollapsed,
@@ -696,6 +698,7 @@ export function App() {
             onThemeChange={shell.setTheme}
             uiScale={shell.uiScale}
             onUiScaleChange={shell.setUiScale}
+            studioHome={studioHome}
             onClose={() => shell.closeSettings(() => {})}
             onSaveSetup={shell.onSaveSetup}
             onRecheckHost={shell.refreshHostPreflight}
@@ -748,6 +751,7 @@ export function App() {
           onThemeChange={shell.setTheme}
           uiScale={shell.uiScale}
           onUiScaleChange={shell.setUiScale}
+          studioHome={studioHome}
           onClose={() =>
             shell.closeSettings((top) => {
               const el = chatScrollRef.current;
@@ -862,6 +866,18 @@ export function App() {
                 }}
                 chat={{
                   branding: shell.branding,
+                  studioHome: studioHome.enabled
+                    ? {
+                        workspaceName: hasAuthorizedWorkspaceContent
+                          ? shell.setup.workspaceName
+                          : null,
+                        hasRoots: shell.setup.workspaceRoots.length > 0,
+                        hasHostReport: shell.hostPreflightReport != null,
+                        sessionsReady,
+                        onSelectSession: setActiveSessionId,
+                        onOpenLogs: () => shell.setPane("logs"),
+                      }
+                    : undefined,
                   openChatSessions,
                   resolvedSessionId,
                   messages,

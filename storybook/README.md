@@ -10,6 +10,8 @@ Browse **53 interactive studies** for ContextDesk desktop and web, setup, Spaces
 
 Start with the [engineering handoff](HANDOFF.md). Browse [full-size dark and light studies](references/README.md), [semantic colors and typography](design/TOKENS.md), [SVG and Canvas artwork](art/README.md) and [the five GitHub epics](plan/README.md#github-tracking). Each reference links to layout, behavior, source and acceptance criteria.
 
+See [Workspace Home in the real desktop shell](implementation/README.md) for the opt-in switch, test paths, current screenshots and remaining work.
+
 ## Open it
 
 **For a downloaded review copy**, extract the ZIP first and open the supplied Storybook HTML in a browser. The gallery includes its own scripts, styles, fonts, previews and license notices. No server or installation is required. If a file viewer blocks scripts, save the HTML and open it in a browser with JavaScript enabled.

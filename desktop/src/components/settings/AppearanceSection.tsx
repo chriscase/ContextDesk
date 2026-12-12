@@ -1,4 +1,4 @@
-import { SelectField } from "../forms";
+import { SelectField, ToggleField } from "../forms";
 import type { SkinId } from "../../lib/skins";
 import { ThemePicker } from "../ThemePicker";
 
@@ -6,6 +6,7 @@ export type AppearanceSectionProps = {
   baseId: string;
   theme: SkinId;
   onThemeChange: (t: SkinId) => void;
+  studioHome?: { enabled: boolean; onChange: (enabled: boolean) => void };
   uiScale: "90" | "100" | "110";
   onUiScaleChange?: (s: "90" | "100" | "110") => void;
 };
@@ -16,6 +17,7 @@ export function AppearanceSection({
   onThemeChange,
   uiScale,
   onUiScaleChange,
+  studioHome,
 }: AppearanceSectionProps) {
   return (
     <div>
@@ -48,6 +50,16 @@ export function AppearanceSection({
         <option value="100">Default (100%)</option>
         <option value="110">Large (110%)</option>
       </SelectField>
+
+      {studioHome ? (
+        <ToggleField
+          id={`${baseId}-studio-home`}
+          label="Show workspace Home in new chats"
+          hint="Preview recent conversations, local logs and setup checks. Applies on this device."
+          checked={studioHome.enabled}
+          onChange={studioHome.onChange}
+        />
+      ) : null}
     </div>
   );
 }
