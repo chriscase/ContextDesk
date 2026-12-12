@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>{{product}}</title>
+    <link rel="icon" href="/assets/mark.svg">
+    <link rel="stylesheet" href="/style.css">
+    <script type="module" src="/app.js"></script>
+  </head>
+  <body>
+    <header>
+      <div class="wrap bar">
+        <div class="brand">
+          <img src="/assets/mark.svg" width="32" height="32" alt="">
+          <strong id="name"></strong><span class="tag">Web</span>
+        </div>
+        <div class="controls" hidden>
+          <label for="space">Workspace</label>
+          <select id="space"></select>
+          <button id="logout" class="quiet">
+            <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M10 3H4v18h6M10 12h11m-5-5 5 5-5 5"/></svg>
+            Sign out
+          </button>
+        </div>
+      </div>
+    </header>
+    <main class="wrap">
+      <noscript>Enable JavaScript to open your workspace.</noscript>
+      <p id="pending" role="status">Checking browser session…</p>
+      <section id="gate" hidden>
+        <img src="/assets/records.svg" width="234" height="100" alt="">
+        <h1>Open your workspace</h1>
+        <p class="host"></p>
+        <form id="login" autocomplete="off">
+          <label for="code">One-time code</label>
+          <input id="code" type="password" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="Paste your code" required aria-describedby="hint">
+          <p id="hint">Use the code from your private server terminal within five minutes.</p>
+          <button class="primary">Sign in <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 12h16m-6-6 6 6-6 6"/></svg></button>
+        </form>
+        <p id="notice" role="status"></p>
+        <button id="retry" hidden>Check session again</button>
+      </section>
+      <div id="workspace" hidden>
+        <section id="research">
+          <h1>Search knowledge</h1>
+          <p id="intro">Find passages in your workspace and inspect their source lines.</p>
+          <form id="search" role="search" autocomplete="off">
+            <svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg>
+            <input id="query" type="search" spellcheck="false" maxlength="512" placeholder="Enter keywords" aria-label="Search knowledge" required>
+            <button class="primary">Search</button>
+          </form>
+          <div id="compare-row" hidden>
+            <label for="compare">Compare with</label>
+            <select id="compare" aria-describedby="compare-limit"></select>
+            <small id="compare-limit"></small>
+          </div>
+          <div id="welcome">
+            <img src="/assets/records.svg" width="265" height="113" alt="">
+            <h2>Start with a keyword</h2>
+            <p>Try a project name, an error message or a document title.</p>
+          </div>
+          <div class="results-bar">
+            <p id="status" role="status"></p>
+            <div id="views" role="group" aria-label="Group results by" hidden>
+              <button id="passages" aria-pressed="true">Passages</button>
+              <button id="sources" aria-pressed="false">Sources</button>
+            </div>
+          </div>
+          <ol id="results"></ol>
+        </section>
+        <aside aria-label="Browser session">
+          <div class="server">
+            <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 10h18V4H3zM3 20h18v-6H3zM7 7h1M7 17h1"/></svg>
+            <h2 class="host"></h2>
+          </div>
+          <dl>
+            <div><dt>Index host</dt><dd id="upstream"></dd></div>
+            <div><dt>Workspace</dt><dd id="scope"></dd></div>
+            <div><dt>Role</dt><dd id="role"></dd></div>
+            <div><dt>Expires</dt><dd><time id="expiry"></time></dd></div>
+          </dl>
+          <section class="policy">
+            <h3>
+              <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 10h16v11H4zM7 10V7a5 5 0 0 1 10 0v3M12 14v3"/></svg>
+              Read-only session
+            </h3>
+            <p>Search covers only your selected workspaces on this host. Changing either selection clears your query and results.</p>
+          </section>
+        </aside>
+      </div>
+    </main>
+  </body>
+</html>
