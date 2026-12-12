@@ -256,7 +256,7 @@ export function SettingsModal({
             ) : null}
 
             {c.section === "skills" ? (
-              <SkillsSection baseId={c.baseId} />
+              <SkillsSection baseId={c.baseId} studio={studioHome?.enabled} />
             ) : null}
 
             {c.section === "appearance" ? (

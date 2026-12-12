@@ -23,6 +23,7 @@ import { openPersistedLogCitation as openPersistedLogCitationCore } from "../../
 import { IconPin } from "../icons";
 import { StudioHome, StudioWelcome, type StudioHomeOptions } from "./StudioHome";
 import { MessageRow } from "./MessageRow";
+import { observeAnswer } from "../../lib/engine/answerMemory";
 import { useActivityInspector } from "../../hooks/useActivityInspector";
 import { buildActivityTurn } from "../../lib/activity/adapter";
 import { mergeSettledActivityRecord } from "../../lib/activity/turnLifecycle";
@@ -124,6 +125,8 @@ export async function openPersistedLogCitation(
 export type ChatPaneProps = {
   branding: BrandingDto;
   studioHome?: StudioHomeOptions;
+  studioWorkspaceRoots?: readonly string[];
+  onStudioMemorySaved?: () => void;
   openChatSessions: ChatSession[];
   resolvedSessionId: string;
   messages: Msg[];
@@ -286,6 +289,34 @@ export function ChatPane(props: ChatPaneProps) {
   const activeSession =
     openChatSessions.find((session) => session.id === resolvedSessionId) ??
     null;
+
+  // Configuration IDs survive root changes. Bind the exact ordered roots
+  // and the active session while the assistant is responding. Historic
+  // messages alone cannot establish their original workspace.
+  const roots = JSON.stringify(props.studioWorkspaceRoots ?? []);
+  const workspace = props.studioHome?.workspaceName;
+  const memoryAllowed =
+    hasAuthorizedWorkspaceContent &&
+    !!activeSession &&
+    !activeSession.archived &&
+    !activeSession.trashed &&
+    !linkedCorpusId &&
+    !activeSession.linkedCorpusId &&
+    !contextMutationPending;
+  const answerScope = useMemo(
+    () =>
+      memoryAllowed && workspace && roots !== "[]" && resolvedSessionId
+        ? { session: resolvedSessionId, workspace, roots }
+        : null,
+    [memoryAllowed, workspace, roots, resolvedSessionId],
+  );
+  const streamingId = messages.find((m) => m.role === "assistant" && m.streaming)?.id;
+  const inStudio = Boolean(props.studioHome);
+  useEffect(() => {
+    if (inStudio && streamingId && resolvedSessionId) {
+      observeAnswer(answerScope, resolvedSessionId, streamingId);
+    }
+  }, [inStudio, answerScope, resolvedSessionId, streamingId]);
 
   // Activity Inspector: a read-only observability layer over the turn the
   // host already ran. Nothing here participates in sending a message, and
@@ -954,6 +985,8 @@ export function ChatPane(props: ChatPaneProps) {
                 >
                   <MessageRow
                     studio={Boolean(props.studioHome)}
+                    answerScope={answerScope}
+                    onMemorySaved={props.onStudioMemorySaved}
                     msg={m}
                     turnStartedAt={turnStartedAt}
                     effectiveChatModel={effectiveChatModel}

@@ -13,6 +13,8 @@ import { StreamLiveRegion } from "../StreamLiveRegion";
 import { ToolCallList } from "../ToolCallList";
 import { SourceCitations } from "../SourceCitations";
 import { IconAi } from "../icons";
+import { MessageRowMemory } from "./MessageRowMemory";
+import { eligibleAnswer, type AnswerScope } from "../../lib/engine/answerMemory";
 import { MessageRowSources, type CitationReader } from "./MessageRowSources";
 import { EvidenceSetPanel } from "../EvidenceSetPanel";
 import {
@@ -53,6 +55,8 @@ function openExternalUrl(url: string) {
 export type MessageRowProps = {
   msg: Msg;
   studio?: boolean;
+  answerScope?: AnswerScope | null;
+  onMemorySaved?: () => void;
   turnStartedAt: number | null;
   effectiveChatModel: string | null | undefined;
   setSourcePath: (p: string | null) => void;
@@ -116,6 +120,10 @@ export function messageRowPropsEqual(
   prev: MessageRowProps,
   next: MessageRowProps,
 ): boolean {
+  if (
+    prev.answerScope !== next.answerScope ||
+    prev.onMemorySaved !== next.onMemorySaved
+  ) return false;
   if (Boolean(prev.studio) !== Boolean(next.studio)) return false;
   if (prev.msg.id !== next.msg.id) return false;
   if (prev.msg.role !== next.msg.role) return false;
@@ -164,6 +172,8 @@ export function messageRowPropsEqual(
 function MessageRowImpl({
   msg: m,
   studio = false,
+  answerScope,
+  onMemorySaved,
   turnStartedAt,
   effectiveChatModel,
   setSourcePath,
@@ -509,6 +519,21 @@ function MessageRowImpl({
         />
       )}
       {studioAnswer && evidence}
+      {studioAnswer &&
+      answerScope &&
+      eligibleAnswer(m) &&
+      (activityTurn?.summary.status == null || activityTurn.summary.status === "ok") && (
+        <MessageRowMemory
+          key={JSON.stringify([answerScope.session, m.id])}
+          scope={answerScope}
+          msg={m}
+          onSaved={onMemorySaved}
+          browse={(path) => {
+            setMemoryPath?.(path);
+            setPane("memory");
+          }}
+        />
+      )}
       {m.role === "assistant" &&
       m.meta &&
       !showLiveStreaming &&

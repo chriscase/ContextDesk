@@ -14,6 +14,7 @@ import {
 } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import * as host from "../../lib/host";
+import * as turnActivity from "../../lib/engine/turnActivity";
 import { ChatPane } from "./ChatPane";
 import type { Msg } from "../../lib/session";
 
@@ -417,6 +418,41 @@ describe("Opt-in workspace Home", () => {
       onSelectSession: vi.fn(),
     };
   }
+
+  it("observes a Studio turn without extra reads and drops the draft on root change", async () => {
+    const msg: Msg = { id: "memory-turn", role: "assistant", content: "Release on Fridays." };
+    const props = {
+      ...baseProps(),
+      studioHome: options(),
+      studioWorkspaceRoots: ["/studio"],
+      hasAuthorizedWorkspaceContent: true,
+    };
+    const read = vi.spyOn(host, "hostLoadChatSession").mockResolvedValue({
+      id: "s1", title: "Chat", messages: [msg], compact_keep_last: 6,
+      show_full_history: false, created_at: "", updated_at: "", archived: false,
+      pinned: false, title_locked: false,
+    });
+    const save = vi.spyOn(host, "hostSaveCompositionDraft");
+    vi.spyOn(host, "hostGetConfig").mockResolvedValue({
+      workspace: { id: "w1", name: "Engineering", roots: ["/studio"] },
+    });
+    vi.spyOn(turnActivity, "fetchTurnActivity").mockResolvedValue({
+      version: 1, turn_id: "turn", session_id: "s1", message_id: msg.id,
+      scope: { kind: "conversation", label: "Chat" }, status: "ok",
+      total_elapsed_ms: 1, detail_level: "summary", events: [], dropped_events: 0,
+    });
+    const live = [{ ...msg, streaming: true }];
+    const ui = render(<ChatPane {...props} messages={live} visibleMessages={live} />);
+    expect(screen.queryByText("Review for memory")).toBeNull();
+    ui.rerender(<ChatPane {...props} messages={[msg]} visibleMessages={[msg]} />);
+    expect(read).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByText("Review for memory"));
+    expect(await screen.findByDisplayValue(msg.content)).toBeTruthy();
+    ui.rerender(<ChatPane {...props} studioWorkspaceRoots={["/other"]}
+      messages={[msg]} visibleMessages={[msg]} />);
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(save).not.toHaveBeenCalled();
+  });
 
   it("uses the host access signal and keeps the composer usable during index loading", async () => {
     const index = vi.spyOn(host, "hostGetIndexStatus").mockReturnValue(new Promise(() => {}));

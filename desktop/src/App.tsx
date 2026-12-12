@@ -873,10 +873,13 @@ export function App() {
                 pane={shell.pane}
                 onPaneChange={shell.setPane}
                 archive={{
+                  studio: studioHome.enabled,
+                  busy: turn.busy,
+                  onOpenSkills: () => shell.openSettings("skills", chatScrollRef.current),
                   refreshKey: archiveRefreshKey,
                   activeSessionId: resolvedSessionId,
-                  onOpenSession: (id) => {
-                    void openSessionById(id);
+                  onOpenSession: (id, checkedSession) => {
+                    void openSessionById(id, checkedSession);
                     shell.setPane("chat");
                   },
                   onSessionsChanged: () => {
@@ -886,6 +889,8 @@ export function App() {
                 }}
                 chat={{
                   branding: shell.branding,
+                  onStudioMemorySaved: shell.refreshMemory,
+                  studioWorkspaceRoots: shell.setup.workspaceRoots,
                   studioHome: studioHome.enabled
                     ? {
                         workspaceName: hasAuthorizedWorkspaceContent

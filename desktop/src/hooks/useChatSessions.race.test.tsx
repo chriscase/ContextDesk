@@ -1,7 +1,7 @@
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { ChatSessionDto, SessionMetaDto } from "../lib/host";
-import { newSession, sessionToDto, type ChatSession } from "../lib/session";
+import { newSession, sessionFromDto, sessionToDto, type ChatSession } from "../lib/session";
 import { useChatSessions } from "./useChatSessions";
 
 const host = vi.hoisted(() => ({
@@ -179,5 +179,35 @@ describe("session hydration and persistence races", () => {
 
     expect(result.current.sessions.some((session) => session.id === "newest")).toBe(true);
     expect(result.current.sessions.some((session) => session.id === "stale")).toBe(false);
+  });
+});
+
+describe("resuming a reviewed History record", () => {
+  it("uses the reviewed record once and never overwrites a local edit", async () => {
+    const initial = dto("reviewed");
+    host.list.mockResolvedValueOnce([meta(initial)]);
+    host.load.mockResolvedValueOnce(initial);
+    const { result } = renderHook(() => useChatSessions());
+    await waitFor(() => expect(result.current.sessionsReady).toBe(true));
+    const reviewed = { ...sessionFromDto(initial), pinnedSkillId: "triage" };
+    await act(() => result.current.openSessionById(initial.id, reviewed));
+    expect(result.current.activeSession?.pinnedSkillId).toBe("triage");
+    act(() => result.current.setSessions([{ ...reviewed, title: "Still writing", updatedAt: "unsaved" }]));
+    await act(() => result.current.openSessionById(initial.id, reviewed));
+    expect(result.current.activeSession?.title).toBe("Still writing");
+    expect(host.load).toHaveBeenCalledTimes(1);
+  });
+
+  it("does not select mismatched, archived or trashed records", async () => {
+    host.list.mockResolvedValueOnce([]);
+    const { result } = renderHook(() => useChatSessions());
+    await waitFor(() => expect(result.current.sessionsReady).toBe(true));
+    const current = result.current.activeSessionId;
+    const reviewed = sessionFromDto(dto("new"));
+    for (const changed of [{id: "foreign"}, {archived:true}, {trashed:true}]) {
+      await act(() => result.current.openSessionById("new", { ...reviewed, ...changed }));
+      expect(result.current.activeSessionId).toBe(current);
+    }
+    expect(host.load).not.toHaveBeenCalled();
   });
 });
