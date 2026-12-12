@@ -8,7 +8,9 @@ Browse **53 interactive studies** for ContextDesk desktop and web, setup, Spaces
 
 ## Open it
 
-From the repository root, with Node 22.12+ or Node 24 and npm installed, run the following commands.
+**For a downloaded review copy**, extract the ZIP first and open the supplied Storybook HTML in a browser. The gallery includes its own scripts, styles, fonts, previews and license notices. No server or installation is required. If a file viewer blocks scripts, save the HTML and open it in a browser with JavaScript enabled.
+
+**For a source checkout**, the top-level `storybook/index.html` is the Vite template. From the repository root, with Node 22.12+ or Node 24 and npm installed, run the following commands.
 
 ```sh
 cd storybook
@@ -16,9 +18,15 @@ npm ci
 npm run dev
 ```
 
-Open the URL printed by Vite. Choose **Storybook** in the lower left or append `#catalog` to the URL. Press **/** in the gallery to search, then **Enter** to open the first match. In a review, use the arrows to change screens, **Focus view** to hide the controls, or **Storybook** to return. The sun and moon controls switch themes. In the desktop shell, **Ctrl/⌘ K** opens workspace search.
+Open the URL printed by Vite to start in the gallery. Press **/** in the gallery to search, then **Enter** to open the first match. In a review, use the arrows to change screens, **Focus view** to hide the controls, or **Storybook** to return. The sun and moon controls switch themes. In the desktop shell, **Ctrl/⌘ K** opens workspace search.
 
-For a portable copy, run `npm run build`. Open **dist/index.html** for ContextDesk or **dist/GrokPtah.html** for the independent agent workspace. Each generated file includes the code, previews, fonts, icons and license notices. The source `index.html` is the Vite entry and needs the dev server. Build output stays out of Git.
+To produce portable copies, run `npm run build` from `storybook/`. Share the self-contained files from `dist/`. Build output stays out of Git.
+
+| File | Opens directly to |
+| --- | --- |
+| **dist/index.html** | The complete design gallery |
+| **dist/ContextDesk.html** | ContextDesk Home |
+| **dist/GrokPtah.html** | GrokPtah Command Center |
 
 The examples are synthetic. Supply only fictional data. The demo never calls a model, opens a database, reads a local folder, issues a command, schedules a reminder or approves a real run. The composer matches sample topics. Unrecognized questions offer examples. Some settings reset on navigation. A refresh resets the entire preview.
 
@@ -62,6 +70,6 @@ See [Product direction and integration notes](DIRECTION.md) for the current impl
 1. Add a route in [model.ts](src/model.ts), its title and review prompt in [stories.ts](src/stories.ts), and the screen in [main.tsx](src/main.tsx). List the screen on a relevant [implementation story](plan/README.md). Keep synthetic data independent of the application hosts.
 2. Use semantic colors from [tokens.css](src/styles/tokens.css) and a scoped stylesheet under `src/styles`. The product name comes from [branding.toml](../branding.toml). The gallery artwork uses local Canvas and SVG rendering.
 3. Run `npm run previews` after a visual change to regenerate the small WebP thumbnails from the compiled demo. Inspect changes before committing. Review paths live in [Catalog.tsx](src/Catalog.tsx).
-4. Run `npm run lint` for formatting and `npm test` for strict TypeScript, production build and browser checks. The tests serve the generated HTML from memory in an offline browser, then check layouts and linked workflows. Use `npm run format` to apply formatting.
+4. Run `npm run lint` for formatting and `npm test` for strict TypeScript, production build and browser checks. The tests check each launcher without a server, then exercise layouts and linked workflows. When managed Chromium blocks local file navigation, the launcher checks render the HTML from memory and report the fallback. Use `npm run format` to apply formatting.
 
 For browser checks and thumbnail generation, set `CHROMIUM_PATH` to an installed Chromium executable, use the detected Linux system Chromium, or install the Playwright browser with `npx playwright install chromium`. No app backend, Tauri installation, account, model download or API key is needed.

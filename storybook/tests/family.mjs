@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
+import { pathToFileURL } from 'node:url'
 import { openBook } from './browser.mjs'
 
 const { browser, page, keys, navigate, errors } = await openBook()
@@ -111,21 +112,61 @@ async function checkBuilder() {
   await page.locator('main button').filter({ hasText: 'Scout' }).first().waitFor()
   console.log('Verified task dispatch, private model restriction, agent dry run and paused routine.')
 }
-async function checkLauncher() {
-  const body = await readFile('dist/GrokPtah.html', 'utf8')
-  await page.route('http://localhost/', (route) => route.fulfill({ contentType: 'text/html', body }))
-  await page.reload()
-  await page.goto('http://localhost/')
-  await screen('command')
-  await click('Storybook')
-  await screen('catalog')
-  assert.equal(await page.locator('[data-story]').count(), 14)
-  console.log('Verified independent GrokPtah start page and catalog.')
+// Exercise what a recipient opens, with no server, hash, asset directory or preloaded page.
+async function checkLaunchers() {
+  for (const [file, initial] of [
+    ['index.html', 'catalog'],
+    ['ContextDesk.html', 'home'],
+    ['GrokPtah.html', 'command'],
+  ]) {
+    const path = 'dist/' + file
+    const url = pathToFileURL(path).href
+    const html = await readFile(path, 'utf8')
+    assert.doesNotMatch(html, /<script\b[^>]*\bsrc=/i, file + ' needs an external script')
+    async function openTab() {
+      const tab = await browser.newPage({ offline: true })
+      tab.setDefaultTimeout(5000)
+      tab.on('pageerror', (e) => errors.push(e.message))
+      tab.on('request', (request) => {
+        if (request.url() !== url)
+          errors.push('Unexpected asset in ' + file + ' ' + request.url().slice(0, 100))
+      })
+      return tab
+    }
+    let tab = await openTab()
+    try {
+      try {
+        await tab.goto(url)
+      } catch (error) {
+        // Managed Chromium can prohibit all file URLs. Only that policy error gets a fallback.
+        if (!String(error).includes('ERR_BLOCKED_BY_ADMINISTRATOR')) throw error
+        console.log(file + ' local navigation blocked by browser policy. Testing the HTML in memory.')
+        await tab.close()
+        tab = await openTab()
+        await tab.setContent(html)
+      }
+      await tab.locator('[data-page="' + initial + '"]').waitFor()
+      if (initial !== 'catalog') await tab.getByRole('button', { name: /^Storybook\b/ }).click()
+      await tab.locator('[data-page="catalog"]').waitFor()
+      assert.equal(await tab.locator('[data-story]').count(), initial === 'command' ? 14 : keys.length)
+      assert.ok(
+        await tab.locator('[data-story] img').evaluateAll(async (images) => {
+          await Promise.all(images.map((img) => img.decode()))
+          return images.every((img) => img.naturalWidth > 0)
+        }),
+      )
+      await tab.locator('[data-story="builder"]').click()
+      await tab.locator('[data-page="builder"]').waitFor()
+    } finally {
+      await tab.close()
+    }
+  }
+  console.log('Verified standalone gallery and both product launchers offline.')
 }
 try {
   await checkPlan()
   await checkBuilder()
-  await checkLauncher()
+  await checkLaunchers()
   assert.deepEqual(errors, [])
 } finally {
   await browser.close()

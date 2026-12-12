@@ -86,7 +86,8 @@ const screens: Record<
   approval: Mobile,
 }
 
-const startPtah = !!document.querySelector('meta[name="start-grokptah"]')
+const startPage = document.querySelector<HTMLMetaElement>('meta[name="start-page"]')?.content
+const startPtah = startPage === 'command'
 function chapterRoute() {
   return (
     chapters.find((c) => encodeURIComponent(c) === location.hash.split('/')[1]) ??
@@ -95,7 +96,9 @@ function chapterRoute() {
 }
 function route(): Page {
   const key = location.hash.slice(1).split('/')[0]
-  return Object.hasOwn(stories, key) ? (key as Page) : startPtah ? 'command' : 'home'
+  if (Object.hasOwn(stories, key)) return key as Page
+  if (startPtah) return 'command'
+  return startPage === 'home' ? 'home' : 'catalog'
 }
 function go(id: Page) {
   location.hash = id

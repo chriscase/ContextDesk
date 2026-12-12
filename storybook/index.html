@@ -6,9 +6,57 @@
     <meta name="color-scheme" content="dark light" />
     <link rel="icon" href="data:," />
     <title>Design Storybook</title>
+    <style>
+      .startup {
+        max-width: 36rem;
+        margin: 12vh auto;
+        padding: 2rem;
+        border: 1px solid #393d55;
+        border-radius: 1rem;
+        background: #151924;
+        color: #eff2fb;
+        font:
+          1rem/1.6 system-ui,
+          sans-serif;
+      }
+      .startup a {
+        color: #c1b1ff;
+      }
+      .startup pre {
+        color: #75ebd5;
+      }
+    </style>
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root">
+      <main class="startup">
+        <h1>Design Storybook</h1>
+        <p>
+          Open the downloaded HTML file in a browser with JavaScript enabled. A file preview may block
+          interactive content.
+        </p>
+        <section id="source-help" hidden>
+          <p>
+            This is the developer entry point. <a href="./dist/index.html">Open the built Storybook</a> if you
+            have already built it.
+          </p>
+          <p>To build it, open a terminal in the <code>storybook</code> folder and run</p>
+          <pre>
+npm ci
+npm run build</pre>
+          <p>
+            Then open <code>dist/index.html</code>. You can also
+            <a href="./src/previews/">browse the screen images</a> without building.
+          </p>
+        </section>
+      </main>
+    </div>
     <script type="module" src="/src/main.tsx"></script>
+    <script>
+      // Vite inlines the module in a portable build. Only a raw source copy needs these links.
+      if (location.protocol === 'file:' && document.querySelector('script[type=module][src]')) {
+        document.getElementById('source-help').hidden = false
+      }
+    </script>
   </body>
 </html>
