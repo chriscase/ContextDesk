@@ -191,6 +191,10 @@ pub fn severity_from_evidence(
     }
     let (provenance, confidence) = match evidence.provenance.as_str() {
         "legacy_normalized" | "absent" | "invalid" | "ambiguous" => return Ok(severity_absent()),
+        // v1 has no conflict variant. Absent/Low is its only legal non-inferred
+        // low-confidence projection. The full conflict survives in the typed
+        // contextdesk.severity_evidence attribute, not in this compact band.
+        "source_conflict" => return Ok(severity_absent()),
         "text_inferred" => (SeverityProvenance::TextInferred, SeverityConfidence::Low),
         "schema_mapped" => (SeverityProvenance::SchemaMapped, SeverityConfidence::Medium),
         "source_declared" => (SeverityProvenance::SourceDeclared, SeverityConfidence::High),
@@ -1088,6 +1092,36 @@ mod tests {
             );
             assert!(diagnostics.is_empty(), "{diagnostics:?}");
         }
+    }
+
+    #[test]
+    fn conflict_keeps_typed_attribute_with_low_non_inferred_v1_projection() {
+        let mut event = base_event();
+        event.level = "unknown".into();
+        event.severity = super::super::severity::LogSeverityEvidence {
+            severity_text: Some("INFO".into()),
+            source_severity: Some(serde_json::json!(17)),
+            provenance: "source_conflict".into(),
+            ..Default::default()
+        };
+        let normalized = map_event_to_normalized(
+            &event,
+            Some("synthetic conflict"),
+            false,
+            &NormalizeTimezonePolicy::default(),
+        )
+        .expect("export conflict");
+        assert_eq!(normalized.severity.provenance, SeverityProvenance::Absent);
+        assert_eq!(normalized.severity.confidence, SeverityConfidence::Low);
+        assert!(normalized.severity.raw.is_none());
+        assert!(normalized.severity.canonical.is_none());
+        assert_eq!(
+            normalized.attributes["contextdesk.severity_evidence"],
+            serde_json::to_value(event.severity).expect("serialize evidence")
+        );
+        let mut diagnostics = Vec::new();
+        crate::normalized_log_events::validate_event(&normalized, 0, 2, &mut diagnostics);
+        assert!(diagnostics.is_empty(), "{diagnostics:?}");
     }
 
     #[test]
