@@ -1,0 +1,498 @@
+.screen.sp {
+  container: spaces / inline-size;
+  max-width: 1370px;
+  font-size: 13px;
+  gap: 20px;
+  --sp-padding: clamp(18px, 2vw, 28px);
+}
+.sp :is(.stack, .panel, .between, .row, .row > *, span, label, .field) {
+  min-width: 0;
+}
+.sp :is(p, small, span, h2, strong, .btn) {
+  overflow-wrap: anywhere;
+}
+.sp :is(p, small) {
+  color: var(--muted);
+  line-height: 1.6;
+}
+.sp small {
+  display: block;
+  font-size: 12px;
+}
+.sp :is(h2, h3, strong) {
+  font-weight: 570;
+}
+.sp :is(label, input[type='checkbox']) {
+  cursor: pointer;
+}
+.sp label.stack {
+  gap: 8px;
+}
+.sp input[type='checkbox'] {
+  width: 16px;
+  height: 16px;
+  flex-shrink: 0;
+  accent-color: var(--primary);
+}
+.sp .field {
+  background: var(--raised);
+}
+.sp .sp-good {
+  color: var(--green);
+}
+.sp .sp-warning {
+  color: var(--amber);
+}
+.sp .sp-note {
+  background: var(--soft);
+  border-radius: 10px;
+  color: var(--accent);
+  padding: 14px;
+  font-size: 12px;
+}
+.sp .sp-note h3 {
+  margin-bottom: 8px;
+}
+.sp blockquote {
+  padding: 16px;
+  border-left: 2px solid var(--accent);
+  background: var(--soft);
+  line-height: 1.6;
+}
+.sp-nav {
+  display: flex;
+  gap: clamp(14px, 2vw, 30px);
+  border-bottom: 1px solid var(--border);
+}
+.sp-nav button {
+  padding-bottom: 14px;
+  border-bottom: 2px solid transparent;
+  color: var(--muted);
+  font-weight: 500;
+}
+.sp-nav button:hover {
+  color: var(--text);
+}
+.sp-nav [aria-current] {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+.sp .sp-head,
+.sp .sp-head .row,
+.sp .sp-strip,
+.sp .sp-current,
+.sp .sp-current .row,
+.sp .sp-toolbar {
+  flex-wrap: wrap;
+}
+.sp .sp-head {
+  gap: 16px;
+  margin-block: 5px;
+}
+.sp-head p {
+  margin-top: 5px;
+}
+.sp .sp-deck {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 14px;
+}
+.sp .sp-card {
+  display: block;
+  text-align: left;
+  overflow: hidden;
+}
+.sp .sp-card:hover {
+  background: var(--raised);
+  border-color: var(--dim);
+}
+.sp .sp-card[aria-pressed='true'] {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--panel), var(--primary) 11%);
+}
+.sp-art {
+  width: 100%;
+  height: 98px;
+  display: block;
+}
+.sp-card-inner {
+  padding: 15px 17px 17px;
+  display: grid;
+  gap: 11px;
+}
+.sp-card-inner .between > svg {
+  color: var(--accent);
+}
+.sp-card-inner strong {
+  font-size: 15px;
+  letter-spacing: -0.015em;
+}
+.sp-card-inner > span:nth-child(2) {
+  color: var(--muted);
+  min-height: 3em;
+}
+.sp-card-inner small {
+  color: var(--dim);
+}
+.sp-icon {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  border-radius: 10px;
+  width: 36px;
+  height: 36px;
+  font-size: 12px;
+  font-weight: 550;
+  color: var(--muted);
+  background: var(--raised);
+}
+.sp .sp-icon:is(.sp-accent, .sp-blue, .sp-green, .sp-amber) {
+  background: color-mix(in srgb, currentColor 12%, transparent);
+}
+.sp-accent {
+  color: var(--accent);
+}
+.sp-blue {
+  color: var(--blue);
+}
+.sp-green {
+  color: var(--green);
+}
+.sp-amber {
+  color: var(--amber);
+}
+.sp .sp-card .sp-icon {
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+}
+.sp .sp-current,
+.sp .sp-strip {
+  padding: 16px 20px;
+  gap: 14px;
+}
+.sp-current .row:first-child {
+  gap: 12px;
+}
+.sp-two,
+.sp-split,
+.sp-hosts,
+.sp-web-body {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px;
+  align-items: start;
+}
+.sp-split {
+  grid-template-columns: minmax(300px, 1fr) minmax(0, 1.65fr);
+}
+.sp .sp-box {
+  padding: var(--sp-padding);
+  gap: 19px;
+}
+.sp .sp-list {
+  overflow: hidden;
+}
+.sp-list h2 {
+  padding: 18px 20px;
+}
+.sp .sp-list > :not(:first-child) {
+  border-top: 1px solid var(--line);
+}
+.sp .sp-list > button,
+.sp .sp-person,
+.sp .sp-hosts button,
+.sp-references button,
+.sp .sp-choice {
+  display: flex;
+  width: 100%;
+  text-align: left;
+  padding: 15px 20px;
+  align-items: center;
+  gap: 12px;
+}
+.sp
+  :is(.sp-list > button, .sp-person, .sp-hosts button, .sp-references button, .sp-choice)
+  > span:nth-child(2),
+.sp-references button > span:nth-child(3) {
+  margin-right: auto;
+}
+.sp :is(.sp-list > button, .sp-references button) > svg:last-child {
+  color: var(--dim);
+}
+.sp .sp-list > button:hover,
+.sp .sp-hosts button:hover,
+.sp .sp-references button:hover {
+  background: var(--raised);
+}
+.sp :is(.sp-list > button, .sp-references button):focus-visible {
+  outline-offset: -3px;
+}
+.sp .sp-choice,
+.sp-references button {
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  padding: 14px;
+}
+.sp .sp-choice:has(:checked),
+.sp .sp-hosts button[aria-pressed='true'],
+.sp-tabs button[aria-pressed='true'] {
+  background: var(--soft);
+  border-color: color-mix(in srgb, var(--border), var(--accent) 65%);
+}
+.sp .sp-choice input {
+  margin-left: auto;
+}
+.sp .sp-answer {
+  padding-top: 20px;
+  border-top: 1px solid var(--border);
+}
+.sp .sp-answer p {
+  font-size: 14px;
+  line-height: 1.75;
+  color: var(--text);
+}
+.sp .sp-answer p.sp-warning {
+  color: var(--amber);
+  font-size: 13px;
+}
+.sp .sp-answer small {
+  margin-left: auto;
+}
+.sp .sp-cite {
+  display: inline-flex;
+  font-weight: 600;
+  color: var(--accent);
+  background: var(--soft);
+  font-size: 11px;
+  border-radius: 5px;
+  width: 19px;
+  height: 19px;
+  vertical-align: middle;
+}
+.sp-references {
+  display: grid;
+  gap: 10px;
+}
+.sp-references span:first-child {
+  font-family: var(--mono);
+  color: var(--accent);
+}
+.sp .sp-empty {
+  text-align: center;
+  padding: 50px 20px;
+  justify-content: center;
+  align-items: center;
+}
+.sp-empty > svg {
+  color: var(--accent);
+}
+.sp .sp-strip span {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--muted);
+  font-size: 12px;
+}
+.sp .sp-strip span svg {
+  color: var(--green);
+}
+.sp .sp-role {
+  padding: 20px;
+  background: color-mix(in srgb, var(--panel), var(--bg) 40%);
+}
+.sp-role p,
+.sp-role small,
+.sp-policy small {
+  margin-top: 7px;
+}
+.sp .sp-policy label {
+  flex-wrap: wrap;
+}
+.sp .sp-hosts button {
+  padding: 20px;
+}
+.sp .sp-browser {
+  overflow: hidden;
+}
+.sp .sp-address {
+  background: var(--raised);
+  padding: 12px 18px;
+}
+.sp-address > span {
+  display: flex;
+  gap: 6px;
+}
+.sp-address i {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--dim);
+  opacity: 0.55;
+}
+.sp-address code {
+  display: flex;
+  gap: 8px;
+  border-radius: 7px;
+  background: var(--bg);
+  color: var(--muted);
+  align-items: center;
+  justify-content: center;
+  width: min(60%, 420px);
+  margin-inline: auto;
+  font-size: 11px;
+  padding: 6px;
+}
+.sp-address code svg {
+  color: var(--green);
+}
+.sp .sp-web-bar {
+  flex-wrap: wrap;
+  padding: 14px var(--sp-padding);
+  border-bottom: 1px solid var(--border);
+}
+.sp .sp-web-body {
+  grid-template-columns: minmax(0, 1.85fr) minmax(280px, 1fr);
+  gap: 32px;
+  padding: var(--sp-padding);
+}
+.sp-web-body aside {
+  background: color-mix(in srgb, var(--panel), var(--bg) 40%);
+}
+.sp-tabs button {
+  color: var(--muted);
+  padding: 6px 10px;
+  border: 1px solid transparent;
+  border-radius: 7px;
+}
+.sp-tabs button[aria-pressed='true'] {
+  color: var(--accent);
+}
+@container spaces (max-width: 940px) {
+  .sp .sp-deck {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .sp-art {
+    height: 76px;
+  }
+  .sp-card-inner > span:nth-child(2) {
+    min-height: 0;
+  }
+  .sp .sp-web-body {
+    gap: 18px;
+  }
+  .sp .sp-policy select {
+    width: 100%;
+  }
+}
+@container spaces (max-width: 720px) {
+  .sp .sp-split,
+  .sp .sp-two,
+  .sp .sp-web-body {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .sp .sp-strip label {
+    flex-wrap: wrap;
+  }
+  .sp .sp-hosts button {
+    padding: 14px;
+  }
+  .sp-hosts button .sp-icon {
+    display: none;
+  }
+  .sp .sp-card-inner {
+    padding: 12px;
+  }
+  .sp .sp-policy select {
+    width: auto;
+    max-width: 100%;
+  }
+}
+@container spaces (max-width: 490px) {
+  .sp-nav {
+    gap: 4px;
+    justify-content: space-between;
+    font-size: 11px;
+  }
+  .sp .sp-deck,
+  .sp .sp-hosts {
+    gap: 10px;
+  }
+  .sp .sp-card .sp-icon,
+  .sp .sp-card-inner > span:nth-child(2) {
+    display: none;
+  }
+  .sp .sp-card-inner {
+    padding: 10px;
+    gap: 4px;
+  }
+  .sp-card-inner strong {
+    font-size: 13px;
+  }
+  .sp .sp-card-inner small {
+    font-size: 10px;
+  }
+  .sp-art {
+    height: 62px;
+  }
+  .sp .sp-card .between {
+    gap: 4px;
+  }
+  .sp .sp-list > button,
+  .sp .sp-person,
+  .sp .sp-strip,
+  .sp .sp-current,
+  .sp .sp-choice {
+    gap: 9px;
+    padding: 13px;
+  }
+  .sp .sp-strip label,
+  .sp .sp-strip .field {
+    width: 100%;
+  }
+  .sp .sp-list h2 {
+    padding: 14px;
+  }
+  .sp .sp-hosts button {
+    display: grid;
+    gap: 8px;
+    justify-content: start;
+    min-height: 130px;
+  }
+  .sp .sp-hosts button > span:last-child {
+    align-self: end;
+  }
+  .sp .sp-toolbar {
+    gap: 12px;
+  }
+  .sp .sp-browser .sp-address {
+    padding: 9px;
+  }
+  .sp .sp-browser .sp-address code {
+    flex: 1;
+    width: auto;
+  }
+  .sp .sp-browser .sp-web-body {
+    padding: 14px;
+  }
+  .sp .sp-tabs {
+    gap: 2px;
+  }
+  .sp .sp-tabs button {
+    padding-inline: 7px;
+  }
+  .sp .sp-current button {
+    font-size: 12px;
+    padding-inline: 8px;
+  }
+  .sp .sp-person .btn {
+    padding-inline: 6px;
+  }
+  .sp .sp-web-bar > .row {
+    flex-wrap: wrap;
+  }
+}
+
+.sp .sp-list > button > :is(.sp-good, .sp-warning) {
+  flex-shrink: 0;
+}

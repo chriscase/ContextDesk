@@ -497,27 +497,29 @@ export function useChatSessions({ hasDraft }: UseChatSessionsArgs = {}) {
     [sessions],
   );
 
-  const openSessionById = useCallback(async (id: string) => {
+  const openSessionById = useCallback(async (id: string, checked?: ChatSession) => {
     try {
-      const full = await hostLoadChatSession(id);
-      if (full) {
-        const s = sessionFromDto(full);
+      // Studio history revalidates the full host record before the user resumes.
+      // Do not fetch again and silently open a different skill or log context.
+      const dto = checked ? null : await hostLoadChatSession(id);
+      const next = checked ?? (dto && sessionFromDto(dto));
+      if (next) {
+        if (next.id !== id || next.trashed || next.archived || pendingTrashRef.current.has(id)) return;
         setSessions((all) => {
-          const i = all.findIndex((x) => x.id === id);
-          if (i >= 0) {
-            const copy = [...all];
-            copy[i] = s;
-            return copy;
-          }
-          return [s, ...all];
+          const previous = all.find((item) => item.id === id);
+          if (!previous) return [next, ...all];
+          // A save or a stream may have progressed while the review was open.
+          if (previous.hostRevision !== previous.updatedAt ||
+              Date.parse(previous.updatedAt) > Date.parse(next.updatedAt)) return all;
+          return all.map((item) => item.id === id ? next : item);
         });
         setActiveSessionId(id);
         return;
       }
     } catch {
-      /* fall through */
+      // Legacy history can still select an already loaded conversation.
     }
-    setActiveSessionId(id);
+    if (!checked) setActiveSessionId(id);
   }, []);
 
   const setShowFullHistory = useCallback(

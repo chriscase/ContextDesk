@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import {
   createMockEngineClient,
+  defaultMockPreview,
   EngineError,
   type ImportOutcomeReport,
   type ImportRunReport,
@@ -786,4 +787,142 @@ it.each(["close", "unmount"])("settles cancellation once when %s occurs during d
   expect(onRunSettled).toHaveBeenCalledWith(expect.objectContaining({ outcome: "cancelled" }));
   expect(run).not.toHaveBeenCalled();
   if (action === "close") await waitFor(() => expect(onExit).toHaveBeenCalledOnce());
+});
+describe("Reviewed import inventory", () => {
+  const confirm = () =>
+    screen.getByRole("checkbox", {
+      name: /I understand and want to proceed/,
+    }) as HTMLInputElement;
+  const submit = () => screen.getByRole("button", { name: "Import" }) as HTMLButtonElement;
+
+  it("keeps progress from other host operations out of the import receipt", async () => {
+    const client = createMockEngineClient();
+    let deliver!: Parameters<typeof client.events.onProcessProgress>[0];
+    vi.spyOn(client.events, "onProcessProgress").mockImplementation((listener) => {
+      deliver = listener;
+      return () => {};
+    });
+    const original = client.import.run;
+    vi.spyOn(client.import, "run").mockImplementation(async (request) => {
+      const own = {
+        kind: "log_ingest",
+        phase: "stream",
+        message: "Parsing logs",
+        cancellable: true,
+        fraction: null,
+        lines_processed: null,
+        files_processed: null,
+        bytes_processed: null,
+        templates: null,
+        correlation_id: request.correlationId,
+        operation_id: "active-operation",
+      } as const;
+      const unrelated = { ...own, correlation_id: "unrelated", operation_id: "other" };
+      const delayed = { ...own, operation_id: "delayed" };
+      deliver(unrelated);
+      deliver(own);
+      deliver(delayed);
+      return original(request);
+    });
+    await toPreflight(client, vi.fn(), vi.fn(() => "current"));
+    fireEvent.click(screen.getByRole("checkbox", { name: /I understand/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Import" }));
+    await screen.findByRole("region", { name: "Import finished" });
+    expect(screen.getByText("active-operation")).toBeTruthy();
+  });
+
+  it("keeps supporting items and deselected files out of both the measured scope and the submitted identities", async () => {
+    const client = createMockEngineClient();
+    const run = vi.spyOn(client.import, "run");
+    await toPreflight(client);
+    fireEvent.click(confirm());
+    fireEvent.click(screen.getByRole("button", { name: "Review selection…" }));
+    fireEvent.click(screen.getByRole("checkbox", { name: /api\/payments.jsonl/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Done" }));
+    expect(confirm().checked).toBe(false);
+    expect(submit().disabled).toBe(true);
+    fireEvent.click(screen.getByText("Folder inventory"));
+    expect(screen.getByRole("button", { name: "Selected (3)" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Kept out (5)" }));
+    const omitted = screen.getByRole("list", { name: "Excluded entries" });
+    expect(omitted.textContent).toContain("metrics/gateway-metrics.json");
+    expect(omitted.textContent).toContain("Deselected");
+    expect(omitted.textContent).toContain("api/payments.jsonl");
+    fireEvent.click(confirm());
+    fireEvent.change(screen.getByLabelText("Corpus name"), {
+      target: { value: "Revised scope" },
+    });
+    expect(submit().disabled).toBe(true);
+    fireEvent.click(confirm());
+    fireEvent.click(submit());
+    const receipt = await screen.findByRole("region", {
+      name: "Import measurements at publication",
+    });
+    expect(receipt.textContent).toContain("Keyword search only");
+    expect(run).toHaveBeenCalledWith(
+      expect.objectContaining({
+        name: "Revised scope",
+        selected: [
+          "api/api-gateway.log",
+          "support.zip!/host-a.zip!/logs/app.log",
+          "logs/console-fallback.log",
+        ],
+      }),
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Import more…" }));
+    fireEvent.click(screen.getByRole("button", { name: "Choose folder…" }));
+    await screen.findByRole("region", { name: "Ready to import" });
+    expect(confirm().checked).toBe(false);
+    expect(submit().disabled).toBe(true);
+  });
+
+  it("requires a fresh preview and new consent when the host detects a changed inventory", async () => {
+    const preview = defaultMockPreview();
+    const client = createMockEngineClient({ preview });
+    const read = vi.spyOn(client.import, "preview");
+    const { onPublished } = await toPreflight(client);
+    preview.items[0].bytes += 1;
+    fireEvent.click(confirm());
+    fireEvent.click(submit());
+    expect((await screen.findByRole("alert")).textContent).toContain("stale");
+    expect(onPublished).not.toHaveBeenCalled();
+    expect(screen.queryByRole("button", { name: "Back to review" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Refresh preview" }));
+    await screen.findByRole("region", { name: "Ready to import" });
+    expect(read).toHaveBeenCalledTimes(2);
+    expect(confirm().checked).toBe(false);
+    expect(submit().disabled).toBe(true);
+    fireEvent.click(confirm());
+    fireEvent.click(submit());
+    await screen.findByRole("region", { name: "Import finished" });
+    expect(onPublished).toHaveBeenCalledTimes(1);
+  });
+
+  it("labels truncated counts and displays only one page of identities without preview contents", async () => {
+    const preview = defaultMockPreview();
+    preview.truncated = true;
+    preview.items = Array.from({ length: 42 }, (_, i) => ({
+      ...preview.items[0],
+      identity: "entry-" + i + ".log",
+      representative: "hidden preview text",
+    }));
+    const client = createMockEngineClient({ preview });
+    const fingerprint = "a".repeat(64);
+    vi.spyOn(client.import, "preview").mockResolvedValue({
+      report: preview,
+      planVersion: 1,
+      planToken: fingerprint,
+    });
+    await toPreflight(client);
+    expect(screen.getByText(/Preview limit reached/)).toBeTruthy();
+    fireEvent.click(screen.getByText("Folder inventory"));
+    expect(screen.getByText(fingerprint)).toBeTruthy();
+    const list = screen.getByRole("list", { name: "Selected entries" });
+    expect(within(list).getAllByRole("listitem")).toHaveLength(20);
+    expect(screen.queryByText(/hidden preview text/)).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Next inventory page" }));
+    fireEvent.click(screen.getByRole("button", { name: "Next inventory page" }));
+    expect(within(list).getAllByRole("listitem")).toHaveLength(2);
+    expect(list.textContent).toContain("entry-41.log");
+  });
 });

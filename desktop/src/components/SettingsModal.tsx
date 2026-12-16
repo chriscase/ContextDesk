@@ -2,9 +2,8 @@
 import type { ReactNode } from "react";
 import type { AppSetupState, PreflightReport } from "../lib/preflight";
 import type { ModelReadinessUpdate } from "../lib/modelReadiness";
-import type { SkinId } from "../lib/skins";
 import { helpPageForSettingsSection } from "../lib/help";
-import { AppearanceSection } from "./settings/AppearanceSection";
+import { AppearanceSection, type AppearanceSectionProps } from "./settings/AppearanceSection";
 import { AiSection } from "./settings/AiSection";
 import { BackupSection } from "./settings/BackupSection";
 import { ConnectorsSection } from "./settings/ConnectorsSection";
@@ -30,15 +29,12 @@ import {
 } from "./icons";
 export type { SettingsSection };
 
-type Props = {
+type Props = Omit<AppearanceSectionProps, "baseId" | "uiScale"> & {
   open: boolean;
   initialSection?: SettingsSection;
   setup: AppSetupState;
-  theme: SkinId;
-  onThemeChange: (t: SkinId) => void;
   /** Type scale multiplier (#151). */
-  uiScale?: "90" | "100" | "110";
-  onUiScaleChange?: (s: "90" | "100" | "110") => void;
+  uiScale?: AppearanceSectionProps["uiScale"];
   onClose: () => void;
   onSaveSetup: (next: AppSetupState) => void;
   onRecheckHost?: () => void | Promise<void>;
@@ -91,6 +87,7 @@ export function SettingsModal({
   onThemeChange,
   uiScale = "100",
   onUiScaleChange,
+  studioHome,
   onClose,
   onSaveSetup,
   onRecheckHost,
@@ -113,7 +110,7 @@ export function SettingsModal({
   if (!open) return null;
 
   return (
-    <div className="settings-page" role="region" aria-label="Settings">
+    <div className={studioHome?.enabled ? "settings-page studio-desk studio-settings" : "settings-page"} role="region" aria-label="Settings">
       <div className="settings-panel settings-panel--page">
         <nav className="settings-nav" aria-label="Settings sections">
           <div className="settings-nav__title">Settings</div>
@@ -203,6 +200,7 @@ export function SettingsModal({
 
             {c.section === "ai" ? (
               <AiSection
+                studio={studioHome?.enabled}
                 baseId={c.baseId}
                 draft={c.draft}
                 setDraft={c.setDraft}
@@ -222,6 +220,7 @@ export function SettingsModal({
 
             {c.section === "connectors" ? (
               <ConnectorsSection
+                studio={studioHome?.enabled}
                 baseId={c.baseId}
                 draft={c.draft}
                 setDraft={c.setDraft}
@@ -257,7 +256,7 @@ export function SettingsModal({
             ) : null}
 
             {c.section === "skills" ? (
-              <SkillsSection baseId={c.baseId} />
+              <SkillsSection baseId={c.baseId} studio={studioHome?.enabled} />
             ) : null}
 
             {c.section === "appearance" ? (
@@ -266,6 +265,7 @@ export function SettingsModal({
                 theme={theme}
                 onThemeChange={onThemeChange}
                 uiScale={uiScale}
+                studioHome={studioHome}
                 onUiScaleChange={onUiScaleChange}
               />
             ) : null}

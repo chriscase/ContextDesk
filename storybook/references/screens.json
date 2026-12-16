@@ -1,0 +1,532 @@
+[
+  {
+    "route": "home",
+    "title": "Home",
+    "chapter": "Workspace",
+    "exercise": "Start a question or resume work across connected tools.",
+    "width": 1440,
+    "height": 900,
+    "dark": "dark/home.webp",
+    "light": "light/home.webp"
+  },
+  {
+    "route": "ask",
+    "title": "Ask",
+    "chapter": "Workspace",
+    "exercise": "Inspect a citation and propose a memory from an answer.",
+    "width": 1440,
+    "height": 900,
+    "dark": "dark/ask.webp",
+    "light": "light/ask.webp"
+  },
+  {
+    "route": "archive",
+    "title": "History",
+    "chapter": "Workspace",
+    "exercise": "Resume a conversation or recover it from the trash.",
+    "width": 1440,
+    "height": 900,
+    "dark": "dark/archive.webp",
+    "light": "light/archive.webp"
+  },
+  {
+    "route": "research",
+    "title": "Search",
+    "chapter": "Workspace",
+    "exercise": "Compare passages across sources before asking a question.",
+    "width": 1440,
+    "height": 900,
+    "dark": "dark/research.webp",
+    "light": "light/research.webp"
+  },
+  {
+    "route": "memory",
+    "title": "Memory",
+    "chapter": "Workspace",
+    "exercise": "Edit a proposed fact, then accept or discard it.",
+    "width": 1440,
+    "height": 900,
+    "dark": "dark/memory.webp",
+    "light": "light/memory.webp"
+  },
+  {
+    "route": "skills",
+    "title": "Skills",
+    "chapter": "Workspace",
+    "exercise": "Inspect a playbook and pin it to the next chat.",
+    "width": 1440,
+    "height": 900,
+    "dark": "dark/skills.webp",
+    "light": "light/skills.webp"
+  },
+  {
+    "route": "personal",
+    "title": "Personal workspace",
+    "chapter": "Workspace",
+    "exercise": "Plan a train trip with personal files and a saved preference.",
+    "width": 1440,
+    "height": 900,
+    "dark": "dark/personal.webp",
+    "light": "light/personal.webp"
+  },
+  {
+    "route": "welcome",
+    "title": "First run",
+    "chapter": "Connections",
+    "exercise": "Choose workspace folders, a model and a preflight check.",
+    "width": 1440,
+    "height": 900,
+    "dark": "dark/welcome.webp",
+    "light": "light/welcome.webp"
+  },
+  {
+    "route": "sources",
+    "title": "Sources",
+    "chapter": "Connections",
+    "exercise": "Inspect the scope of a connection and its last check.",
+    "width": 1440,
+    "height": 900,
+    "dark": "dark/sources.webp",
+    "light": "light/sources.webp"
+  },
+  {
+    "route": "connect",
+    "title": "Add source",
+    "chapter": "Connections",
+    "exercise": "Connect just the spaces you need and test access.",
+    "width": 1440,
+    "height": 900,
+    "dark": "dark/connect.webp",
+    "light": "light/connect.webp"
+  },
+  {
+    "route": "models",
+    "title": "Models",
+    "chapter": "Connections",
+    "exercise": "Compare a local model and a hosted profile before sending data.",
+    "width": 1440,
+    "height": 900,
+    "dark": "dark/models.webp",
+    "light": "light/models.webp"
+  },
+  {
+    "route": "access",
+    "title": "Permissions",
+    "chapter": "Connections",
+    "exercise": "Review what can be read, saved or exported.",
+    "width": 1440,
+    "height": 900,
+    "dark": "dark/access.webp",
+    "light": "light/access.webp"
+  },
+  {
+    "route": "setup",
+    "title": "Get started",
+    "chapter": "Spaces",
+    "exercise": "Start locally, join an existing host or take the sample tour.",
+    "width": 1440,
+    "height": 900,
+    "dark": "dark/setup.webp",
+    "light": "light/setup.webp"
+  },
+  {
+    "route": "server",
+    "title": "Server setup",
+    "chapter": "Spaces",
+    "exercise": "Compare private and organization setup and check readiness.",
+    "width": 1440,
+    "height": 900,
+    "dark": "dark/server.webp",
+    "light": "light/server.webp"
+  },
+  {
+    "route": "join",
+    "title": "Join a host",
+    "chapter": "Spaces",
+    "exercise": "Review the server and requested device access.",
+    "width": 1440,
+    "height": 900,
+    "dark": "dark/join.webp",
+    "light": "light/join.webp"
+  },
+  {
+    "route": "spaces",
+    "title": "Spaces",
+    "chapter": "Spaces",
+    "exercise": "Move between local, private, team and organization contexts.",
+    "width": 1440,
+    "height": 900,
+    "dark": "dark/spaces.webp",
+    "light": "light/spaces.webp"
+  },
+  {
+    "route": "scope",
+    "title": "Search spaces",
+    "chapter": "Spaces",
+    "exercise": "Ask across approved spaces on a single host.",
+    "width": 1440,
+    "height": 900,
+    "dark": "dark/scope.webp",
+    "light": "light/scope.webp"
+  },
+  {
+    "route": "members",
+    "title": "Space settings",
+    "chapter": "Spaces",
+    "exercise": "Inspect membership, roles, retention and agent access.",
+    "width": 1440,
+    "height": 900,
+    "dark": "dark/members.webp",
+    "light": "light/members.webp"
+  },
+  {
+    "route": "sync",
+    "title": "Sync & devices",
+    "chapter": "Spaces",
+    "exercise": "Resolve offline changes or review device access.",
+    "width": 1440,
+    "height": 900,
+    "dark": "dark/sync.webp",
+    "light": "light/sync.webp"
+  },
+  {
+    "route": "web",
+    "title": "Browser workspace",
+    "chapter": "Spaces",
+    "exercise": "See what a server can provide from a browser.",
+    "width": 1440,
+    "height": 900,
+    "dark": "dark/web.webp",
+    "light": "light/web.webp"
+  },
+  {
+    "route": "import",
+    "title": "Import logs",
+    "chapter": "Investigations",
+    "exercise": "Review two logs and their timestamps before local import.",
+    "width": 1440,
+    "height": 900,
+    "dark": "dark/import.webp",
+    "light": "light/import.webp"
+  },
+  {
+    "route": "logs",
+    "title": "Log Explorer",
+    "chapter": "Investigations",
+    "exercise": "Follow one trace between two services, 377 ms apart.",
+    "width": 1440,
+    "height": 900,
+    "dark": "dark/logs.webp",
+    "light": "light/logs.webp"
+  },
+  {
+    "route": "map",
+    "title": "Evidence map",
+    "chapter": "Investigations",
+    "exercise": "Separate a shared trace from events that only overlap in time.",
+    "width": 1440,
+    "height": 900,
+    "dark": "dark/map.webp",
+    "light": "light/map.webp"
+  },
+  {
+    "route": "quality",
+    "title": "Log quality",
+    "chapter": "Investigations",
+    "exercise": "Check evidence quality and missing context before drawing conclusions.",
+    "width": 1440,
+    "height": 900,
+    "dark": "dark/quality.webp",
+    "light": "light/quality.webp"
+  },
+  {
+    "route": "console",
+    "title": "Console",
+    "chapter": "Investigations",
+    "exercise": "Try the same case with CLI commands and synthetic output.",
+    "width": 1440,
+    "height": 900,
+    "dark": "dark/console.webp",
+    "light": "light/console.webp"
+  },
+  {
+    "route": "team",
+    "title": "Investigations",
+    "chapter": "War Room",
+    "exercise": "Review team access and choose which incident to investigate.",
+    "width": 1440,
+    "height": 900,
+    "dark": "dark/team.webp",
+    "light": "light/team.webp"
+  },
+  {
+    "route": "war",
+    "title": "War Room",
+    "chapter": "War Room",
+    "exercise": "Review the shared timeline and add a note to INC-248.",
+    "width": 1440,
+    "height": 900,
+    "dark": "dark/war.webp",
+    "light": "light/war.webp"
+  },
+  {
+    "route": "review",
+    "title": "Compare & decide",
+    "chapter": "War Room",
+    "exercise": "Compare independent analyses and record a human decision.",
+    "width": 1440,
+    "height": 900,
+    "dark": "dark/review.webp",
+    "light": "light/review.webp"
+  },
+  {
+    "route": "command",
+    "title": "Command Center",
+    "chapter": "GrokPtah",
+    "exercise": "See what is running and decide what needs attention.",
+    "width": 1440,
+    "height": 900,
+    "dark": "dark/command.webp",
+    "light": "light/command.webp"
+  },
+  {
+    "route": "builder",
+    "title": "Agent builder",
+    "chapter": "GrokPtah",
+    "exercise": "Describe an agent, set its autonomy and review its limits.",
+    "width": 1440,
+    "height": 900,
+    "dark": "dark/builder.webp",
+    "light": "light/builder.webp"
+  },
+  {
+    "route": "conversations",
+    "title": "Conversations",
+    "chapter": "GrokPtah",
+    "exercise": "Explore a task with an agent and inspect a plan.",
+    "width": 1440,
+    "height": 900,
+    "dark": "dark/conversations.webp",
+    "light": "light/conversations.webp"
+  },
+  {
+    "route": "queue",
+    "title": "Tasks & queues",
+    "chapter": "GrokPtah",
+    "exercise": "Manage queued work and inspect the task lifecycle.",
+    "width": 1440,
+    "height": 900,
+    "dark": "dark/queue.webp",
+    "light": "light/queue.webp"
+  },
+  {
+    "route": "routines",
+    "title": "Automations",
+    "chapter": "GrokPtah",
+    "exercise": "Review bounded schedules and pause recurring work.",
+    "width": 1440,
+    "height": 900,
+    "dark": "dark/routines.webp",
+    "light": "light/routines.webp"
+  },
+  {
+    "route": "projects",
+    "title": "Projects",
+    "chapter": "GrokPtah",
+    "exercise": "Inspect project context before opening a coding session.",
+    "width": 1440,
+    "height": 900,
+    "dark": "dark/projects.webp",
+    "light": "light/projects.webp"
+  },
+  {
+    "route": "knowledge",
+    "title": "Knowledge",
+    "chapter": "GrokPtah",
+    "exercise": "Choose the material an agent is allowed to read.",
+    "width": 1440,
+    "height": 900,
+    "dark": "dark/knowledge.webp",
+    "light": "light/knowledge.webp"
+  },
+  {
+    "route": "tools",
+    "title": "Skills & tools",
+    "chapter": "GrokPtah",
+    "exercise": "Review tool access and skill permissions.",
+    "width": 1440,
+    "height": 900,
+    "dark": "dark/tools.webp",
+    "light": "light/tools.webp"
+  },
+  {
+    "route": "approvals",
+    "title": "Approvals",
+    "chapter": "GrokPtah",
+    "exercise": "Check the exact request and its decision history.",
+    "width": 1440,
+    "height": 900,
+    "dark": "dark/approvals.webp",
+    "light": "light/approvals.webp"
+  },
+  {
+    "route": "costs",
+    "title": "Activity & costs",
+    "chapter": "GrokPtah",
+    "exercise": "Review usage and spending across agents.",
+    "width": 1440,
+    "height": 900,
+    "dark": "dark/costs.webp",
+    "light": "light/costs.webp"
+  },
+  {
+    "route": "agents",
+    "title": "Agents",
+    "chapter": "GrokPtah",
+    "exercise": "Inspect persistent agents and their routines.",
+    "width": 1440,
+    "height": 900,
+    "dark": "dark/agents.webp",
+    "light": "light/agents.webp"
+  },
+  {
+    "route": "run",
+    "title": "Run #184",
+    "chapter": "GrokPtah",
+    "exercise": "Check the host, task and request, then grant or deny one test run.",
+    "width": 1440,
+    "height": 900,
+    "dark": "dark/run.webp",
+    "light": "light/run.webp"
+  },
+  {
+    "route": "build",
+    "title": "Build session",
+    "chapter": "GrokPtah",
+    "exercise": "Follow a proposed case handoff into the coding workspace.",
+    "width": 1440,
+    "height": 900,
+    "dark": "dark/build.webp",
+    "light": "light/build.webp"
+  },
+  {
+    "route": "service",
+    "title": "Service home",
+    "chapter": "GrokPtah",
+    "exercise": "Inspect the private host and its connected devices.",
+    "width": 1440,
+    "height": 900,
+    "dark": "dark/service.webp",
+    "light": "light/service.webp"
+  },
+  {
+    "route": "mobile",
+    "title": "Companion",
+    "chapter": "Mobile",
+    "exercise": "Resume a question or check on an agent from your phone.",
+    "width": 390,
+    "height": 844,
+    "dark": "dark/mobile.webp",
+    "light": "light/mobile.webp"
+  },
+  {
+    "route": "answer",
+    "title": "Cited answer",
+    "chapter": "Mobile",
+    "exercise": "Find onboarding instructions and verify them on a small screen.",
+    "width": 390,
+    "height": 844,
+    "dark": "dark/answer.webp",
+    "light": "light/answer.webp"
+  },
+  {
+    "route": "alert",
+    "title": "Incident brief",
+    "chapter": "Mobile",
+    "exercise": "Review the incident and the limits of the evidence.",
+    "width": 390,
+    "height": 844,
+    "dark": "dark/alert.webp",
+    "light": "light/alert.webp"
+  },
+  {
+    "route": "watch",
+    "title": "Remote progress",
+    "chapter": "Mobile",
+    "exercise": "Catch up on Atlas and inspect the pending test request.",
+    "width": 390,
+    "height": 844,
+    "dark": "dark/watch.webp",
+    "light": "light/watch.webp"
+  },
+  {
+    "route": "approval",
+    "title": "One-time approval",
+    "chapter": "Mobile",
+    "exercise": "Grant or deny the request and see the receipt back on desktop.",
+    "width": 390,
+    "height": 844,
+    "dark": "dark/approval.webp",
+    "light": "light/approval.webp"
+  },
+  {
+    "route": "inbox",
+    "title": "Inbox",
+    "chapter": "Mobile",
+    "exercise": "Sort briefings, approval requests and findings.",
+    "width": 390,
+    "height": 844,
+    "dark": "dark/inbox.webp",
+    "light": "light/inbox.webp"
+  },
+  {
+    "route": "pocket",
+    "title": "Mobile spaces",
+    "chapter": "Mobile",
+    "exercise": "Keep private and organizational data separate on a phone.",
+    "width": 390,
+    "height": 844,
+    "dark": "dark/pocket.webp",
+    "light": "light/pocket.webp"
+  },
+  {
+    "route": "pair",
+    "title": "Pair a device",
+    "chapter": "Mobile",
+    "exercise": "Preview pairing with one product or both.",
+    "width": 390,
+    "height": 844,
+    "dark": "dark/pair.webp",
+    "light": "light/pair.webp"
+  },
+  {
+    "route": "capture",
+    "title": "Capture",
+    "chapter": "Mobile",
+    "exercise": "Review a sample photo, voice note or webpage before saving.",
+    "width": 390,
+    "height": 844,
+    "dark": "dark/capture.webp",
+    "light": "light/capture.webp"
+  },
+  {
+    "route": "assign",
+    "title": "Assign a task",
+    "chapter": "Mobile",
+    "exercise": "Delegate work from a phone and track the request.",
+    "width": 390,
+    "height": 844,
+    "dark": "dark/assign.webp",
+    "light": "light/assign.webp"
+  },
+  {
+    "route": "foundations",
+    "title": "Design language",
+    "chapter": "Foundation",
+    "exercise": "Compare both product identities, shared controls and themes.",
+    "width": 1440,
+    "height": 900,
+    "dark": "dark/foundations.webp",
+    "light": "light/foundations.webp"
+  }
+]

@@ -54,6 +54,7 @@ function styleRules(sheet: CSSStyleSheet): CSSStyleRule[] {
 /** Resolve a custom property against the mounted token layer. */
 function resolve(token: string): string {
   const probe = document.createElement("div");
+  if (token.startsWith("--studio-")) probe.className = "studio-desk";
   probe.style.setProperty("--probe", `var(${token})`);
   document.body.appendChild(probe);
   return getComputedStyle(probe).getPropertyValue("--probe").trim();
@@ -109,7 +110,7 @@ describe("focus visibility", () => {
     const OUTLINE_TOKEN =
       /outline(?:-color)?\s*:[^;}]*?var\(\s*(--[a-z0-9-]+)\s*\)/gi;
 
-    mount("tokens.css", "themes/dark.css");
+    mount("tokens.css", "themes/dark.css", "studio-tokens.css");
     for (const file of all) {
       // Strip comments first — prose describing a past defect is not a
       // declaration, and matching it would make this test unfixable.

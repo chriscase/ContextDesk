@@ -14,6 +14,7 @@ import {
   STATUS_EXPLANATIONS,
   STATUS_LABELS,
   containerState,
+  formatBytes,
   isSelectable,
   selectorRows,
   type ImportFlowEvent,
@@ -40,13 +41,6 @@ type Props = {
   dispatch: (event: ImportFlowEvent) => void;
   onInspect?: (identity: string) => Promise<{ text: string; truncated: boolean; reason: string }>;
 };
-
-function formatBytes(bytes: number): string {
-  if (bytes >= 1024 * 1024 * 1024) return `${(bytes / (1024 * 1024 * 1024)).toFixed(1)} GiB`;
-  if (bytes >= 1024 * 1024) return `${(bytes / (1024 * 1024)).toFixed(1)} MiB`;
-  if (bytes >= 1024) return `${(bytes / 1024).toFixed(1)} KiB`;
-  return `${bytes} B`;
-}
 
 /** Segmented archive identity: outer.zip !/ inner.zip !/ member. */
 function IdentityBreadcrumb({ identity }: { identity: string }) {
@@ -288,7 +282,7 @@ export function EvidenceSelector({ report, selected, dispatch, onInspect }: Prop
         <h3 id={labelId}>Review selection</h3>
         <span className="import-selector__summary" role="status">
           {report.counts.total} discovered · {selected.size} selected
-          {report.truncated ? " · preview truncated — remaining items disclosed at import" : ""}
+          {report.truncated ? " · preview truncated — unlisted entries stay excluded" : ""}
         </span>
       </header>
       <div className="import-selector__filters" role="group" aria-label="Filter by state">

@@ -1,0 +1,233 @@
+.studio-settings .settings-preview,
+.studio-settings .preview-confirm {
+  container-type: inline-size;
+  margin-bottom: var(--studio-space-5);
+  padding: clamp(.875rem, 2.1vw, 1.375rem);
+  border: 1px solid var(--studio-border);
+  border-radius: var(--studio-radius-lg);
+  color: var(--studio-text);
+  background:
+    radial-gradient(ellipse at 0 0, var(--studio-soft), transparent 68%),
+    var(--studio-panel);
+  font: var(--studio-type-body);
+  overflow-wrap: anywhere;
+}
+
+.studio-settings .preview-heading,
+.studio-settings .preview-check,
+.studio-settings .preview-check button {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--studio-space-2);
+}
+
+.studio-settings .preview-heading h2 {
+  margin: 0;
+  font: var(--studio-type-heading);
+  letter-spacing: -.025em;
+}
+
+.studio-settings .preview-heading > svg {
+  box-sizing: content-box;
+  padding: .5rem;
+  border-radius: var(--studio-radius-md);
+  background: var(--studio-soft);
+  color: var(--studio-accent);
+}
+
+.studio-settings .preview-heading > span,
+.studio-settings .preview-sources b {
+  padding: .16rem .55rem;
+  font: var(--studio-type-caption);
+  border-radius: 2rem;
+  color: var(--studio-muted);
+  background: var(--studio-raised);
+}
+
+.studio-settings .preview-heading > :is(input, code) {
+  margin-left: auto;
+  max-width: 100%;
+  font: var(--studio-type-code);
+  color: var(--studio-text);
+}
+
+.studio-settings .preview-heading input {
+  font: var(--studio-type-label);
+  background: var(--studio-bg);
+  border-radius: var(--studio-radius-md);
+  min-height: var(--studio-target);
+  border: 1px solid var(--studio-border);
+  padding: 0 .8rem;
+}
+
+.studio-settings .settings-preview p,
+.studio-settings .preview-confirm p {
+  margin: var(--studio-space-3) 0 0;
+  color: var(--studio-muted);
+  font: var(--studio-type-label);
+}
+
+.studio-settings .settings-preview .preview-warning {
+  color: var(--studio-amber);
+}
+
+.studio-settings .preview-confirm {
+  margin-top: var(--studio-space-3);
+  border-color: var(--studio-amber);
+}
+
+.studio-settings .preview-confirm .field-row {
+  margin-top: var(--studio-space-4);
+}
+
+.studio-settings .preview-sources {
+  display: grid;
+  margin-top: var(--studio-space-4);
+  gap: var(--studio-space-2);
+}
+
+.studio-settings .preview-sources button {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) minmax(0, .84fr) auto auto;
+  align-items: center;
+  gap: var(--studio-space-3);
+  padding: var(--studio-space-3);
+  border: 1px solid var(--studio-line);
+  border-radius: var(--studio-radius-md);
+  color: var(--studio-muted);
+  background: var(--studio-bg);
+  text-align: left;
+  font: var(--studio-type-label);
+  font-size: .77rem;
+  font-weight: 400;
+  overflow-wrap: anywhere;
+}
+
+.studio-settings .preview-sources button:hover {
+  border-color: var(--studio-accent);
+  background: var(--studio-hover);
+}
+
+.studio-settings .preview-sources svg:first-child {
+  color: var(--studio-blue);
+}
+
+.studio-settings .preview-sources strong {
+  display: block;
+  color: var(--studio-text);
+  font-size: .87rem;
+  font-weight: 600;
+}
+
+.studio-settings .preview-sources [data-enabled="true"] {
+  color: var(--studio-green);
+  background-color: color-mix(in srgb, var(--studio-green) 10%, transparent);
+}
+
+.studio-settings .preview-facts {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  margin: var(--studio-space-4) 0;
+  border: 1px solid var(--studio-line);
+  border-radius: var(--studio-radius-md);
+  background: var(--studio-bg);
+}
+
+.studio-settings .preview-facts div {
+  padding: var(--studio-space-3) var(--studio-space-4);
+}
+
+.studio-settings .preview-facts div + div {
+  border-left: 1px solid var(--studio-line);
+}
+
+.studio-settings .preview-facts dt {
+  color: var(--studio-muted);
+  font: var(--studio-type-caption);
+  text-transform: uppercase;
+  letter-spacing: .075em;
+}
+
+.studio-settings .preview-facts dd {
+  font-weight: 550;
+  margin: var(--studio-space-1) 0 0;
+}
+
+.studio-settings .preview-check {
+  margin-top: var(--studio-space-2);
+  justify-content: space-between;
+  font: var(--studio-type-label);
+  color: var(--studio-muted);
+}
+
+.studio-settings .preview-check button {
+  padding: 0 var(--studio-space-3);
+  border-radius: var(--studio-radius-md);
+  min-height: var(--studio-target);
+  background: var(--studio-soft);
+  color: var(--studio-accent);
+}
+
+.studio-settings .settings-preview :is(input, button):focus-visible {
+  outline: 2px solid var(--studio-focus);
+  outline-offset: 2px;
+}
+
+@container (max-width: 36rem) {
+  .studio-settings .preview-heading input {
+    width: 100%;
+  }
+  .studio-settings .preview-facts {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .studio-settings .preview-facts div + div {
+    border: 0;
+    border-top: 1px solid var(--studio-line);
+  }
+  .studio-settings .preview-sources button {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    row-gap: var(--studio-space-1);
+  }
+  .studio-settings .preview-sources button span + span {
+    grid-area: 2 / 2 / 3 / 4;
+  }
+  .studio-settings .preview-sources svg:last-child {
+    display: none;
+  }
+}
+
+/* Make the existing editors and controls legible alongside the overview. */
+.studio-settings .preview-form :is(.field__control, .btn, .toggle, .section-lead, .session-list__item) {
+  font-size: .82rem;
+}
+
+.studio-settings .preview-form .field__label {
+  font-size: .73rem;
+}
+
+.studio-settings .preview-form .field__hint {
+  color: var(--studio-muted);
+  font-size: .77rem;
+}
+
+.studio-settings .preview-form .session-list__item {
+  flex-direction: row;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  text-align: left;
+  gap: var(--studio-space-2);
+}
+
+.studio-settings .preview-form .ai-wizard__mode-row {
+  margin-bottom: var(--studio-space-4);
+}
+
+.studio-settings .preview-form .field-row {
+  flex-wrap: wrap;
+}
+
+.studio-settings .preview-form .settings-connector-block__title {
+  font: var(--studio-type-heading);
+}
