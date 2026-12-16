@@ -97,3 +97,38 @@ describe("SessionSidebar", () => {
     expect(props.onOpenArchive).toHaveBeenCalledTimes(1);
   });
 });
+
+describe("Workspace navigation", () => {
+  const studio = () => ({
+    pane: "chat" as const, home: true, narrow: false,
+    onPaneChange: vi.fn(), onSettings: vi.fn(), onDismiss: vi.fn(),
+  });
+
+  it("offers the same keyboard destinations on the compact rail without exposing titles", () => {
+    const nav = studio();
+    renderSidebar({ studio: nav, collapsed: true });
+    expect(screen.queryByText("Incident review")).toBeNull();
+    expect(screen.getAllByRole("tab")).toHaveLength(10);
+    const home = screen.getByRole("tab", { name: "Home", selected: true });
+    expect(home.getAttribute("aria-controls")).toBe("pane-panel-chat");
+    fireEvent.keyDown(home, { key: "ArrowDown", ctrlKey: true });
+    expect(nav.onPaneChange).not.toHaveBeenCalled();
+    fireEvent.keyDown(home, { key: "ArrowDown" });
+    expect(nav.onPaneChange).toHaveBeenCalledWith("archive");
+    fireEvent.click(screen.getByRole("tab", { name: "Log Explorer" }));
+    expect(nav.onPaneChange).toHaveBeenLastCalledWith("logs");
+    fireEvent.click(screen.getByRole("button", { name: "Sources" }));
+    expect(nav.onSettings).toHaveBeenCalledWith("connectors");
+  });
+
+  it("dismisses the narrow drawer without changing the current session", () => {
+    const nav = { ...studio(), narrow: true, home: false };
+    const props = renderSidebar({ studio: nav });
+    expect(screen.getByRole("tab", { name: "Ask", selected: true })).toBeTruthy();
+    fireEvent.keyDown(document, { key: "Escape" });
+    expect(nav.onDismiss).toHaveBeenCalledOnce();
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: "Collapse chat navigation" }));
+    expect(props.onSelect).not.toHaveBeenCalled();
+    expect(props.onCreate).not.toHaveBeenCalled();
+  });
+});

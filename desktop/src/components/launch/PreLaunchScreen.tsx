@@ -25,10 +25,12 @@ import {
   type ProcessProgressDto,
 } from "../../lib/host";
 import type { AppSetupState, PreflightReport } from "../../lib/preflight";
+import { preflightReadiness } from "../../lib/preflightCategories";
 import {
   AiSetupWizard,
   type WizardApplyPayload,
 } from "../settings/AiSetupWizard";
+import { StartScreen, DeskLayers } from "./StartScreen";
 import { ContextDeskMark } from "./ContextDeskMark";
 import {
   WizardStepIndicator,
@@ -39,6 +41,7 @@ import "./launch.css";
 
 type Props = {
   productName: string;
+  studioHome?: { enabled: boolean; onChange: (enabled: boolean) => void };
   tagline: string;
   setup: AppSetupState;
   preflight: PreflightReport;
@@ -56,7 +59,34 @@ function statusGlyph(level: string): string {
   return "×";
 }
 
-export function PreLaunchScreen({
+export function PreLaunchScreen(props: Props) {
+  const [choosingSetup, setChoosingSetup] = useState(false);
+  const backToStart = useCallback(() => setChoosingSetup(false), []);
+  const fresh =
+    props.setup.workspaceRoots.length === 0 && props.setup.providerKind === "none";
+
+  // Mount the real wizard (including its local candidate discovery) only after
+  // the user chooses setup. Configured profiles retain the existing path.
+  if (fresh && !choosingSetup) {
+    return (
+      <StartScreen
+        productName={props.productName}
+        studioHome={props.studioHome}
+        onSetup={() => setChoosingSetup(true)}
+        onOpenSettings={props.onOpenSettings}
+      />
+    );
+  }
+  return (
+    <SetupWizard
+      {...props}
+      onBackToStart={choosingSetup ? backToStart : undefined}
+    />
+  );
+}
+
+function SetupWizard({
+  onBackToStart,
   productName,
   tagline,
   setup,
@@ -66,7 +96,7 @@ export function PreLaunchScreen({
   onRecheck,
   onEnterApp,
   onOpenSettings,
-}: Props) {
+}: Props & { onBackToStart?: () => void }) {
   const baseId = useId();
   const [step, setStep] = useState<LaunchStepId>("workspace");
   const [completed, setCompleted] = useState<LaunchStepId[]>([]);
@@ -83,6 +113,11 @@ export function PreLaunchScreen({
   const [demoProgress, setDemoProgress] =
     useState<ProcessProgressDto | null>(null);
   const [demoResult, setDemoResult] = useState<DemoLogInstallDto | null>(null);
+  const title = useRef<HTMLHeadingElement>(null);
+  useEffect(() => {
+    if (onBackToStart) title.current?.focus();
+  }, [step, onBackToStart]);
+
   const enterButtonRef = useRef<HTMLButtonElement>(null);
   const retryButtonRef = useRef<HTMLButtonElement>(null);
 
@@ -264,6 +299,7 @@ export function PreLaunchScreen({
     demoResult?.status === "installed" ||
     demoResult?.status === "already_installed";
   const canEnterNow = canEnter && !demoInstalling;
+  const unverified = preflightReadiness(preflight.items, preflight.hasBlocking) === "unverified";
 
   const asideCopy =
     step === "workspace"
@@ -293,7 +329,10 @@ export function PreLaunchScreen({
           };
 
   return (
-    <div className="launch-root">
+    <div
+      role="main"
+      className={onBackToStart ? "launch-root studio-desk local-setup" : "launch-root"}
+    >
       <div className="launch-shell">
         <div className="launch-shell__brand">
           <ContextDeskMark size={48} />
@@ -308,22 +347,59 @@ export function PreLaunchScreen({
         <div className="launch-body">
           <aside className="launch-aside">
             <div className="launch-aside__copy">
-              <h2>{asideCopy.title}</h2>
-              <p>{asideCopy.body}</p>
+              {onBackToStart ? <DeskLayers /> : null}
+              <h2 ref={title} tabIndex={-1}>
+                {onBackToStart && step === "ready" ? "Review setup" : asideCopy.title}
+              </h2>
+              <p>
+                {onBackToStart && step === "workspace"
+                  ? "Start with a dedicated folder in Documents or choose an existing project in Settings."
+                  : asideCopy.body}
+              </p>
             </div>
             <p className="launch-next-hint" role="status">
-              <strong>What to press:</strong> {asideCopy.next}
+              {onBackToStart ? (
+                step === "workspace"
+                  ? "Next, choose the model that will answer your questions."
+                  : step === "ai"
+                    ? "Use Ollama to keep model requests on this computer."
+                    : !canEnter
+                      ? "Resolve blocking issues and recheck before entering."
+                      : unverified
+                        ? "The provider has not answered a live check yet."
+                        : "Review any warnings before entering."
+              ) : (
+                <><strong>What to press:</strong> {asideCopy.next}</>
+              )}
             </p>
           </aside>
 
           <div className="launch-panel">
             {step === "workspace" ? (
               <>
+                {onBackToStart && !hasWorkspace ? (
+                  <button
+                    type="button"
+                    className="btn btn--ghost local-setup__back"
+                    disabled={busy}
+                    onClick={onBackToStart}
+                  >
+                    ← Back to start
+                  </button>
+                ) : null}
                 {hasWorkspace ? (
                   <p>
                     Current: <strong>{setup.workspaceName}</strong> —{" "}
                     {setup.workspaceRoots.length} root(s).
                   </p>
+                ) : onBackToStart ? (
+                  <>
+                    <h2>Choose your first folder</h2>
+                    <p>
+                      The app can search this folder and its subfolders. Pick a
+                      project folder to keep unrelated documents out of scope.
+                    </p>
+                  </>
                 ) : (
                   <p>
                     No workspace yet. Use the default folder or configure one in
@@ -357,6 +433,16 @@ export function PreLaunchScreen({
                       {busy ? "Creating…" : "Use default folder"}
                     </button>
                   )}
+                  {onBackToStart && !hasWorkspace && onOpenSettings ? (
+                    <button
+                      type="button"
+                      className="btn btn--ghost launch-cta__secondary"
+                      disabled={busy}
+                      onClick={() => onOpenSettings("workspace")}
+                    >
+                      Choose folders in Settings
+                    </button>
+                  ) : null}
                   {hasWorkspace ? (
                     <button
                       type="button"
@@ -370,7 +456,9 @@ export function PreLaunchScreen({
                   <p className="launch-cta__hint">
                     {hasWorkspace
                       ? "You already have a workspace — press Continue."
-                      : "One click creates the suggested folder and moves on."}
+                      : onBackToStart
+                        ? "The desktop app creates the default folder if needed."
+                        : "One click creates the suggested folder and moves on."}
                   </p>
                 </div>
               </>
@@ -629,7 +717,9 @@ export function PreLaunchScreen({
                       : canEnter
                         ? demoInstalled
                           ? "Ready — enter with the demo selected in Logs."
-                          : "All clear — press Enter app to open the main workspace."
+                          : onBackToStart
+                            ? "You can review these checks again in Settings."
+                            : "All clear — press Enter app to open the main workspace."
                       : "Fix red launch-critical items (workspace + AI), then Enter app enables."}
                   </p>
                 </div>

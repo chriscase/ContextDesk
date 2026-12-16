@@ -8,10 +8,10 @@ import {
 
 const NARROW_SIDEBAR_MAX_WIDTH = 760;
 
-function startsNarrow(): boolean {
+function startsNarrow(studio: boolean): boolean {
   return (
     typeof window !== "undefined" &&
-    window.innerWidth <= NARROW_SIDEBAR_MAX_WIDTH
+    window.innerWidth <= (studio ? 1119 : NARROW_SIDEBAR_MAX_WIDTH)
   );
 }
 
@@ -23,20 +23,21 @@ function startsNarrow(): boolean {
 export function useResponsiveSidebar(
   wideCollapsed: boolean,
   setWideCollapsed: Dispatch<SetStateAction<boolean>>,
+  studio = false,
 ) {
-  const [narrow, setNarrow] = useState(startsNarrow);
+  const [narrow, setNarrow] = useState(() => startsNarrow(studio));
   const [narrowOpen, setNarrowOpen] = useState(false);
 
   useEffect(() => {
     const onResize = () => {
-      setNarrow(window.innerWidth <= NARROW_SIDEBAR_MAX_WIDTH);
+      setNarrow(startsNarrow(studio));
       setNarrowOpen(false);
     };
 
     onResize();
     window.addEventListener("resize", onResize);
     return () => window.removeEventListener("resize", onResize);
-  }, []);
+  }, [studio]);
 
   const toggle = useCallback(() => {
     if (narrow) {

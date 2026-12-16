@@ -1,0 +1,305 @@
+.cli > header {
+  flex-wrap: wrap;
+  margin-bottom: 24px;
+}
+
+.cli p {
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.cli .cli-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) clamp(280px, 23vw, 320px);
+  gap: 20px;
+}
+
+.cli .cli-terminal {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  height: max(610px, var(--view-h) - 172px);
+  overflow: hidden;
+}
+
+.cli-toolbar {
+  padding: 10px 12px 10px 20px;
+  border-bottom: 1px solid var(--border);
+}
+
+.cli-toolbar strong {
+  font-size: 13px;
+  font-weight: 550;
+}
+
+.cli-toolbar strong svg {
+  color: var(--accent);
+}
+.cli-format {
+  display: flex;
+  padding: 3px;
+  background: var(--bg);
+  border-radius: 8px;
+}
+.cli-format button {
+  font-size: 12px;
+  padding: 4px 12px;
+  border-radius: 6px;
+  color: var(--muted);
+}
+.cli-format button[aria-pressed='true'] {
+  color: var(--text);
+  background: var(--hover);
+}
+.cli-format button:hover {
+  color: var(--text);
+}
+
+.cli-output,
+.cli-terminal form {
+  background: color-mix(in srgb, var(--bg) 84%, black);
+  font: 13px/1.6 var(--mono);
+}
+[data-theme='light'] .cli-output,
+[data-theme='light'] .cli-terminal form {
+  background: var(--panel);
+}
+
+.cli-output {
+  flex: 1;
+  overflow: auto;
+  padding: 20px clamp(16px, 2vw, 28px);
+  overflow-wrap: anywhere;
+}
+
+.cli-prompt {
+  display: flex;
+  gap: 9px;
+  border-bottom: 1px dashed var(--border);
+  padding: 0 0 16px;
+  margin-bottom: 18px;
+  color: var(--muted);
+}
+
+.cli-prompt svg,
+.cli-terminal form .row > svg {
+  flex: none;
+  stroke-width: 2.5;
+  color: var(--green);
+  margin-top: 2px;
+}
+
+.cli-prompt span {
+  white-space: nowrap;
+}
+.cli-output strong {
+  font-weight: 600;
+}
+.cli-output > strong {
+  color: var(--green);
+}
+.cli-output em {
+  font-style: normal;
+  color: var(--accent);
+}
+.cli-output b {
+  font-weight: 500;
+  color: var(--amber);
+}
+.cli-output pre {
+  white-space: pre-wrap;
+  font: inherit;
+  color: var(--muted);
+}
+.cli-output pre span {
+  color: var(--green);
+}
+
+.cli-facts {
+  display: grid;
+  grid-template-columns: 10ch minmax(0, 1fr);
+  gap: 1px 2ch;
+  margin: 5px 0 16px 3ch;
+  font: inherit;
+}
+
+.cli-facts span {
+  color: var(--dim);
+}
+.cli-facts button {
+  justify-self: start;
+  font: inherit;
+  color: var(--blue);
+}
+
+.cli-facts button svg {
+  width: 13px;
+}
+.cli-facts button:hover {
+  text-decoration: underline;
+}
+
+.cli-terminal form {
+  border-top: 1px solid var(--line);
+  padding: 14px 18px;
+}
+.cli-terminal form:focus-within {
+  box-shadow: inset 3px 0 var(--primary);
+}
+.cli-terminal form p {
+  color: var(--amber);
+  margin-bottom: 6px;
+  font-size: 12px;
+}
+.cli-terminal input {
+  flex: 1;
+  min-width: 0;
+  border: none;
+  outline: none;
+  color: inherit;
+  font: inherit;
+  background: transparent;
+  padding: 3px;
+}
+.cli-terminal input::placeholder {
+  color: var(--dim);
+}
+.cli-terminal form .btn {
+  width: 35px;
+}
+.cli-terminal footer {
+  font-size: 12px;
+  color: var(--muted);
+  padding: 10px 20px;
+  border-top: 1px solid var(--line);
+}
+.cli-terminal footer svg {
+  width: 14px;
+}
+.cli-terminal footer [role='status'] {
+  color: var(--green);
+  font-family: var(--mono);
+}
+
+.cli .cli-corpus {
+  padding: 12px 20px 18px;
+}
+.cli-corpus > .between:first-child {
+  margin-right: -8px;
+}
+.cli-corpus > p {
+  font-size: 12px;
+  margin: 3px 0 10px;
+}
+.cli-corpus > svg {
+  display: block;
+  width: 100%;
+  height: 72px;
+}
+.cli-corpus > .mono {
+  font-size: 10px;
+  color: var(--dim);
+  margin: 6px 0 14px;
+}
+.cli-corpus > .row {
+  color: var(--muted);
+  font-size: 12px;
+  gap: 16px;
+}
+.cli-corpus > .row span::before {
+  content: '';
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  background: var(--accent);
+  border-radius: 2px;
+  margin-right: 6px;
+}
+.cli-corpus > .row span + span::before {
+  background: var(--green);
+}
+
+.cli .cli-commands {
+  padding: 18px 10px 10px;
+}
+.cli-commands h3 {
+  padding: 0 10px;
+  margin-bottom: 12px;
+}
+.cli-commands button {
+  padding: 12px;
+  width: 100%;
+  text-align: left;
+  justify-content: start;
+  gap: 12px;
+  font-size: 13px;
+  border-radius: 8px;
+  font-weight: 500;
+  color: var(--text);
+}
+
+.cli-commands button svg {
+  color: var(--muted);
+  flex-shrink: 0;
+}
+.cli-commands button:hover {
+  background: var(--hover);
+}
+.cli-commands button[aria-pressed='true'] {
+  background: var(--soft);
+  color: var(--accent);
+}
+.cli-commands button[aria-pressed='true'] svg {
+  color: inherit;
+}
+.cli-commands button code {
+  display: block;
+  margin-top: 3px;
+  font-size: 11px;
+  color: var(--muted);
+  font-weight: 400;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 965px) {
+  .cli .cli-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .cli .cli-terminal {
+    height: 610px;
+  }
+  .cli .cli-grid aside {
+    flex-direction: column-reverse;
+  }
+  .cli .cli-commands {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .cli-commands h3 {
+    grid-column: 1/-1;
+  }
+}
+
+@media (max-width: 580px) {
+  .cli-toolbar {
+    padding: 10px;
+  }
+  .cli .cli-terminal {
+    height: 580px;
+  }
+  .cli-output,
+  .cli-terminal form {
+    font-size: 12px;
+  }
+  .cli-facts {
+    margin-left: 0;
+    gap: 1px 1ch;
+    grid-template-columns: 9ch minmax(0, 1fr);
+  }
+  .cli-format button {
+    padding: 4px 9px;
+  }
+  .cli .cli-commands {
+    display: block;
+  }
+}

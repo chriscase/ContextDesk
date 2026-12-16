@@ -12,6 +12,7 @@ import { SessionContextBar } from "../SessionContextBar";
 import { useMessageWindow } from "../../hooks/useMessageWindow";
 import type { ChatSession, Msg } from "../../lib/session";
 import {
+  hostGetIndexStatus,
   hostOpenLogExplorer,
   hostOpenLogExplorerTarget,
   hostSuppressDeveloperActivityDetail,
@@ -20,7 +21,9 @@ import {
 } from "../../lib/host";
 import { openPersistedLogCitation as openPersistedLogCitationCore } from "../../lib/citations";
 import { IconPin } from "../icons";
+import { StudioHome, StudioWelcome, type StudioHomeOptions } from "./StudioHome";
 import { MessageRow } from "./MessageRow";
+import { observeAnswer } from "../../lib/engine/answerMemory";
 import { useActivityInspector } from "../../hooks/useActivityInspector";
 import { buildActivityTurn } from "../../lib/activity/adapter";
 import { mergeSettledActivityRecord } from "../../lib/activity/turnLifecycle";
@@ -56,7 +59,7 @@ export function canDockActivityInWidth(width: number | null): boolean {
   );
 }
 
-type Starter = {
+export type Starter = {
   label: string;
   outcome: string;
   prompt: string;
@@ -121,6 +124,9 @@ export async function openPersistedLogCitation(
 
 export type ChatPaneProps = {
   branding: BrandingDto;
+  studioHome?: StudioHomeOptions;
+  studioWorkspaceRoots?: readonly string[];
+  onStudioMemorySaved?: () => void;
   openChatSessions: ChatSession[];
   resolvedSessionId: string;
   messages: Msg[];
@@ -170,7 +176,7 @@ export type ChatPaneProps = {
    * that nothing has measured.
    */
   providerUnverified?: boolean;
-  openSettings: (section?: "health" | "workspace" | "ai") => void;
+  openSettings: (section?: "health" | "workspace" | "ai" | "connectors" | "skills") => void;
   setSourcePath: (p: string | null) => void;
   setSourceContent: (c: string) => void;
   /** Session skill pin (#343). */
@@ -266,6 +272,11 @@ export function ChatPane(props: ChatPaneProps) {
     setTriageMode("standard");
   }, [resolvedSessionId, linkedCorpusId]);
 
+  // A linked log chat already has an explicit triage scope, even before
+  // the first turn. Keep its existing context and composer together.
+  const home =
+    messages.length === 0 && !linkedCorpusId ? props.studioHome : undefined;
+  const [logCount, setLogCount] = useState<number | null>();
   const fillStarter = (prompt: string) => {
     setSeedRequest({ id: Date.now(), text: prompt });
   };
@@ -278,6 +289,34 @@ export function ChatPane(props: ChatPaneProps) {
   const activeSession =
     openChatSessions.find((session) => session.id === resolvedSessionId) ??
     null;
+
+  // Configuration IDs survive root changes. Bind the exact ordered roots
+  // and the active session while the assistant is responding. Historic
+  // messages alone cannot establish their original workspace.
+  const roots = JSON.stringify(props.studioWorkspaceRoots ?? []);
+  const workspace = props.studioHome?.workspaceName;
+  const memoryAllowed =
+    hasAuthorizedWorkspaceContent &&
+    !!activeSession &&
+    !activeSession.archived &&
+    !activeSession.trashed &&
+    !linkedCorpusId &&
+    !activeSession.linkedCorpusId &&
+    !contextMutationPending;
+  const answerScope = useMemo(
+    () =>
+      memoryAllowed && workspace && roots !== "[]" && resolvedSessionId
+        ? { session: resolvedSessionId, workspace, roots }
+        : null,
+    [memoryAllowed, workspace, roots, resolvedSessionId],
+  );
+  const streamingId = messages.find((m) => m.role === "assistant" && m.streaming)?.id;
+  const inStudio = Boolean(props.studioHome);
+  useEffect(() => {
+    if (inStudio && streamingId && resolvedSessionId) {
+      observeAnswer(answerScope, resolvedSessionId, streamingId);
+    }
+  }, [inStudio, answerScope, resolvedSessionId, streamingId]);
 
   // Activity Inspector: a read-only observability layer over the turn the
   // host already ran. Nothing here participates in sending a message, and
@@ -577,7 +616,7 @@ export function ChatPane(props: ChatPaneProps) {
       aria-labelledby="pane-tab-chat"
       className="pane-panel"
     >
-      <header className="chat-header">
+      <header className={home ? "chat-header chat-header--home" : "chat-header"}>
         <div className="chat-header__identity">
           {activeSession?.pinned ? (
             <span className="chat-header__pin" aria-hidden title="Pinned">
@@ -640,12 +679,21 @@ export function ChatPane(props: ChatPaneProps) {
         </div>
       </header>
       <div className="chat-body-row" ref={chatBodyRef}>
-      <div className="chat-main-column">
+      <div
+        className={home ? "chat-main-column studio-desk studio-home" : "chat-main-column"}
+        id={home ? "session-panel-chat" : undefined}
+        role={home ? "region" : undefined}
+        aria-label={home ? "Workspace Home" : undefined}
+        tabIndex={home ? 0 : undefined}
+      >
       {/*
         A region, not a tabpanel: this sits *inside* the chat tabpanel and has
         no tab of its own, so `role="tabpanel"` here described a relationship
         that does not exist.
       */}
+      {home ? (
+        <StudioWelcome options={home} chat={props} />
+      ) : (
       <div
         id="session-panel-chat"
         role="region"
@@ -936,6 +984,9 @@ export function ChatPane(props: ChatPaneProps) {
                   }
                 >
                   <MessageRow
+                    studio={Boolean(props.studioHome)}
+                    answerScope={answerScope}
+                    onMemorySaved={props.onStudioMemorySaved}
                     msg={m}
                     turnStartedAt={turnStartedAt}
                     effectiveChatModel={effectiveChatModel}
@@ -999,9 +1050,11 @@ export function ChatPane(props: ChatPaneProps) {
           </button>
         ) : null}
       </div>
+      )}
       <div className="composer-dock">
         <SessionContextBar
           sessionId={resolvedSessionId || null}
+          onLogCount={props.studioHome ? setLogCount : undefined}
           disabled={busy || contextMutationPending}
           updating={contextMutationPending}
           pinnedSkillId={pinnedSkillId}
@@ -1045,6 +1098,17 @@ export function ChatPane(props: ChatPaneProps) {
           onTriageModeChange={linkedCorpusId ? setTriageMode : undefined}
         />
       </div>
+      {home && (
+        <StudioHome
+          key={resolvedSessionId}
+          options={home}
+          chat={props}
+          starters={starters}
+          fillStarter={fillStarter}
+          logCount={logCount}
+          readIndex={hostGetIndexStatus}
+        />
+      )}
       </div>
       {activity.surface === "docked" ? (
         <ActivityDock

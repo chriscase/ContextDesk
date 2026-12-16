@@ -6860,6 +6860,62 @@ describe("LogExplorer shell", () => {
     );
   });
 
+  it("merges resident lanes without refetching and keeps the pair, source and recorded gap", async () => {
+    vi.mocked(host.hostLogQueryEvents).mockImplementation(async (_, query) => {
+      const source = query?.sources?.[0] ?? "api.log";
+      const api = source === "api.log";
+      const page = eventPage(
+        source,
+        "wall",
+        1,
+        1_700_000_000 + (api ? 0.481 : 0.104),
+      );
+      Object.assign(page.events[0], {
+        seq: api ? 19 : 26,
+        traceId: "8fa21d",
+        level: api ? "error" : "warn",
+      });
+      return page;
+    });
+    localStorage.setItem(
+      "contextdesk.logExplorer.lanes.v1:c1",
+      JSON.stringify([
+        { id: "lane-0", label: "API", sources: ["api.log"] },
+        { id: "lane-1", label: "Pool", sources: ["pool.log"] },
+      ]),
+    );
+    render(<LogExplorer corpusId="c1" />);
+    await screen.findByText("api.log event 0");
+    chooseLaneCount(2);
+    await screen.findByText("pool.log event 0");
+    const requests = vi.mocked(host.hostLogQueryEvents).mock.calls.length;
+    fireEvent.click(screen.getByRole("button", { name: "Next loaded error" }));
+    fireEvent.click(screen.getByRole("button", { name: "Compare with #26" }));
+    expect(screen.getByText("377 ms apart")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Merged" }));
+    const root = screen.getByTestId("log-explorer-lanes");
+    expect(
+      [...root.querySelectorAll("[data-seq]")].map((node) =>
+        node.getAttribute("data-seq"),
+      ),
+    ).toEqual(["26", "19"]);
+    fireEvent.click(
+      screen.getByRole("button", {
+        name: "Inspect selected event 26 from pool.log",
+      }),
+    );
+    expect(screen.getByText("Event inspector · seq 26")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Side by side" }));
+    expect(root.querySelectorAll("[data-lane-id]")).toHaveLength(2);
+    expect(screen.getByText("377 ms apart")).toBeTruthy();
+    expect(
+      screen.getByTestId("selection-action-strip").getAttribute("aria-label"),
+    ).toContain("2 selected");
+    expect(vi.mocked(host.hostLogQueryEvents).mock.calls).toHaveLength(
+      requests,
+    );
+  });
+
   it("keeps overlapping, empty, and paged lane counts honest across reverse response order", async () => {
     vi.mocked(host.hostGetLogCorpus).mockResolvedValue({
       id: "c1",
