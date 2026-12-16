@@ -1,0 +1,79 @@
+/* The desktop's Studio landscape and the first-run reader, with browser-only controls. */
+.sample-home .start-brand {
+  width: min(100%, 65rem);
+  margin-inline: auto;
+}
+.sample-home .start-brand > div {
+  display: flex;
+  gap: var(--studio-space-2);
+}
+.sample-home .offline-sample {
+  margin-block-start: clamp(12px, 5vh, 64px);
+}
+.sample-home .offline-sample > :is(h1, p) {
+  max-width: 64%;
+  text-shadow:
+    0 1px 6px var(--studio-bg),
+    0 0 14px var(--studio-bg);
+}
+.sample-home .offline-sample > p {
+  color: var(--studio-text);
+  font-size: 0.965rem;
+}
+.sample-home .sample-panes h2 {
+  margin: 0;
+  font: var(--studio-type-heading);
+}
+.sample-milestones {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--studio-space-3);
+  margin-bottom: var(--studio-space-4);
+}
+.sample-milestones button {
+  flex-wrap: wrap;
+  font-weight: 550;
+  min-height: 46px;
+}
+.sample-milestones time {
+  font: var(--studio-type-code);
+  color: var(--studio-accent);
+}
+.sample-milestones button:last-child time {
+  color: var(--studio-green);
+}
+.sample-home .sample-lines {
+  overflow: auto;
+  max-height: 17rem;
+}
+@media (max-width: 55rem) {
+  .sample-home .offline-sample > :is(h1, p) {
+    max-width: 100%;
+  }
+  .sample-milestones {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .sample-home .offline-sample {
+    margin-top: 0;
+  }
+}
+@media (max-width: 36rem) {
+  .sample-home .start-brand > div {
+    flex-basis: 100%;
+  }
+  .sample-home .start-brand button {
+    flex: auto;
+  }
+  .sample-home .sample-milestones button {
+    flex-direction: column;
+    gap: 2px;
+  }
+  .sample-home .sample-file {
+    flex-wrap: wrap;
+  }
+}
+@media (any-pointer: coarse) {
+  .sample-home button {
+    min-height: 44px;
+  }
+}

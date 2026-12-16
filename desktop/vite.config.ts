@@ -55,7 +55,8 @@ export default defineConfig({
       allow: [fileURLToPath(new URL("..", import.meta.url))],
     },
   },
-  envPrefix: ["VITE_", "TAURI_", "CD_"],
+  // CD_* includes private cd-server keys. Read port settings in Node only.
+  envPrefix: ["VITE_", "TAURI_ENV_"],
   build: {
     target: "esnext",
     minify: !process.env.TAURI_DEBUG ? "esbuild" : false,

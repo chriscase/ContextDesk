@@ -4,6 +4,7 @@
  */
 import { createRef } from "react";
 import {
+  act,
   cleanup,
   fireEvent,
   render,
@@ -11,7 +12,9 @@ import {
   waitFor,
   within,
 } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import * as host from "../../lib/host";
+import * as turnActivity from "../../lib/engine/turnActivity";
 import { ChatPane } from "./ChatPane";
 import type { Msg } from "../../lib/session";
 
@@ -399,5 +402,217 @@ describe("ChatPane first-chat home", () => {
     expect(
       screen.getByTestId("first-chat-home").getAttribute("data-content-scope"),
     ).toBe("workspace");
+  });
+});
+
+describe("Opt-in workspace Home", () => {
+  afterEach(() => vi.restoreAllMocks());
+
+  function options() {
+    return {
+      workspaceName: "Engineering",
+      hasRoots: true,
+      hasHostReport: true,
+      sessionsReady: true,
+      onOpenLogs: vi.fn(),
+      onSelectSession: vi.fn(),
+    };
+  }
+
+  it("observes a Studio turn without extra reads and drops the draft on root change", async () => {
+    const msg: Msg = { id: "memory-turn", role: "assistant", content: "Release on Fridays." };
+    const props = {
+      ...baseProps(),
+      studioHome: options(),
+      studioWorkspaceRoots: ["/studio"],
+      hasAuthorizedWorkspaceContent: true,
+    };
+    const read = vi.spyOn(host, "hostLoadChatSession").mockResolvedValue({
+      id: "s1", title: "Chat", messages: [msg], compact_keep_last: 6,
+      show_full_history: false, created_at: "", updated_at: "", archived: false,
+      pinned: false, title_locked: false,
+    });
+    const save = vi.spyOn(host, "hostSaveCompositionDraft");
+    vi.spyOn(host, "hostGetConfig").mockResolvedValue({
+      workspace: { id: "w1", name: "Engineering", roots: ["/studio"] },
+    });
+    vi.spyOn(turnActivity, "fetchTurnActivity").mockResolvedValue({
+      version: 1, turn_id: "turn", session_id: "s1", message_id: msg.id,
+      scope: { kind: "conversation", label: "Chat" }, status: "ok",
+      total_elapsed_ms: 1, detail_level: "summary", events: [], dropped_events: 0,
+    });
+    const live = [{ ...msg, streaming: true }];
+    const ui = render(<ChatPane {...props} messages={live} visibleMessages={live} />);
+    expect(screen.queryByText("Review for memory")).toBeNull();
+    ui.rerender(<ChatPane {...props} messages={[msg]} visibleMessages={[msg]} />);
+    expect(read).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByText("Review for memory"));
+    expect(await screen.findByDisplayValue(msg.content)).toBeTruthy();
+    ui.rerender(<ChatPane {...props} studioWorkspaceRoots={["/other"]}
+      messages={[msg]} visibleMessages={[msg]} />);
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(save).not.toHaveBeenCalled();
+  });
+
+  it("uses the host access signal and keeps the composer usable during index loading", async () => {
+    const index = vi.spyOn(host, "hostGetIndexStatus").mockReturnValue(new Promise(() => {}));
+    const preflight = vi.spyOn(host, "hostPreflight");
+    const probe = vi.spyOn(host, "hostCheckOllama");
+    const studioHome = options();
+    const props = baseProps({ providerUnverified: true });
+    const view = render(<ChatPane {...props} studioHome={studioHome} />);
+    const home = within(screen.getByRole("region", { name: "Workspace Home" }));
+    expect(home.queryByText("Engineering")).toBeNull();
+    expect(home.getByText("Access not verified")).toBeTruthy();
+    expect(home.queryByText("Summarize files")).toBeNull();
+    expect(home.getByText("Plan a technical task")).toBeTruthy();
+    expect(index).not.toHaveBeenCalled();
+    fireEvent.click(home.getByText("Test connection"));
+    expect(props.openSettings).toHaveBeenCalledWith("ai");
+
+    view.rerender(
+      <ChatPane {...props} studioHome={studioHome} hasAuthorizedWorkspaceContent />,
+    );
+    expect(home.getByText("Checking index…")).toBeTruthy();
+    fireEvent.click(home.getByText("Summarize files"));
+    const composer = screen.getByPlaceholderText("Message ContextDesk…") as HTMLTextAreaElement;
+    await waitFor(() => expect(composer.value).toContain("allowlisted workspace files"));
+    expect(index).toHaveBeenCalledTimes(1);
+    expect(preflight).not.toHaveBeenCalled();
+    expect(probe).not.toHaveBeenCalled();
+    expect(props.onSubmit).not.toHaveBeenCalled();
+    const first: Msg = { id: "m1", role: "user", content: "hello" };
+    view.rerender(
+      <ChatPane {...props} studioHome={studioHome} messages={[first]} visibleMessages={[first]} />,
+    );
+    expect(screen.queryByRole("region", { name: "Workspace Home" })).toBeNull();
+    expect(screen.getByRole("region", { name: "Chat transcript" })).toBeTruthy();
+    expect(screen.getByPlaceholderText("Message ContextDesk…")).toBe(composer);
+  });
+
+  it("keeps local history, setup and log actions available when sending is blocked", async () => {
+    const list = vi.spyOn(host, "hostListLogCorpora").mockResolvedValue([
+      {
+        id: "log-1",
+        name: "Private corpus",
+        eventCount: 53,
+        templateCount: 1,
+        engine: "local",
+        createdAt: 1,
+        sourceLabel: null,
+        stats: null,
+        topTemplates: [],
+      },
+    ]);
+    const studioHome = { ...options(), hasRoots: false };
+    const props = baseProps({ preflightBlocking: true, providerUnverified: true });
+    const session = { ...props.openChatSessions[0]!, linkedCorpusId: "log-1" };
+    render(
+      <ChatPane
+        {...props}
+        studioHome={studioHome}
+        openChatSessions={[
+          props.openChatSessions[0]!,
+          { ...session, id: "s2", title: "Incident review" },
+          { ...session, id: "s3", title: "Archived", archived: true },
+          { ...session, id: "s4", title: "Deleted", trashed: true },
+          { ...session, id: "s5", title: "Unused", linkedCorpusId: null },
+        ]}
+      />,
+    );
+    const home = within(screen.getByRole("region", { name: "Workspace Home" }));
+    expect(home.queryByRole("group", { name: "Starter prompts" })).toBeNull();
+    expect(home.queryByText("Test connection")).toBeNull();
+    fireEvent.click(home.getByText("Add a folder"));
+    expect(props.openSettings).toHaveBeenCalledWith("workspace");
+    fireEvent.click(home.getByText("Fix setup issues"));
+    expect(props.openSettings).toHaveBeenCalledWith("health");
+    fireEvent.click(await home.findByText("1 imported collection"));
+    expect(list).toHaveBeenCalledTimes(1);
+    expect(studioHome.onOpenLogs).toHaveBeenCalledOnce();
+    expect(home.queryByText(/Archived|Deleted|Unused|New chat|Private corpus/)).toBeNull();
+    fireEvent.click(home.getByText("Incident review"));
+    expect(studioHome.onSelectSession).toHaveBeenCalledWith("s2");
+    fireEvent.click(home.getByText("Browse archive"));
+    expect(props.setPane).toHaveBeenCalledWith("archive");
+    expect(props.onSubmit).not.toHaveBeenCalled();
+  });
+
+  it("keeps explicitly linked log chats on the triage surface even before the first turn", () => {
+    const index = vi.spyOn(host, "hostGetIndexStatus");
+    render(
+      <ChatPane
+        {...baseProps()}
+        studioHome={options()}
+        linkedCorpusId="corpus-9"
+        hasAuthorizedWorkspaceContent
+      />,
+    );
+    expect(screen.queryByRole("region", { name: "Workspace Home" })).toBeNull();
+    expect(screen.getByRole("region", { name: "Chat transcript" })).toBeTruthy();
+    expect(screen.getByTestId("session-context-bar")).toBeTruthy();
+    expect(index).not.toHaveBeenCalled();
+  });
+
+  it("refreshes a running index and stops when settled or workspace access is lost", async () => {
+    const running: host.IndexStatusDto = {
+      phase: "indexing",
+      scanned: 12,
+      added: 9,
+      max_files: 100,
+      truncated: false,
+      bytes_capped: false,
+      resident_chunks: 20,
+      message: "",
+    };
+    const index = vi.spyOn(host, "hostGetIndexStatus")
+      .mockResolvedValueOnce(running)
+      .mockResolvedValueOnce({ ...running, phase: "ready", scanned: 40 })
+      .mockResolvedValue(running);
+    const props = { ...baseProps(), studioHome: options() };
+    vi.useFakeTimers();
+    try {
+      const view = render(<ChatPane {...props} hasAuthorizedWorkspaceContent />);
+      await act(async () => vi.advanceTimersByTimeAsync(0));
+      expect(screen.getByText("Indexing · 12 scanned")).toBeTruthy();
+      await act(async () => vi.advanceTimersByTimeAsync(2_000));
+      expect(screen.getByText("Indexed · 40 scanned")).toBeTruthy();
+      await act(async () => vi.advanceTimersByTimeAsync(6_000));
+      expect(index).toHaveBeenCalledTimes(2);
+
+      view.rerender(<ChatPane {...props} hasAuthorizedWorkspaceContent={false} />);
+      view.rerender(<ChatPane {...props} hasAuthorizedWorkspaceContent />);
+      await act(async () => vi.advanceTimersByTimeAsync(0));
+      expect(screen.getByText("Indexing · 12 scanned")).toBeTruthy();
+      view.rerender(<ChatPane {...props} hasAuthorizedWorkspaceContent={false} />);
+      expect(screen.queryByText(/scanned/)).toBeNull();
+      await act(async () => vi.advanceTimersByTimeAsync(6_000));
+      expect(index).toHaveBeenCalledTimes(3);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("reports a partial index, preserves drafts and skips index reads by default", async () => {
+    const index = vi.spyOn(host, "hostGetIndexStatus").mockResolvedValue({
+      phase: "ready",
+      scanned: 12,
+      added: 9,
+      max_files: 12,
+      truncated: true,
+      bytes_capped: false,
+      resident_chunks: 20,
+      message: "Private host detail",
+    });
+    const props = baseProps({ hasAuthorizedWorkspaceContent: true, draft: "In progress" });
+    const view = render(<ChatPane {...props} />);
+    expect(index).not.toHaveBeenCalled();
+    view.rerender(<ChatPane {...props} studioHome={options()} />);
+    expect(await screen.findByText("Partial index · 12 scanned")).toBeTruthy();
+    expect(screen.queryByText("Private host detail")).toBeNull();
+    const prompt = screen.getByRole("button", { name: /Summarize files/ }) as HTMLButtonElement;
+    expect(prompt.disabled).toBe(true);
+    expect(screen.getByDisplayValue("In progress")).toBeTruthy();
+    expect(props.onSubmit).not.toHaveBeenCalled();
   });
 });

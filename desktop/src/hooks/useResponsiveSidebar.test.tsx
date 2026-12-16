@@ -68,3 +68,20 @@ describe("responsive chat sidebar", () => {
     expect(result.current.wideCollapsed).toBe(true);
   });
 });
+
+it("uses a transient Studio rail on laptops without overwriting the wide layout", () => {
+  resizeTo(1440);
+  const { result } = renderHook(() => {
+    const [collapsed, setCollapsed] = useState(false);
+    return useResponsiveSidebar(collapsed, setCollapsed, true);
+  });
+  expect(result.current.collapsed).toBe(false);
+  act(() => resizeTo(1119));
+  expect(result.current.collapsed).toBe(true);
+  act(() => result.current.toggle());
+  expect(result.current.collapsed).toBe(false);
+  act(() => result.current.dismissNarrow());
+  expect(result.current.collapsed).toBe(true);
+  act(() => resizeTo(1120));
+  expect(result.current.collapsed).toBe(false);
+});
