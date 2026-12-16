@@ -83,6 +83,13 @@ for n in 1 2 3 4 7; do
     fail "shards at width $n run some unit twice"
 done
 
+expect_fail "a lone leftover-heavy lib slice must be refused even with exact coverage" \
+  sh "$PLAN" verify --shards "$UNIT_COUNT"
+grep -E '^error: shard [0-9]+ plans cd-core/lib/other as a lone cold isolate' "$TMP/out" ||
+  fail "verify must explain the cold isolate refusal"
+grep -E '^shard plan verification FAILED \([0-9]+ problem\(s\)\)$' "$TMP/out" ||
+  fail "the otherwise exhaustive isolate fixture must fail on the budget guard"
+
 # Selector mapping.
 [ "$(sh "$PLAN" args cd-core/bins)" = "-p cd-core --bins" ] || fail "bins selector"
 [ "$(sh "$PLAN" args cd-core/doc)" = "-p cd-core --doc" ] || fail "doc selector"
@@ -195,7 +202,23 @@ make_results "$TMP/missing"
 rm -rf "$TMP/missing/rust-ubuntu-shard-3"
 expect_fail "a missing shard must fail the gate" \
   sh "$AGG" --dir "$TMP/missing" --shards "$SHARDS"
-grep -q "shard 3" "$TMP/out" || fail "aggregate must name the missing shard"
+grep -E '^3 +MISSING +no result or checkpoint \(never started or lost before upload\)' "$TMP/out" ||
+  fail "aggregate must name the missing shard and report the absence of evidence"
+if grep -q 'timed out' "$TMP/out"; then fail "a missing artifact cannot prove timeout"; fi
+
+checkpoint="$TMP/missing/rust-ubuntu-shard-3-checkpoint"
+mkdir -p "$checkpoint"
+jq '{shard, shards, cache_state, units, last_completed_command: null}' \
+  "$TMP/good/rust-ubuntu-shard-3/shard-3/status.json" >"$checkpoint/checkpoint.json"
+expect_fail "a checkpoint alone must fail the gate" \
+  sh "$AGG" --dir "$TMP/missing" --shards "$SHARDS"
+grep -E '^3 +CHECKPOINT +cache: warm; planned units:' "$TMP/out" ||
+  fail "a runner lost after the checkpoint must leave its cache state and plan"
+grep -q "shard 3/$SHARDS uploaded a checkpoint but no result; completion is unknown" "$TMP/out" ||
+  fail "a checkpoint cannot prove completion"
+cp -R "$checkpoint" "$TMP/good/"
+expect_ok "a final result takes precedence over its checkpoint" \
+  sh "$AGG" --dir "$TMP/good" --shards "$SHARDS"
 
 make_results "$TMP/failed"
 jq '.status = "fail" | .failed_units = ["cd-core/test/golden_retrieval"] | .tests_failed = 2' \
@@ -225,8 +248,9 @@ jq '.status = "timeout" | .termination = "step-deadline" | .in_flight = "cd-core
 mv "$TMP/patched.json" "$TMP/timeout/rust-ubuntu-shard-1/shard-1/status.json"
 expect_fail "a timed-out shard must fail the gate" \
   sh "$AGG" --dir "$TMP/timeout" --shards "$SHARDS"
-grep -q "timed out" "$TMP/out" || fail "aggregate must distinguish a timeout"
-grep -q "cd-core/lib/log_analysis" "$TMP/out" || fail "timeout must name the in-flight unit"
+grep -E '^error: shard 1/[0-9]+ timed out \(step-deadline\); in flight: cd-core/lib/log_analysis$' "$TMP/out" ||
+  fail "aggregate must distinguish a timeout and name the in-flight unit"
+if grep -q '^1 .*MISSING' "$TMP/out"; then fail "a timed-out shard supplied a result"; fi
 
 # A controlled deadline must rewrite an incomplete status while preserving the
 # unit that was running. This also proves the marker is safe on a real artifact.
@@ -259,7 +283,7 @@ jq '.units = (.units[1:]) | .units_total = (.units_total - 1) | .units_finished 
 mv "$TMP/patched.json" "$TMP/hole/rust-ubuntu-shard-4/shard-4/status.json"
 expect_fail "an unrun test unit must fail the gate" \
   sh "$AGG" --dir "$TMP/hole" --shards "$SHARDS"
-grep -q "never run" "$TMP/out" || fail "aggregate must report the unrun unit"
+grep -q "no result for:" "$TMP/out" || fail "aggregate must report the unaccounted unit"
 
 make_results "$TMP/empty"
 jq '.units = [] | .units_total = 0 | .units_finished = 0 | .tests_passed = 0' \
@@ -558,12 +582,13 @@ expect_ok "preflight role is restore-only by default" \
 [ "$(jq -r '.save' "$TMP/cache-preflight.json")" = false ] || fail "preflight must not save"
 
 # ------------------------------------------------------- workflow contracts
-python3 - "$WF" "$CONFIG" <<'PY' || fail "workflow contract python failed"
+python3 - "$WF" "$CONFIG" "$TMP" <<'PY' || fail "workflow contract python failed"
+from pathlib import Path
 import subprocess
 import sys
 import yaml
 
-path, config = sys.argv[1], sys.argv[2]
+path, config, tmp = sys.argv[1:]
 wf = yaml.safe_load(open(path))
 
 def configured(os_name):
@@ -680,9 +705,13 @@ if sh.get("env-vars"):
     raise SystemExit("ubuntu shards must keep rust-cache default env prefixes")
 
 uploads = [s for s in steps(jobs["rust-ubuntu-shard"]) if (s.get("uses") or "").startswith("actions/upload-artifact@")]
-if len(uploads) != 1:
-    raise SystemExit(f"expected one shard upload-artifact, got {len(uploads)}")
-up = uploads[0]
+if len(uploads) != 2:
+    raise SystemExit(f"expected separate shard checkpoint and result uploads, got {len(uploads)}")
+checkpoint_upload, up = uploads
+if checkpoint_upload["with"].get("name") != "rust-ubuntu-shard-${{ matrix.shard }}-checkpoint":
+    raise SystemExit("shard checkpoint must be discoverable by the aggregate's download pattern")
+if checkpoint_upload["with"].get("path") != "checkpoint.json":
+    raise SystemExit("shard checkpoint needs a dedicated file outside the final result")
 if up.get("if") != "always()":
     raise SystemExit("shard upload must be if: always()")
 if up["with"].get("name") != "rust-ubuntu-shard-${{ matrix.shard }}":
@@ -828,18 +857,94 @@ tauri_os = jobs["tauri-host"]["strategy"]["matrix"]["os"]
 if tauri_os != ["ubuntu-latest", "macos-latest"]:
     raise SystemExit(f"tauri-host matrix changed: {tauri_os}")
 
-run_steps = [s for s in steps(jobs["rust-ubuntu-shard"]) if (s.get("name") or "").startswith("run shard")]
+ubuntu_shard = jobs["rust-ubuntu-shard"]
+run_steps = [s for s in steps(ubuntu_shard) if (s.get("name") or "").startswith("run shard")]
 if not run_steps:
     raise SystemExit("missing run shard step")
-if int(run_steps[0].get("timeout-minutes") or 0) < 1:
-    raise SystemExit("run shard step must have a timeout so SIGTERM can write artifacts")
+finalize = next(s for s in steps(ubuntu_shard) if s.get("name") == "finalize shard result")
+checkpoint = next(s for s in steps(ubuntu_shard) if s.get("name") == "record shard checkpoint")
+step_order = list(map(steps(ubuntu_shard).index, [checkpoint, checkpoint_upload, run_steps[0], finalize, up]))
+if step_order != sorted(step_order) or finalize.get("if") != "always()":
+    raise SystemExit("the shard must upload its checkpoint before Cargo and always finalize before the result upload")
+if int(ubuntu_shard["timeout-minutes"]) != 60 or not 0 < int(run_steps[0].get("timeout-minutes", 0)) < 60:
+    raise SystemExit("the shard step needs a deadline below the 60-minute job timeout")
 run_text = run_steps[0].get("run") or ""
-if "timeout --signal=TERM --kill-after=60s 45m" not in run_text:
-    raise SystemExit("run shard must have an earlier controlled timeout with grace")
+if "timeout --signal=TERM --kill-after=60s" not in run_text or "CD_SHARD_DEADLINE" not in run_text:
+    raise SystemExit("run shard must respect the job-relative deadline with grace")
 if "ci_mark_shard_timeout.sh" not in run_text:
     raise SystemExit("run shard must mark a controlled timeout before upload")
 
+for name, script in (("checkpoint", checkpoint["run"]), ("run", run_text), ("finalize", finalize["run"])):
+    Path(tmp, f"workflow-{name}.sh").write_text(script)
+
 print("workflow contracts ok")
 PY
+
+# Exercise the production workflow snippets on an isolated directory. The
+# checkpoint and final status travel through the same file layout as downloads.
+workflow_step() (
+  cd "$WORKFLOW_FIXTURE"
+  env CD_SHARD_INDEX="$WORKFLOW_INDEX" CD_SHARD_COUNT="$WIDE" CD_CACHE_STATE=warm "$@"
+)
+
+WORKFLOW_FIXTURE="$TMP/workflow-fixture"
+WORKFLOW_INDEX=$(sh "$PLAN" plan --shards "$WIDE" | awk '$2 == "cd-core/lib/log_analysis" { print $1 }')
+mkdir -p "$WORKFLOW_FIXTURE/ci-shards"
+for path in scripts Cargo.toml crates; do ln -s "$ROOT/$path" "$WORKFLOW_FIXTURE/$path"; done
+printf '%s\n' cd-core/lib/log_analysis >"$WORKFLOW_FIXTURE/ci-shards/assigned-units.txt"
+WORKFLOW_RESULT="$WORKFLOW_FIXTURE/ci-shards/shard-$WORKFLOW_INDEX/status.json"
+expect_ok "workflow records planned units and cache before starting tests" \
+  workflow_step bash -eo pipefail "$TMP/workflow-checkpoint.sh"
+jq -e '.cache_state == "warm" and .units == ["cd-core/lib/log_analysis"] and .last_completed_command == null' \
+  "$WORKFLOW_FIXTURE/checkpoint.json" >/dev/null || fail "checkpoint must contain the recorded shard evidence"
+
+expect_ok "workflow records a setup failure before the runner starts" \
+  workflow_step JOB_STATUS=failure RUN_OUTCOME=skipped bash -eo pipefail "$TMP/workflow-finalize.sh"
+expect_fail "aggregate refuses a result from a never-started runner" \
+  sh "$AGG" --dir "$WORKFLOW_FIXTURE/ci-shards" --shards "$WIDE"
+grep -F "error: shard $WORKFLOW_INDEX/$WIDE never started the test runner" "$TMP/out" ||
+  fail "setup failure must be distinguishable from a timeout"
+
+# The Ubuntu runner uses GNU coreutils. A cancelled step with a torn progress
+# record is covered below even on systems without GNU timeout.
+if command -v timeout >/dev/null && command -v stdbuf >/dev/null; then
+  expect_fail "a Cargo test failure must fail the workflow shard" \
+    workflow_step PATH="$STUB:$PATH" STUB_CARGO_FAIL=1 CD_SHARD_DEADLINE="$(($(date +%s) + 30))" \
+      bash -eo pipefail "$TMP/workflow-run.sh"
+  expect_ok "workflow finalizes a test failure" \
+    workflow_step JOB_STATUS=failure RUN_OUTCOME=failure bash -eo pipefail "$TMP/workflow-finalize.sh"
+  jq -e '.status == "fail" and .tests_failed == 1 and .cache_state == "warm"
+    and .units == ["cd-core/lib/log_analysis"]
+    and .last_completed_command == "cargo test -p cd-core --lib -- log_analysis::"' \
+    "$WORKFLOW_RESULT" >/dev/null || fail "finalizing must preserve the failed result and record its command"
+
+  expect_fail "the workflow deadline must interrupt a running Cargo test" \
+    workflow_step PATH="$STUB:$PATH" STUB_CARGO_SLEEP=30 CD_SHARD_DEADLINE="$(($(date +%s) + 5))" \
+      bash -eo pipefail "$TMP/workflow-run.sh"
+  expect_ok "workflow finalizes a controlled timeout" \
+    workflow_step JOB_STATUS=failure RUN_OUTCOME=failure bash -eo pipefail "$TMP/workflow-finalize.sh"
+  jq -ec 'select(.status == "timeout" and .termination == "step-deadline" and .cache_state == "warm"
+    and .units == ["cd-core/lib/log_analysis"] and .in_flight == "cd-core/lib/log_analysis"
+    and .last_completed_command == "cargo test -p cd-core --lib --no-run")
+    | {status, termination, cache_state, units, in_flight, last_completed_command}' \
+    "$WORKFLOW_RESULT" || fail "the timed-out workflow must retain its plan, cache and last completed command"
+  expect_fail "aggregate refuses the workflow's forced timeout result" \
+    sh "$AGG" --dir "$WORKFLOW_FIXTURE/ci-shards" --shards "$WIDE"
+  grep -F "error: shard $WORKFLOW_INDEX/$WIDE timed out (step-deadline); in flight: cd-core/lib/log_analysis" "$TMP/out" ||
+    fail "aggregate must read the workflow's actual timeout artifact"
+fi
+
+rm -f "$WORKFLOW_RESULT"
+cat >"$(dirname "$WORKFLOW_RESULT")/progress.jsonl" <<'EOF'
+{"event":"finish","phase":"build","unit":"build:cd-core","status":"pass"}
+{"event":"start","phase":"test","unit":"cd-core/lib/log_analysis"}
+{"event":"fin
+EOF
+expect_ok "workflow finalizes a cancellation with a torn progress line" \
+  workflow_step JOB_STATUS=cancelled RUN_OUTCOME=cancelled bash -eo pipefail "$TMP/workflow-finalize.sh"
+jq -ec 'select(.status == "cancelled" and .in_flight == "cd-core/lib/log_analysis"
+  and .last_completed_command == "cargo test -p cd-core --lib --no-run")
+  | {status, in_flight, last_completed_command}' "$WORKFLOW_RESULT" ||
+  fail "cancellation must preserve the last usable progress records"
 
 echo "ci_shard_test: OK ($BASE_COUNT cargo targets, $UNIT_COUNT shard units, $SHARDS shards)"
