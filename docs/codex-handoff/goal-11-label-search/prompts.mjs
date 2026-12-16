@@ -163,7 +163,7 @@ export const stories = [
 
   // ---------------- W1 (Codex) ----------------
   {
-    id: "W1A", wave: "W1", lane: "data", owner: "codex", status: "pr", issue: 1213, slug: "label-history-read",
+    id: "W1A", wave: "W1", lane: "data", owner: "codex", status: "merged", issue: 1213, slug: "label-history-read",
     title: "Batched visible label-history read on every case store",
     deps: ["CL-0"],
     prTitle: "Goal 11: batched visible label-history read on case stores",
@@ -210,7 +210,7 @@ It applies exactly the rule in CaseService.listArtifactAnnotations (owner_only a
     ],
   },
   {
-    id: "W1B", wave: "W1", lane: "recon", owner: "codex", status: "pr", issue: 1214, slug: "reconcile-slice-d",
+    id: "W1B", wave: "W1", lane: "recon", owner: "codex", status: "merged", issue: 1214, slug: "reconcile-slice-d",
     title: "Issue reconciliation slice D: epics, CI and release meta",
     deps: ["CL-0"],
     prTitle: "Issue reconciliation 2026-12: slice D (epics, CI, meta)",
@@ -241,7 +241,7 @@ Output: the one Markdown file, with a summary table (issue, title, kind, verdict
     ],
   },
   {
-    id: "W1C", wave: "W1", lane: "qa", owner: "codex", status: "pr", issue: 1215, slug: "label-search-fixtures",
+    id: "W1C", wave: "W1", lane: "qa", owner: "codex", status: "merged", issue: 1215, slug: "label-search-fixtures",
     title: "Synthetic wide-collection label fixture and cost harness",
     deps: ["CL-0"],
     prTitle: "Goal 11: synthetic label-search fixture and query-cost harness",
