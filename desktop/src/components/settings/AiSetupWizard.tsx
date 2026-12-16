@@ -103,15 +103,6 @@ function preferChatModels(ids: string[]): string[] {
   return sortIdsForChatPicker(ids);
 }
 
-/**
- * Initial model selection for the wizard results step.
- * Prefers ordinary chat defaults; falls back to first listed id so specialty
- * and unknown inventories remain confirmable via Apply (#723 AC).
- */
-function pickPreferredChatModel(models: string[]): string {
-  return initialChatPickerSelection(models);
-}
-
 function initialWizardPath(draft: AppSetupState): WizardPath {
   if (draft.providerKind === "xai_grok_build") return "grok";
   if (
@@ -438,7 +429,7 @@ export function AiSetupWizard({
         setPickedModel(
           draft.chatModel && first.models.includes(draft.chatModel)
             ? draft.chatModel
-            : pickPreferredChatModel(first.models),
+            : initialChatPickerSelection(first.models),
         );
         setStep("results");
       }
@@ -795,7 +786,7 @@ export function AiSetupWizard({
                     data-selected={pickedKind === o.kind ? "true" : "false"}
                     onClick={() => {
                       setPickedKind(o.kind);
-                      setPickedModel(pickPreferredChatModel(o.models));
+                      setPickedModel(initialChatPickerSelection(o.models));
                     }}
                   >
                     <span className="ai-wizard__option-label">{o.label}</span>
@@ -818,14 +809,15 @@ export function AiSetupWizard({
                 id={`${baseId}-wiz-model`}
                 label="Chat model"
                 hint="Sorted toward likely chat models (name hints only). Embedding and reranker ids sort last; you confirm any change."
-                value={
-                  activeOption.models.includes(pickedModel)
-                    ? pickedModel
-                    : pickPreferredChatModel(activeOption.models)
-                }
+                value={pickedModel}
                 onChange={(e) => setPickedModel(e.target.value)}
                 aria-describedby={`${baseId}-wiz-model-role-hint`}
               >
+                {!pickedModel && (
+                  <option value="" disabled>
+                    Choose a model
+                  </option>
+                )}
                 {activeOption.models.map((m) => {
                   const role = classifyModelRole(m).role;
                   const suffix =
@@ -844,14 +836,21 @@ export function AiSetupWizard({
                   );
                 })}
               </SelectField>
-              <ModelRoleHintLine
-                id={`${baseId}-wiz-model-role-hint`}
-                modelId={
-                  activeOption.models.includes(pickedModel)
-                    ? pickedModel
-                    : pickPreferredChatModel(activeOption.models)
-                }
-              />
+              {pickedModel ? (
+                <ModelRoleHintLine
+                  id={`${baseId}-wiz-model-role-hint`}
+                  modelId={pickedModel}
+                />
+              ) : (
+                <p
+                  id={`${baseId}-wiz-model-role-hint`}
+                  className="field__hint"
+                  role="status"
+                >
+                  No listed model looks like a general chat model. Choose one
+                  only if you know it supports chat.
+                </p>
+              )}
             </>
           ) : null}
 

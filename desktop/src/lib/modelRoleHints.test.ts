@@ -158,21 +158,30 @@ describe("modelRoleHints (#723)", () => {
     expect(preferredChatDefaultId([])).toBeNull();
   });
 
-  it("initialChatPickerSelection keeps specialty/unknown inventories confirmable", () => {
-    // Prefer ordinary chat when present.
+  it("leaves specialist-only and empty chat pickers unselected", () => {
+    expect(initialChatPickerSelection(["acme-embed-small"])).toBe("");
+    expect(initialChatPickerSelection(["acme-chat-rerank-v2"])).toBe("");
     expect(
-      initialChatPickerSelection(["bge-m3", "grok-3", "qwen3-reranker-0.6b"]),
-    ).toBe("grok-3");
-    // Specialty-only: still return first listed so Apply can bind a real id.
-    expect(initialChatPickerSelection(["bge-m3"])).toBe("bge-m3");
-    expect(
-      initialChatPickerSelection(["qwen3-reranker-0.6b", "bge-m3"]),
-    ).toBe("qwen3-reranker-0.6b");
-    // Unknown-only private alias remains selectable/confirmable.
-    expect(initialChatPickerSelection(["corp-private-alias"])).toBe(
-      "corp-private-alias",
-    );
+      initialChatPickerSelection(["acme-rerank-v2", "acme-embed-small"]),
+    ).toBe("");
     expect(initialChatPickerSelection([])).toBe("");
+  });
+
+  it("prefers a chat model over specialists and unknown aliases", () => {
+    expect(
+      initialChatPickerSelection([
+        "acme-embed-small",
+        "alias-a",
+        "acme-chat-large",
+      ]),
+    ).toBe("acme-chat-large");
+  });
+
+  it("keeps the first unknown alias as a fallback, never a specialist", () => {
+    expect(initialChatPickerSelection(["alias-z", "alias-a"])).toBe("alias-z");
+    expect(initialChatPickerSelection(["acme-embed-small", "alias-a"])).toBe(
+      "alias-a",
+    );
   });
 
   it("sort keeps specialty ids selectable (listed last)", () => {
