@@ -15226,6 +15226,24 @@ fn get_durable_memory(
     Ok(rec.as_ref().map(DurableMemoryDto::from))
 }
 
+// The display name can change without rebuilding ToolHost. The store is bound
+// to an ID, while the allowlist can change even when that ID stays the same.
+fn check_composition_target(
+    current: &Workspace,
+    expected: Option<&Workspace>,
+) -> Result<(), String> {
+    if let Some(reviewed) = expected {
+        if reviewed.id.is_empty()
+            || reviewed.roots.is_empty()
+            || reviewed.id != current.id
+            || reviewed.roots != current.roots
+        {
+            return Err("The reviewed workspace changed. Review the note again.".into());
+        }
+    }
+    Ok(())
+}
+
 /// User-initiated composition save (#293): insert or supersede after redaction.
 ///
 /// UI-originated — no model SoftWrite round-trip; the human already clicked Save.
@@ -15237,10 +15255,14 @@ fn save_composition_draft(
     kind: Option<String>,
     scope: Option<String>,
     supersede_id: Option<String>,
+    expected_workspace: Option<Workspace>,
 ) -> Result<DurableMemoryDto, String> {
     ensure_host(&state)?;
     let host = state.host.lock().expect("host");
     let host = host.as_ref().ok_or_else(|| "host not ready".to_string())?;
+    // Check under the same host lock held through store.put. Older Compose
+    // callers still use the active workspace without a reviewed target.
+    check_composition_target(&host.workspace, expected_workspace.as_ref())?;
     let store = host
         .durable_memory_store()
         .ok_or_else(|| "durable memory not attached".to_string())?;
@@ -19768,6 +19790,21 @@ mod startup_host_tests {
             src.contains(".name(\"cd-memory-warmup\".into())"),
             "optional memory warmup must remain isolated on a named worker"
         );
+    }
+
+    #[test]
+    fn reviewed_composition_refuses_a_replaced_store_or_changed_roots() {
+        let target = Workspace::new("memory", vec![std::env::temp_dir()]);
+        let mut current = target.clone();
+        assert!(super::check_composition_target(&current, None).is_ok());
+        assert!(super::check_composition_target(&current, Some(&target)).is_ok());
+        current.id.push_str("-other");
+        assert!(super::check_composition_target(&current, Some(&target)).is_err());
+        current.id.clone_from(&target.id);
+        current.roots.push(std::env::temp_dir().join("more"));
+        assert!(super::check_composition_target(&current, Some(&target)).is_err());
+        current.roots.clear();
+        assert!(super::check_composition_target(&current, Some(&current)).is_err());
     }
 
     #[test]

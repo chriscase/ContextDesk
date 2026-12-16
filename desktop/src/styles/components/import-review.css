@@ -1,0 +1,320 @@
+/* The pane and guided wizard share this bounded inventory and receipt. */
+.log-pane__chrome > .log-pane__import-flow {
+  grid-column: 1 / -1;
+  min-width: 0;
+}
+.import-flow {
+  container: import-review / inline-size;
+}
+
+.import-flow :is(.import-flow__preflight, .import-flow__summary) {
+  border-radius: 14px;
+}
+.import-review {
+  font: 400 0.8rem/1.5 var(--font-ui);
+  color: var(--text);
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+}
+.import-review p {
+  margin: 0;
+}
+.import-review__stats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  border: 1px solid var(--border);
+  background: linear-gradient(105deg, var(--accent-soft), transparent 67%), var(--bg-app);
+  border-radius: 12px;
+  padding: 0.75rem 0;
+}
+.import-review__stats > div {
+  display: grid;
+  padding: 0 1rem;
+  gap: 0.18rem;
+  min-width: 0;
+}
+.import-review__stats > div + div {
+  border-left: 1px solid var(--border);
+}
+.import-review__stats strong {
+  font-size: clamp(0.93rem, 3cqi, 1.24rem);
+  font-weight: 620;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.import-review__stats > div:first-child strong {
+  color: var(--accent-text);
+}
+.import-review__chip-label,
+.import-review__stats span,
+.import-review__operation {
+  font: 500 0.73rem/1.45 var(--font-ui);
+  color: var(--text-secondary);
+  overflow-wrap: anywhere;
+}
+.import-review__warning {
+  color: var(--text);
+  background: color-mix(in srgb, var(--warning) 7%, transparent);
+  border-left: 3px solid var(--warning);
+  padding: 0.48rem 0.7rem;
+  border-radius: 0 7px 7px 0;
+}
+.import-review__inventory {
+  min-width: 0;
+  border-radius: 9px;
+  background: var(--bg-app);
+  border: 1px solid var(--border);
+}
+.import-review__inventory summary {
+  color: var(--accent-text);
+  font-weight: 580;
+  padding: 0.62rem 0.78rem;
+  cursor: pointer;
+  border-radius: 9px;
+}
+.import-review__inventory summary span:last-child {
+  margin-left: 0.8rem;
+  color: var(--text-secondary);
+  font: 400 0.72rem/1.6 var(--font-mono);
+}
+.import-review__body {
+  padding: 0 0.78rem 0.72rem;
+  color: var(--text-secondary);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.62rem;
+}
+.import-review__path,
+.import-review__actions {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+.import-review__path {
+  flex-wrap: nowrap;
+  color: var(--text);
+}
+.import-review svg {
+  flex: none;
+}
+.import-review code,
+.import-review__operation code,
+.import-review bdi {
+  overflow-wrap: anywhere;
+  font: 400 0.76rem/1.45 var(--font-mono);
+  user-select: text;
+}
+.import-review__actions button {
+  padding: 0.38rem 0.62rem;
+  min-height: 32px;
+  display: inline-flex;
+  align-items: center;
+  cursor: pointer;
+  color: var(--text-secondary);
+  font: inherit;
+  background: var(--bg-panel);
+  border: 1px solid var(--border);
+  border-radius: 7px;
+}
+.import-review__actions button:hover:not(:disabled) {
+  background: var(--bg-hover);
+}
+.import-review__actions button:disabled {
+  opacity: 0.58;
+  cursor: default;
+}
+.import-review__actions button[aria-pressed="true"] {
+  background: var(--accent-soft);
+  border-color: var(--accent-text);
+  color: var(--accent-text);
+}
+.import-review :is(button, summary):focus-visible {
+  outline: 2px solid var(--accent-text);
+  outline-offset: 1px;
+}
+.import-review__files {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  overflow: auto;
+  max-height: 15rem;
+}
+.import-review__files li {
+  display: grid;
+  align-items: center;
+  grid-template-columns: auto minmax(0, 1fr) auto minmax(4rem, auto);
+  gap: 0.6rem;
+  border-top: 1px solid var(--border);
+  padding: 0.62rem 0.2rem;
+}
+.import-review__files li > div {
+  display: grid;
+  gap: 0.15rem;
+  min-width: 0;
+}
+.import-review__files li > code {
+  text-align: right;
+}
+.import-review__files li > div > span {
+  overflow-wrap: anywhere;
+  font-size: 0.735rem;
+}
+.import-review__files bdi {
+  color: var(--text);
+  font-weight: 550;
+}
+.import-review__receipt {
+  display: grid;
+  margin: 0;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 0.45rem 0.9rem;
+  overflow-wrap: anywhere;
+}
+.import-review__receipt dt {
+  color: var(--text-secondary);
+}
+.import-review__receipt dd {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+@container import-review (max-width: 500px) {
+  .import-review__stats > div {
+    padding: 0 0.52rem;
+  }
+  .import-review__files li {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 0.4rem;
+  }
+  .import-review__files li > svg {
+    display: none;
+  }
+  .import-review__files li > div {
+    grid-column: 1/-1;
+  }
+  .import-review__files .import-selector__chip {
+    justify-self: start;
+  }
+  .import-review__receipt {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.2rem;
+  }
+  .import-review__receipt dd {
+    margin-bottom: 0.36rem;
+  }
+  .import-flow__facts {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .import-review__inventory summary span:last-child {
+    display: block;
+    margin-left: 1rem;
+  }
+}
+@media (any-pointer: coarse) {
+  .import-review__actions button {
+    min-width: 44px;
+    min-height: 44px;
+  }
+}
+
+.import-flow :is(.import-flow__preflight-head strong, .import-flow__done) {
+  font-size: 0.96rem;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.import-flow .import-flow__chips,
+.import-flow .import-flow__facts {
+  align-items: center;
+}
+.import-flow .import-flow__hint {
+  max-width: 80ch;
+  line-height: 1.5;
+}
+.import-flow .import-flow__diagnostic {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.64rem;
+}
+.import-flow .import-flow__diagnostic .import-flow__hint {
+  flex: 1 1 18rem;
+  font-size: 0.78rem;
+}
+.import-flow .import-flow__choose-actions {
+  margin-top: 0.6rem;
+}
+.import-flow .import-flow__confirm {
+  cursor: pointer;
+}
+.import-flow .import-flow__confirm input {
+  accent-color: var(--accent);
+  width: 1rem;
+  height: 1rem;
+  margin: 0;
+  flex: none;
+}
+.import-flow
+  :is(
+    .import-flow__row,
+    .import-flow__choose-actions,
+    .import-flow__diagnostic,
+    .import-time__zone-row
+  )
+  > button {
+  min-height: 34px;
+  padding: 0.45rem 0.85rem;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  font: 500 0.8rem/1.4 var(--font-ui);
+  background: var(--bg-app);
+  color: var(--text);
+  cursor: pointer;
+}
+.import-flow :is(.import-flow__row, .import-flow__choose-actions) > .import-flow__primary {
+  background: var(--accent);
+  border-color: transparent;
+  color: var(--accent-on);
+  font-weight: 620;
+}
+.import-flow
+  :is(
+    .import-flow__row,
+    .import-flow__choose-actions,
+    .import-flow__diagnostic,
+    .import-time__zone-row
+  )
+  > button:disabled {
+  color: var(--text-secondary);
+  background: var(--bg-hover);
+  cursor: default;
+}
+.import-flow
+  :is(
+    .import-flow__row,
+    .import-flow__choose-actions,
+    .import-flow__diagnostic,
+    .import-time__zone-row
+  )
+  > button:hover:not(:disabled) {
+  border-color: var(--accent-text);
+  box-shadow: 0 0 0 2px var(--accent-soft);
+}
+.import-flow :is(button, input):focus-visible {
+  outline: 2px solid var(--accent-text);
+  outline-offset: 2px;
+}
+@media (any-pointer: coarse) {
+  .import-flow
+    :is(
+      .import-flow__row,
+      .import-flow__choose-actions,
+      .import-flow__diagnostic,
+      .import-time__zone-row
+    )
+    > button,
+  .import-flow .import-flow__confirm {
+    min-height: 44px;
+  }
+}

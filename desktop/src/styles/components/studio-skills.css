@@ -1,0 +1,46 @@
+.studio-skills {
+  display: grid; gap: 1rem; grid-template-columns: minmax(0, 1fr); max-width: 56rem;
+  font: var(--studio-type-body); color: var(--studio-text); overflow-wrap: anywhere;
+}
+.studio-skills .skill-heading, .studio-skills :is(.skill-search, .skill-card, .skill-tags) {
+  display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: .65rem;
+}
+.studio-skills :is(p, h3, h4, ul) { margin: 0; }
+.studio-skills .skill-heading > div { flex: 1 1 15rem; }
+.studio-skills .skill-heading > svg { color: var(--studio-accent); width: 26px; height: 26px; }
+.studio-skills :is(h3, h4) { font: var(--studio-type-heading); margin-bottom: .2rem; }
+.studio-skills p { color: var(--studio-muted); }
+.studio-skills .skill-search input { flex: 1 1 14rem; min-width: 0; }
+.studio-skills .skill-search select { width: auto; max-width: 100%; }
+.studio-skills .skill-list {
+  list-style: none; padding: 0; display: grid; grid-template-columns: minmax(0, 1fr);
+  gap: .9rem;
+}
+.studio-skills .skill-list li, .studio-skills .skill-confirm {
+  display: grid; gap: .8rem; grid-template-columns: minmax(0, 1fr);
+  background: var(--studio-panel); padding: 1.2rem;
+  border: 1px solid var(--studio-border); border-radius: var(--studio-radius-lg);
+}
+.studio-skills .skill-card span { font: var(--studio-type-code); color: var(--studio-muted); }
+.studio-skills .skill-card b { font: var(--studio-type-label); color: var(--studio-muted); }
+.studio-skills .skill-card [data-enabled=true] { color: var(--studio-green); }
+.studio-skills .skill-tags { justify-content: start; }
+.studio-skills .skill-tags span {
+  color: var(--studio-accent); background: var(--studio-soft); font: var(--studio-type-label);
+  border-radius: var(--studio-radius-sm); padding: .18rem .5rem;
+}
+.studio-skills .skill-tags span:not(:last-child) { color: var(--studio-amber); background: var(--studio-raised); }
+.studio-skills .skill-confirm { background: var(--studio-raised); }
+.studio-skills summary {
+  color: var(--studio-muted); cursor: pointer; font: var(--studio-type-label);
+  min-height: var(--studio-target); padding-block: .5rem;
+}
+.studio-skills :is([tabindex], summary, button, select, input):focus-visible {
+  outline: 2px solid var(--studio-focus); outline-offset: 2px;
+}
+.studio-skills :is(.btn, .field__control) { font: var(--studio-type-label); }
+.studio-skills .btn:not(.btn--primary) {
+  color: var(--studio-accent);
+  border: 1px solid var(--studio-border);
+}
+.studio-skills .btn:not(.btn--primary):enabled:hover { background: var(--studio-soft); }

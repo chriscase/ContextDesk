@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   hostSaveConfluence,
   hostTestConfluence,
@@ -15,6 +15,7 @@ import {
   TextField,
   ToggleField,
 } from "../forms";
+import { SourceScope } from "./SettingsPreview";
 import { HelpTip, HelpTitle } from "../HelpTip";
 
 /** Preserve all Confluence draft fields when patching one control. */
@@ -36,6 +37,7 @@ function mergeCf(
 
 export type ConnectorsSectionProps = {
   baseId: string;
+  studio?: boolean;
   draft: AppSetupState;
   setDraft: React.Dispatch<React.SetStateAction<AppSetupState>>;
   newsSources: NewsSourceDto[];
@@ -67,6 +69,7 @@ export type ConnectorsSectionProps = {
 export function ConnectorsSection(props: ConnectorsSectionProps) {
   const {
     baseId,
+    studio,
     draft,
     setDraft,
     newsSources,
@@ -100,6 +103,66 @@ export function ConnectorsSection(props: ConnectorsSectionProps) {
     {},
   );
 
+  // Both host commands operate on persisted settings. Opted-in users review
+  // this separate write even when they only wanted to test or list spaces.
+  type WikiAction = "test" | "discover";
+  const [confirmWiki, setConfirmWiki] = useState<WikiAction | null>(null);
+  const [testing, setTesting] = useState(false);
+  const cancelWiki = useRef<HTMLButtonElement>(null);
+  const origin = useRef<HTMLButtonElement | null>(null);
+  useEffect(() => {
+    if (confirmWiki) cancelWiki.current?.focus();
+  }, [confirmWiki]);
+
+  async function saveAndCheck(action: WikiAction) {
+    setConfirmWiki(null);
+    if (action === "discover") setCfDiscoverBusy(true);
+    else setTesting(true);
+    setCfStatus(null);
+    let saved = false;
+    try {
+      const cf = draft.confluence;
+      await hostSaveConfluence({
+        enabled: cf?.enabled ?? false,
+        baseUrl: cf?.baseUrl ?? "",
+        spaces: cf?.spaces ?? "",
+        pat: cfTokenDraft.trim() || undefined,
+        writeEnabled: cf?.writeEnabled ?? false,
+        authMode: cf?.authMode === "basic" ? "basic" : "bearer",
+        basicEmail: cf?.basicEmail ?? "",
+      });
+      saved = true;
+      if (action === "test") {
+        const msg = await hostTestConfluence();
+        setCfStatus(studio ? `Confluence settings saved. ${msg}` : msg);
+      } else {
+        const list = await hostListConfluenceSpaces(50);
+        setCfDiscovered(list);
+        setCfSelectedKeys({});
+        const result = list.length
+          ? `Found ${list.length} space(s). Select keys to add, then Add to allowlist and Save.`
+          : "No spaces returned — check PAT scopes.";
+        setCfStatus(studio ? `Confluence settings saved. ${result}` : result);
+      }
+    } catch (e) {
+      const error = e instanceof Error ? e.message : String(e);
+      setCfStatus(studio && saved ? `Confluence settings saved. Check failed. ${error}` : error);
+      if (action === "discover") setCfDiscovered([]);
+    } finally {
+      setCfDiscoverBusy(false);
+      setTesting(false);
+    }
+  }
+
+  function requestWikiAction(action: WikiAction, button: HTMLButtonElement) {
+    if (studio) {
+      origin.current = button;
+      setConfirmWiki(action);
+    } else {
+      void saveAndCheck(action);
+    }
+  }
+
   const mergeSpacesIntoDraft = (keys: string[]) => {
     const existing = (draft.confluence?.spaces ?? "")
       .split(/[,\s]+/)
@@ -119,7 +182,19 @@ export function ConnectorsSection(props: ConnectorsSectionProps) {
   };
 
   return (
-<div>
+<div className={studio ? "preview-form" : undefined}>
+  {studio ? (
+    <SourceScope
+      baseId={baseId}
+      draft={draft}
+      connectors={connectors}
+      hasWikiDraft={Boolean(cfTokenDraft.trim())}
+      hasXDraft={Boolean(xTokenDraft.trim())}
+      pendingSecrets={new Set(connectors.filter((c) =>
+        pgPasswordDrafts[c.id]?.trim() || httpBearerDrafts[c.id]?.trim(),
+      ).map((c) => c.id))}
+    />
+  ) : null}
   <p className="section-lead">
     Optional data sources. Use the{" "}
     <span className="section-lead__help-hint" aria-hidden>
@@ -872,9 +947,12 @@ export function ConnectorsSection(props: ConnectorsSectionProps) {
     ) : null}
   </div>
 
-  <div className="settings-connector-block">
+  <div
+    className="settings-connector-block"
+    onChangeCapture={studio && confirmWiki ? () => setConfirmWiki(null) : undefined}
+  >
     <HelpTitle
-      title="Confluence (read-only)"
+      title={studio ? "Confluence" : "Confluence (read-only)"}
       helpLabel="Confluence setup"
       helpTitle="Set up Confluence"
     >
@@ -1079,73 +1157,53 @@ export function ConnectorsSection(props: ConnectorsSectionProps) {
     <button
       type="button"
       className="btn btn--ghost"
-      onClick={() => {
-        void (async () => {
-          try {
-            // Save first so test sees latest URL/token/auth mode
-            await hostSaveConfluence({
-              enabled: draft.confluence?.enabled ?? false,
-              baseUrl: draft.confluence?.baseUrl ?? "",
-              spaces: draft.confluence?.spaces ?? "",
-              pat: cfTokenDraft.trim() || undefined,
-              writeEnabled: draft.confluence?.writeEnabled ?? false,
-              authMode:
-                draft.confluence?.authMode === "basic" ? "basic" : "bearer",
-              basicEmail: draft.confluence?.basicEmail ?? "",
-            });
-            const msg = await hostTestConfluence();
-            setCfStatus(msg);
-          } catch (e) {
-            setCfStatus(
-              e instanceof Error ? e.message : String(e),
-            );
-          }
-        })();
-      }}
+      disabled={testing || cfDiscoverBusy}
+      onClick={(event) => requestWikiAction("test", event.currentTarget)}
     >
-      Test connection
+      {testing ? "Testing…" : "Test connection"}
     </button>
     <button
       type="button"
       className="btn btn--ghost"
-      disabled={cfDiscoverBusy}
-      onClick={() => {
-        void (async () => {
-          setCfDiscoverBusy(true);
-          setCfStatus(null);
-          try {
-            await hostSaveConfluence({
-              enabled: draft.confluence?.enabled ?? false,
-              baseUrl: draft.confluence?.baseUrl ?? "",
-              spaces: draft.confluence?.spaces ?? "",
-              pat: cfTokenDraft.trim() || undefined,
-              writeEnabled: draft.confluence?.writeEnabled ?? false,
-              authMode:
-                draft.confluence?.authMode === "basic" ? "basic" : "bearer",
-              basicEmail: draft.confluence?.basicEmail ?? "",
-            });
-            const list = await hostListConfluenceSpaces(50);
-            setCfDiscovered(list);
-            const sel: Record<string, boolean> = {};
-            for (const s of list) sel[s.key] = false;
-            setCfSelectedKeys(sel);
-            setCfStatus(
-              list.length
-                ? `Found ${list.length} space(s). Select keys to add, then Add to allowlist and Save.`
-                : "No spaces returned — check PAT scopes.",
-            );
-          } catch (e) {
-            setCfStatus(e instanceof Error ? e.message : String(e));
-            setCfDiscovered([]);
-          } finally {
-            setCfDiscoverBusy(false);
-          }
-        })();
-      }}
+      disabled={testing || cfDiscoverBusy}
+      onClick={(event) => requestWikiAction("discover", event.currentTarget)}
     >
       {cfDiscoverBusy ? "Discovering…" : "Discover spaces"}
     </button>
   </div>
+  {studio && confirmWiki ? (
+    <div role="group" aria-label="Confirm Confluence save" className="preview-confirm">
+      <strong>Save Confluence settings first?</strong>
+      <p>
+        This saves the current site, scope and permissions
+        {cfTokenDraft.trim() ? " and stores the new token in the keychain" : ""}.
+        Changes persist even if the check fails or you cancel Settings.
+      </p>
+      <p>
+        {draft.confluence?.spaces.split(/[,\s]+/).some(Boolean)
+          ? "Search and browse use the space keys above."
+          : "Search and browse have no space filter."}
+        {draft.confluence?.writeEnabled ? " Writes are enabled and require approval and space keys." : " Writes are off."}
+        {confirmWiki === "discover" ? " Discovery lists spaces visible to the account." : ""}
+      </p>
+      <div className="field-row">
+        <button
+          ref={cancelWiki}
+          type="button"
+          className="btn btn--ghost"
+          onClick={() => {
+            setConfirmWiki(null);
+            origin.current?.focus();
+          }}
+        >
+          Cancel check
+        </button>
+        <button type="button" className="btn btn--primary" onClick={() => void saveAndCheck(confirmWiki)}>
+          {confirmWiki === "test" ? "Save Confluence and test" : "Save Confluence and discover"}
+        </button>
+      </div>
+    </div>
+  ) : null}
   {cfDiscovered.length > 0 ? (
     <div className="settings-connector-block" aria-label="Discovered Confluence spaces">
       <p className="field__hint">

@@ -1,0 +1,321 @@
+.cc {
+  container-type: inline-size;
+  padding-top: 0;
+  max-width: 1410px;
+}
+.cc-hero {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  align-items: center;
+  padding-block: 44px 38px;
+}
+.cc-hero canvas {
+  position: absolute;
+  right: -3%;
+  width: 56%;
+  top: 50%;
+  transform: translateY(-50%);
+  z-index: -1;
+  mask-image: radial-gradient(ellipse 55% 50%, black 68%, transparent);
+}
+[data-theme='light'] .cc-hero canvas {
+  filter: saturate(1.4) brightness(0.75);
+  mix-blend-mode: multiply;
+}
+.cc-intro {
+  width: 55%;
+  max-width: 640px;
+}
+.cc-status {
+  color: var(--accent);
+  font: 500 10.5px var(--mono);
+  letter-spacing: 0.1em;
+  gap: 10px;
+}
+.cc .cc-status .pt-led {
+  background: var(--accent);
+  box-shadow: 0 0 9px var(--accent);
+}
+.cc-intro h1 {
+  font-size: clamp(32px, 3.45cqw, 48px);
+  font-weight: 570;
+  letter-spacing: -0.05em;
+  margin: 11px 0 7px;
+}
+.cc-intro p,
+.cc-approval p {
+  color: var(--muted);
+  font-size: 14px;
+}
+.cc-intro i,
+.cc-approval i {
+  display: inline-block;
+  width: 3px;
+  height: 3px;
+  background: var(--dim);
+  margin: 0 0.42em;
+  vertical-align: middle;
+  border-radius: 50%;
+}
+.cc-intro form {
+  margin: 24px 0 15px;
+  border: 1px solid color-mix(in srgb, var(--border), var(--accent) 37%);
+  background: color-mix(in srgb, var(--panel) 93%, transparent);
+  border-radius: 14px;
+  padding: 9px 10px 9px 17px;
+  gap: 12px;
+  color: var(--accent);
+  box-shadow: 0 1px 28px var(--soft);
+}
+.cc-intro form:focus-within {
+  border-color: var(--accent);
+}
+.cc-intro form input {
+  flex: 1;
+  color: var(--text);
+  outline: none;
+  font-size: 15px;
+}
+.cc-intro form .btn {
+  width: 36px;
+  min-height: 36px;
+  border-radius: 9px;
+}
+.cc-intro form .btn:disabled {
+  opacity: 0.83;
+}
+.cc-quick {
+  gap: 20px;
+  flex-wrap: wrap;
+}
+.cc-quick button,
+.cc-title button {
+  font-size: 12px;
+  font-weight: 490;
+  color: var(--muted);
+}
+.cc-quick button:hover,
+.cc-title button {
+  color: var(--accent);
+}
+.cc-title button:hover {
+  text-decoration: underline;
+}
+.cc-approval {
+  padding: 17px 20px;
+  display: flex;
+  width: 100%;
+  text-align: left;
+  justify-content: start;
+  gap: 14px;
+  border-color: color-mix(in srgb, var(--amber) 29%, var(--border));
+  background: linear-gradient(100deg, color-mix(in srgb, var(--amber) 8%, var(--bg)), var(--panel));
+  flex-wrap: wrap;
+}
+.cc-approval:hover {
+  border-color: var(--amber);
+}
+.cc-approval > span,
+.cc-approval b {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  background: color-mix(in srgb, var(--amber) 9%, transparent);
+  color: var(--amber);
+  border-radius: 10px;
+  padding: 10px;
+}
+.cc-approval b {
+  margin-left: auto;
+  font-size: 12px;
+  padding: 8px 13px;
+  border-radius: 8px;
+}
+.cc-approval p {
+  font-size: 13px;
+  margin-top: 3px;
+}
+.cc-approval code {
+  font-size: 12px;
+  color: var(--text);
+}
+.cc-title {
+  margin: 28px 0 14px;
+}
+.cc-title h2 span {
+  font-size: 12px;
+  color: var(--muted);
+  margin-left: 4px;
+}
+.cc-roster {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 15px;
+}
+.cc-roster button {
+  padding: 18px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: start;
+  gap: 8px;
+  --ink: var(--accent);
+  overflow: hidden;
+  position: relative;
+}
+.cc-roster button:nth-child(2) {
+  --ink: var(--green);
+}
+.cc-roster button:nth-child(3) {
+  --ink: var(--blue);
+}
+.cc-roster button:nth-child(4) {
+  --ink: var(--amber);
+}
+.cc-roster button:hover {
+  border-color: var(--ink);
+}
+.cc-roster button > .row {
+  font-size: 16px;
+  gap: 11px;
+  letter-spacing: -0.02em;
+}
+.cc-roster p,
+.cc-list button > span {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+}
+.cc-roster p {
+  color: var(--muted);
+  font-size: 13px;
+}
+.cc-roster .between {
+  width: 100%;
+  margin-top: 8px;
+  font-size: 12px;
+  color: var(--ink);
+}
+.cc-roster .between > svg {
+  flex-shrink: 1;
+  min-width: 24px;
+}
+.cc-list {
+  overflow: hidden;
+}
+.cc-list button {
+  width: 100%;
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1.2fr) 100px 20px;
+  padding: 14px 20px;
+  text-align: left;
+  gap: 12px;
+  color: var(--muted);
+  font-size: 13px;
+}
+.cc-list button + button {
+  border-top: 1px solid var(--line);
+}
+.cc-list .gp-signature {
+  width: 24px;
+  height: 24px;
+}
+.cc-list button > span:first-child {
+  color: var(--text);
+  gap: 12px;
+  display: block;
+  text-overflow: ellipsis;
+}
+.cc-list button > span:first-child svg {
+  margin-right: 12px;
+  vertical-align: middle;
+  color: var(--muted);
+}
+.cc-list button:hover {
+  background: var(--hover);
+}
+@container (max-width:910px) {
+  .cc-roster {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .cc-intro {
+    width: 64%;
+  }
+  .cc-hero canvas {
+    width: 49%;
+    right: 0%;
+    top: 46%;
+    mask-image: radial-gradient(ellipse 46% 50% at 60% 50%, black 42%, transparent);
+  }
+  .cc-quick {
+    gap: 9px 14px;
+  }
+  .cc-list button {
+    grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) 94px 18px;
+  }
+  .cc-list button > span:nth-child(3) {
+    display: none;
+  }
+}
+@container (max-width:670px) {
+  .cc-hero {
+    padding-block: 34px;
+  }
+  .cc-hero canvas {
+    opacity: 0.42;
+    top: 22%;
+    width: 65%;
+    right: 0;
+  }
+  .cc-intro {
+    width: 100%;
+  }
+  .cc-intro p {
+    font-size: 12px;
+  }
+  .cc-approval > span {
+    display: none;
+  }
+  .cc-approval b {
+    margin: 0;
+  }
+  .cc-list button {
+    grid-template-columns: minmax(0, 1fr) auto;
+    padding: 12px;
+  }
+  .cc-list button > span:nth-child(2),
+  .cc-list button > svg {
+    display: none;
+  }
+  .cc-roster {
+    gap: 10px;
+  }
+  .cc-roster button {
+    padding: 12px;
+  }
+  .cc-roster .between {
+    font-size: 11px;
+  }
+  .cc-roster p {
+    font-size: 12px;
+  }
+  .cc-roster button > .row {
+    font-size: 14px;
+  }
+  .cc-roster .gp-signature {
+    width: 30px;
+    height: 30px;
+  }
+}
+.cc-roster .between .row {
+  white-space: nowrap;
+}
+@container (max-width:425px) {
+  .cc-roster .between > svg {
+    display: none;
+  }
+  .cc-roster .between .row {
+    gap: 4px;
+  }
+}
