@@ -1,6 +1,8 @@
 import {
   useCallback,
   useEffect,
+  useImperativeHandle,
+  type Ref,
   useRef,
   useState,
   type FormEvent,
@@ -66,12 +68,14 @@ export function CaseDiscussion(props: {
   canWrite: boolean;
   readOnly: boolean;
   onClose: () => void;
+  closeRequest?: Ref<() => void>;
   onPosted?: () => void;
   onPresence?: (count: number | null) => void;
   pollIntervalMs?: number;
   routeFocus?: WorkFocus;
 }) {
   const [messages, setMessages] = useState<ContributionView[] | null>(null);
+  const [updated, setUpdated] = useState<string | null>(null);
   const [threadError, setThreadError] = useState(false);
   const [presenceMembers, setPresenceMembers] = useState<PresenceMemberView[] | null>(null);
   const [presenceFailed, setPresenceFailed] = useState(false);
@@ -100,6 +104,7 @@ export function CaseDiscussion(props: {
   if (renderedCase !== props.caseId) {
     setRenderedCase(props.caseId);
     setMessages(null);
+    setUpdated(null);
     setThreadError(false);
     setPresenceMembers(null);
     setPresenceFailed(false);
@@ -133,6 +138,7 @@ export function CaseDiscussion(props: {
       }
       setThreadError(false);
       setMessages(threadOf(body.contributions));
+      setUpdated(new Date().toISOString());
     },
     [props.caseId],
   );
@@ -206,6 +212,9 @@ export function CaseDiscussion(props: {
     }
     props.onClose();
   }
+
+  // The stage header toggle must respect the same pending and draft protections.
+  useImperativeHandle(props.closeRequest, () => requestClose);
 
   function keepEditing() {
     setConfirmingDiscard(false);
@@ -336,12 +345,16 @@ export function CaseDiscussion(props: {
             : "Checking who is active…"}
         {" · live refresh by polling"}
       </p>
-      <p className="discussion__note">
-        Messages are durable case contributions attributed to their author. Presence is an
-        ephemeral coordination signal — never case evidence. This panel refreshes by polling; it
-        is not realtime chat.
-      </p>
+      <details className="discussion__info">
+        <summary>How discussion works</summary>
+        <p className="discussion__note">
+          Messages are durable case contributions attributed to their author. Presence is an
+          ephemeral coordination signal — never case evidence. This panel refreshes by polling; it
+          is not realtime chat.
+        </p>
+      </details>
       <div className="discussion__thread">
+        {updated && <time className="incident-time" dateTime={updated}>Last refresh {updated.slice(11, 19)} UTC</time>}
         <p className="discussion__count" role="status">
           {messages === null
             ? "Loading the discussion…"

@@ -1,0 +1,106 @@
+.ptah,
+.pt-theme {
+  --bg: #0a1018;
+  --sidebar: #0f151e;
+  --panel: #121c27;
+  --raised: #192635;
+  --border: #273647;
+  --line: #202d3a;
+  --hover: #223143;
+  --accent: #63dfd1;
+  --primary: #147975;
+  --soft: #41ddcd15;
+  --green: #90e2ae;
+  --violet: #bca3ff;
+  background: var(--bg);
+  color: var(--text);
+}
+[data-theme='light'] :is(.ptah, .pt-theme) {
+  --bg: #f4f8fa;
+  --sidebar: #fafdfd;
+  --panel: #fff;
+  --raised: #edf4f6;
+  --border: #d2e1e5;
+  --line: #e3eaee;
+  --hover: #e4eff4;
+  --accent: #006e69;
+  --primary: #106866;
+  --soft: #17887912;
+  --green: #227248;
+  --violet: #765bbb;
+}
+.ptah .cd-brand button:first-child {
+  font-size: 21px;
+  gap: 8px;
+}
+.ptah .cd-create,
+.ptah .btn.primary,
+.pt-theme .btn.primary {
+  background: linear-gradient(115deg, #75ebd5, #50d4cd);
+  color: #0a302e;
+  border: 1px solid #9df1ed55;
+  font-weight: 610;
+}
+.ptah .btn.primary:hover:enabled {
+  background: #7be4de;
+  color: #0a302e;
+}
+.ptah .cd-avatar {
+  background: linear-gradient(135deg, #adf4e8, #63dcd3);
+  color: #123936;
+}
+.ptah .cd-nav[aria-current] {
+  background: var(--soft);
+}
+.ptah .cd-sidebar section {
+  margin-top: 22px;
+}
+.ptah .cd-nav {
+  height: 36px;
+}
+.ptah .cd-crumb span:last-child {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.ptah .cd-crumb {
+  min-width: 0;
+}
+.ptah .cd-nav b {
+  background: color-mix(in srgb, var(--amber) 12%, transparent);
+  color: var(--amber);
+}
+.pt-led {
+  width: 7px;
+  height: 7px;
+  background: var(--green);
+  display: inline-block;
+  border-radius: 50%;
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--green) 10%, transparent);
+}
+.pt-out {
+  margin-left: auto;
+}
+@media (min-height: 890px) {
+  .ptah .cd-sidebar section {
+    margin-top: 28px;
+  }
+  .ptah .cd-nav {
+    height: 39px;
+  }
+}
+@media (max-height: 820px) and (min-width: 760px) {
+  .ptah .cd-sidebar section {
+    margin-top: 15px;
+  }
+  .ptah .cd-nav {
+    height: 33px;
+  }
+  .ptah .cd-create {
+    margin-top: 3px;
+  }
+  .ptah .cd-foot {
+    margin-top: 10px;
+    padding-block: 6px;
+  }
+}

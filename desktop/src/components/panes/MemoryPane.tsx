@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   hostApproveMemoryCandidate,
   hostBatchApproveMemoryCandidates,
@@ -79,7 +79,9 @@ export function MemoryPane({
   onCompose,
   onOpenHelp,
 }: Props) {
-  const [view, setView] = useState<"store" | "inbox">("store");
+  const [view, setView] = useState<"store" | "inbox">(
+    activePath === "memory:review-inbox" ? "inbox" : "store",
+  );
   const [kindFilter, setKindFilter] = useState("");
   const [includeSuperseded, setIncludeSuperseded] = useState(false);
   const [query, setQuery] = useState("");
@@ -87,25 +89,38 @@ export function MemoryPane({
   const [candBusy, setCandBusy] = useState(false);
   const [candError, setCandError] = useState<string | null>(null);
   const [activeCandId, setActiveCandId] = useState<string | null>(null);
+  const selectedId = useRef<string | null>(null);
+  const candidateRequest = useRef(0);
+  const actionInFlight = useRef(false);
   const [editBody, setEditBody] = useState("");
   const [batchConfirm, setBatchConfirm] = useState("");
   const [purgeConfirm, setPurgeConfirm] = useState("");
   const [purgeOpen, setPurgeOpen] = useState(false);
 
+  const chooseCandidate = (candidate: MemoryCandidateDto | null) => {
+    selectedId.current = candidate?.id ?? null;
+    setActiveCandId(selectedId.current);
+    setEditBody(candidate?.content ?? "");
+  };
+
   const refreshCandidates = useCallback(async () => {
+    const request = ++candidateRequest.current;
     setCandError(null);
     try {
       const list = await hostListMemoryCandidates({ limit: 100 });
-      setCandidates(list);
-      if (list.length && !activeCandId) {
-        setActiveCandId(list[0].id);
-        setEditBody(list[0].content);
-      }
-    } catch (e) {
-      setCandError(e instanceof Error ? e.message : String(e));
+      if (candidateRequest.current !== request) return;
+      const pending = list.filter((row) => row.status === "pending");
+      setCandidates(pending);
+      chooseCandidate(
+        pending.find((row) => row.id === selectedId.current) ?? pending[0] ?? null,
+      );
+    } catch {
+      if (candidateRequest.current !== request) return;
+      setCandError("The review inbox is unavailable. Check the workspace and refresh.");
       setCandidates([]);
+      chooseCandidate(null);
     }
-  }, [activeCandId]);
+  }, []);
 
   useEffect(() => {
     if (view === "inbox") {
@@ -135,11 +150,12 @@ export function MemoryPane({
     return list;
   }, [docs, kindFilter, includeSuperseded, query]);
 
-  const active =
-    filtered.find((d) => d.path === activePath) ??
-    docs.find((d) => d.path === activePath) ??
-    filtered[0] ??
-    null;
+  // A reviewed note might already be retracted or outside the returned
+  // page. Never display an unrelated memory in place of a specific target.
+  const selected = docs.find((d) => d.path === activePath);
+  const missingTarget = !selected && activePath?.startsWith("memory:") &&
+    activePath !== "memory:review-inbox";
+  const active = selected ?? (missingTarget ? null : filtered[0] ?? null);
   const [draft, setDraft] = useState(active?.body ?? "");
   const [dirty, setDirty] = useState(false);
   const [syncedPath, setSyncedPath] = useState<string | null>(
@@ -170,12 +186,16 @@ export function MemoryPane({
     }
   }, [active?.path, active?.body, active, dirty, draft, syncedPath]);
 
+  const filterChange = useRef(onFilterChange);
   useEffect(() => {
-    onFilterChange?.({
+    filterChange.current = onFilterChange;
+  }, [onFilterChange]);
+  useEffect(() => {
+    filterChange.current?.({
       kind: kindFilter || null,
       includeSuperseded,
     });
-  }, [kindFilter, includeSuperseded, onFilterChange]);
+  }, [kindFilter, includeSuperseded]);
 
   const canSave = Boolean(active) && dirty && !isDurable;
 
@@ -189,57 +209,50 @@ export function MemoryPane({
     setDirty(false);
   };
 
-  const activeCand =
-    candidates.find((c) => c.id === activeCandId) ?? candidates[0] ?? null;
-
-  const onApprove = async (id: string) => {
+  const activeCand = candidates.find((c) => c.id === activeCandId) ?? null;
+  const unsavedEdit = Boolean(activeCand && editBody !== activeCand.content);
+  const reviewCandidate = async (action: "edit" | "approve" | "discard") => {
+    if (!activeCand || actionInFlight.current || candBusy) return;
+    if (action === "approve" && unsavedEdit) return;
+    if (action === "edit" && (!editBody.trim() || !unsavedEdit)) return;
+    actionInFlight.current = true;
     setCandBusy(true);
     setCandError(null);
     try {
-      await hostApproveMemoryCandidate(id);
-      await refreshCandidates();
-      onCreateHint?.();
-    } catch (e) {
-      setCandError(e instanceof Error ? e.message : String(e));
+      // The host accepts a candidate ID, not a revision. Re-read before
+      // acting, especially when another window may have edited this inbox.
+      const pending = await hostListMemoryCandidates({ limit: 100 });
+      const fresh = pending.find((c) => c.id === activeCand.id);
+      if (!fresh || fresh.status !== "pending" ||
+          fresh.scope !== activeCand.scope || fresh.kind !== activeCand.kind ||
+          fresh.title !== activeCand.title || fresh.content !== activeCand.content ||
+          fresh.proposeSupersedeOf !== activeCand.proposeSupersedeOf) {
+        await refreshCandidates();
+        setCandError("This proposal changed. Review the current inbox before continuing.");
+        return;
+      }
+      const id = fresh.id;
+      if (action === "edit") {
+        const updated = await hostEditMemoryCandidate({ id, content: editBody });
+        setCandidates((prev) => prev.map((c) => c.id === id ? updated : c));
+        chooseCandidate(updated);
+      } else {
+        if (action === "approve") await hostApproveMemoryCandidate(id);
+        else await hostDiscardMemoryCandidate(id);
+        await refreshCandidates();
+        if (action === "approve") onCreateHint?.();
+      }
+    } catch {
+      setCandError("The host did not confirm this change. Refresh before trying again.");
     } finally {
       setCandBusy(false);
-    }
-  };
-
-  const onDiscard = async (id: string) => {
-    setCandBusy(true);
-    setCandError(null);
-    try {
-      await hostDiscardMemoryCandidate(id);
-      setActiveCandId(null);
-      await refreshCandidates();
-    } catch (e) {
-      setCandError(e instanceof Error ? e.message : String(e));
-    } finally {
-      setCandBusy(false);
-    }
-  };
-
-  const onSaveEdit = async () => {
-    if (!activeCand) return;
-    setCandBusy(true);
-    setCandError(null);
-    try {
-      const updated = await hostEditMemoryCandidate({
-        id: activeCand.id,
-        content: editBody,
-      });
-      setCandidates((prev) =>
-        prev.map((c) => (c.id === updated.id ? updated : c)),
-      );
-    } catch (e) {
-      setCandError(e instanceof Error ? e.message : String(e));
-    } finally {
-      setCandBusy(false);
+      actionInFlight.current = false;
     }
   };
 
   const onBatchApprove = async () => {
+    if (candBusy || unsavedEdit || actionInFlight.current) return;
+    actionInFlight.current = true;
     setCandBusy(true);
     setCandError(null);
     try {
@@ -256,6 +269,7 @@ export function MemoryPane({
       setCandError(e instanceof Error ? e.message : String(e));
     } finally {
       setCandBusy(false);
+      actionInFlight.current = false;
     }
   };
 
@@ -302,7 +316,11 @@ export function MemoryPane({
               className="btn btn--ghost btn--sm"
               aria-selected={view === "store"}
               data-active={view === "store" ? "true" : "false"}
-              onClick={() => setView("store")}
+              disabled={candBusy}
+              onClick={() => {
+                if (activePath === "memory:review-inbox") onSelect(docs[0]?.path ?? "");
+                setView("store");
+              }}
             >
               Store
             </button>
@@ -326,6 +344,7 @@ export function MemoryPane({
             <button
               type="button"
               className="btn btn--ghost btn--sm"
+              disabled={candBusy || (view === "inbox" && unsavedEdit)}
               onClick={() => {
                 onCreateHint();
                 if (view === "inbox") void refreshCandidates();
@@ -358,13 +377,19 @@ export function MemoryPane({
         </div>
       ) : null}
 
+      {view === "store" && missingTarget && (
+        <p className="mem-detail__hint" role="status">
+          This memory is unavailable in the current list. Refresh or choose another note.
+        </p>
+      )}
+
       {view === "inbox" ? (
         <div className="pane__split pane__split--memory">
           <div className="mem-inbox">
             <p className="mem-detail__hint">
-              Auto-extraction <strong>proposes</strong> only. Approve writes
-              through SoftWrite (redaction + embed-on-write). Nothing is
-              remembered silently.
+              These are existing proposals. Editing saves a pending draft.
+              Approve stores the reviewed text in the scope shown below.
+              Discard removes the proposal from this inbox.
             </p>
             {candidates.length > 3 ? (
               <div className="mem-batch">
@@ -383,7 +408,7 @@ export function MemoryPane({
                 <button
                   type="button"
                   className="btn btn--primary btn--sm"
-                  disabled={candBusy}
+                  disabled={candBusy || unsavedEdit || batchConfirm !== "APPROVE"}
                   onClick={() => void onBatchApprove()}
                 >
                   Batch approve high-confidence
@@ -393,7 +418,7 @@ export function MemoryPane({
               <button
                 type="button"
                 className="btn btn--ghost btn--sm"
-                disabled={candBusy}
+                disabled={candBusy || unsavedEdit}
                 onClick={() => void onBatchApprove()}
               >
                 Approve all above floor
@@ -417,10 +442,8 @@ export function MemoryPane({
                       data-active={
                         c.id === (activeCand?.id ?? "") ? "true" : "false"
                       }
-                      onClick={() => {
-                        setActiveCandId(c.id);
-                        setEditBody(c.content);
-                      }}
+                      disabled={candBusy || unsavedEdit}
+                      onClick={() => chooseCandidate(c)}
                     >
                       <span className="mem-list__title">
                         {c.title || c.kind}
@@ -456,6 +479,8 @@ export function MemoryPane({
                 <h3 className="mem-detail__title">
                   {activeCand.title || activeCand.kind}
                 </h3>
+                <span className="chip chip--static">{kindLabel(activeCand.kind)}</span>
+                <span className="chip chip--static">Destination · {activeCand.scope}</span>
                 <span className="chip chip--static">{activeCand.cue}</span>
                 <span className="chip chip--static">
                   S {pct(activeCand.salience)} · C {pct(activeCand.confidence)}
@@ -478,32 +503,42 @@ export function MemoryPane({
               </label>
               <textarea
                 id="candidate-body"
+                disabled={candBusy}
                 className="mem-detail__body"
                 value={editBody}
                 onChange={(e) => setEditBody(e.target.value)}
               />
+              {unsavedEdit && (
+                <p role="status" className="mem-detail__hint">
+                  Save your edit before approving, or undo it to keep the pending version.
+                </p>
+              )}
               <footer className="mem-detail__footer">
+                {unsavedEdit && (
+                  <button type="button" className="btn btn--ghost" disabled={candBusy}
+                    onClick={() => setEditBody(activeCand.content)}>Undo edit</button>
+                )}
                 <button
                   type="button"
                   className="btn btn--ghost"
-                  disabled={candBusy || editBody === activeCand.content}
-                  onClick={() => void onSaveEdit()}
+                  disabled={candBusy || !unsavedEdit || !editBody.trim()}
+                  onClick={() => void reviewCandidate("edit")}
                 >
                   Save edit
                 </button>
                 <button
                   type="button"
                   className="btn btn--ghost"
-                  disabled={candBusy}
-                  onClick={() => void onDiscard(activeCand.id)}
+                  disabled={candBusy || unsavedEdit}
+                  onClick={() => void reviewCandidate("discard")}
                 >
                   Discard
                 </button>
                 <button
                   type="button"
                   className="btn btn--primary"
-                  disabled={candBusy}
-                  onClick={() => void onApprove(activeCand.id)}
+                  disabled={candBusy || unsavedEdit || !editBody.trim()}
+                  onClick={() => void reviewCandidate("approve")}
                 >
                   Approve → store
                 </button>

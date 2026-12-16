@@ -1,0 +1,360 @@
+.cd-home {
+  position: relative;
+  isolation: isolate;
+  --gutter: clamp(28px, 5vw, 90px);
+}
+.cd-sky {
+  position: absolute;
+  inset: 0 0 auto;
+  height: clamp(280px, 24vw, 396px);
+  overflow: hidden;
+  z-index: -1;
+  mask-image: linear-gradient(180deg, black 40%, transparent 100%);
+  pointer-events: none;
+}
+.cd-landscape {
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 100%;
+  height: 100%;
+  mask-image: linear-gradient(to right, transparent 10%, #0002 30%, black 62%);
+}
+[data-theme='light'] .cd-landscape {
+  filter: saturate(1.2);
+  opacity: 0.83;
+}
+.cd-home-body {
+  max-width: 1260px;
+  padding: clamp(46px, 4.1vw, 80px) var(--gutter) 28px;
+  margin: auto;
+}
+.cd-intro {
+  margin-bottom: 26px;
+}
+.cd-intro h1 {
+  font-size: clamp(31px, 2.66vw, 43px);
+  font-weight: 570;
+  letter-spacing: -0.046em;
+  line-height: 1.22;
+}
+.cd-intro p {
+  color: var(--muted);
+  margin-top: 8px;
+  font-size: 16px;
+  letter-spacing: -0.012em;
+}
+.cd-actions {
+  gap: 10px;
+  margin-top: 16px;
+  flex-wrap: wrap;
+}
+.cd-actions button {
+  height: 33px;
+  padding: 0 13px;
+  background: color-mix(in srgb, var(--panel) 72%, var(--bg));
+  border: 1px solid var(--border);
+  font-size: 12px;
+  font-weight: 460;
+  color: color-mix(in srgb, var(--muted), var(--text) 32%);
+  border-radius: 9px;
+}
+.cd-actions button svg {
+  color: var(--accent);
+}
+.cd-actions button:nth-child(2) svg {
+  color: var(--blue);
+}
+.cd-actions button:nth-child(3) svg {
+  color: var(--green);
+}
+.cd-actions button:hover {
+  background: var(--raised);
+  color: var(--text);
+}
+.cd-continue {
+  margin-top: clamp(30px, 2.7vw, 50px);
+}
+.cd-section {
+  margin-bottom: 16px;
+}
+.cd-section button,
+.cd-more {
+  font-size: 12px;
+  font-weight: 470;
+  gap: 3px;
+  color: var(--muted);
+}
+.cd-section button:hover,
+.cd-more:hover {
+  color: var(--accent);
+}
+.cd-cards {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+}
+.cd-blue {
+  --tone: var(--blue);
+}
+.cd-accent {
+  --tone: var(--accent);
+}
+.cd-green {
+  --tone: var(--green);
+}
+.cd-amber {
+  --tone: var(--amber);
+}
+.cd-card {
+  display: flex;
+  align-items: stretch;
+  text-align: left;
+  position: relative;
+  overflow: hidden;
+  flex-direction: column;
+  padding: 19px 20px;
+  gap: 0;
+  background: linear-gradient(225deg, color-mix(in srgb, var(--tone) 6%, var(--panel)), var(--panel) 62%);
+}
+.cd-card:hover {
+  border-color: color-mix(in srgb, var(--tone), var(--border) 60%);
+}
+.cd-card > span {
+  font-size: 12px;
+  color: var(--tone);
+  font-weight: 510;
+}
+.cd-card strong {
+  margin: 21px 0 6px;
+  font-size: 16px;
+  line-height: 1.36;
+  font-weight: 570;
+  letter-spacing: -0.025em;
+  z-index: 1;
+}
+.cd-card div {
+  font-size: 12px;
+  color: var(--muted);
+  gap: 7px;
+}
+.cd-card i,
+.cd-source i {
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--green);
+}
+.cd-card i {
+  background: var(--amber);
+}
+.cd-etch {
+  position: absolute;
+  right: -12px;
+  top: -9px;
+  width: 59%;
+  max-height: 100px;
+  color: var(--tone);
+  opacity: 0.76;
+  mask-image: linear-gradient(215deg, #000 0%, #000a 43%, transparent 78%);
+}
+.cd-widgets {
+  margin-top: 25px;
+  display: grid;
+  grid-template-columns: 1.13fr 1fr;
+  gap: 20px;
+}
+.cd-widgets .panel {
+  min-width: 0;
+  padding: 20px 22px 13px;
+  background: color-mix(in srgb, var(--panel) 80%, var(--bg));
+}
+.cd-widgets h2 {
+  font-size: 16px;
+}
+.cd-widgets .cd-section {
+  margin-bottom: 10px;
+}
+.cd-source {
+  display: grid;
+  grid-template-columns: 22px minmax(80px, 0.82fr) 1fr auto;
+  gap: 11px;
+  align-items: center;
+  text-align: left;
+  width: 100%;
+  border-bottom: 1px solid var(--line);
+  padding: 14px 0;
+  font-size: 13px;
+}
+.cd-source strong,
+.cd-event strong {
+  font-weight: 510;
+}
+.cd-source span {
+  font-size: 12px;
+  color: var(--dim);
+  text-overflow: ellipsis;
+  overflow: hidden;
+  white-space: nowrap;
+}
+.cd-source small {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  color: var(--green);
+  font-size: 11.5px;
+}
+.cd-more {
+  display: flex;
+  margin: 14px 0 4px;
+  color: var(--muted);
+}
+.cd-event {
+  display: flex;
+  align-items: center;
+  text-align: left;
+  width: 100%;
+  gap: 12px;
+  padding: 10px 0;
+}
+.cd-dot {
+  border-radius: 10px;
+  width: 32px;
+  height: 32px;
+  background: color-mix(in srgb, var(--tone) 11%, transparent);
+  color: var(--tone);
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+}
+.cd-event div {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  font-size: 13px;
+}
+.cd-event div span,
+.cd-event time {
+  font-size: 12px;
+  color: var(--dim);
+}
+.cd-event time {
+  margin-left: auto;
+  white-space: nowrap;
+  font-size: 11px;
+}
+.cd-source:hover strong,
+.cd-event:hover strong {
+  color: var(--accent);
+}
+.cd-design-link {
+  margin: 24px auto 0;
+  display: flex;
+  font-size: 12px;
+  color: var(--dim);
+}
+.cd-design-link:hover {
+  color: var(--text);
+}
+@media (max-width: 1040px) {
+  .cd-home {
+    --gutter: 28px;
+  }
+  .cd-card {
+    padding: 16px;
+  }
+  .cd-card strong {
+    font-size: 14px;
+  }
+  .cd-widgets {
+    grid-template-columns: 1fr 1fr;
+  }
+  .cd-source {
+    grid-template-columns: 22px 1fr auto;
+  }
+  .cd-source span {
+    display: none;
+  }
+}
+@media (max-width: 850px) {
+  .cd-widgets {
+    grid-template-columns: 1fr;
+  }
+  .cd-source {
+    grid-template-columns: 22px 1fr 1fr auto;
+  }
+  .cd-source span {
+    display: inline;
+  }
+  .cd-etch {
+    top: 0;
+    right: -23px;
+    opacity: 0.55;
+  }
+}
+@media (max-width: 700px) {
+  .cd-home {
+    --gutter: 18px;
+  }
+  .cd-home-body {
+    padding-top: 62px;
+  }
+  .cd-intro h1 {
+    font-size: 26px;
+  }
+  .cd-intro p {
+    font-size: 14px;
+  }
+  .cd-sky {
+    height: 200px;
+  }
+  .cd-sky canvas {
+    width: 145%;
+    top: -48px;
+    opacity: 0.74;
+  }
+  .cd-actions {
+    gap: 6px;
+  }
+  .cd-actions button {
+    font-size: 11px;
+    padding: 0 9px;
+  }
+  .cd-cards {
+    grid-template-columns: 1fr;
+    gap: 10px;
+  }
+  .cd-card strong {
+    margin: 9px 0 4px;
+  }
+  .cd-card {
+    padding: 14px 16px;
+  }
+  .cd-etch {
+    right: 0;
+  }
+  .cd-event time {
+    font-size: 10px;
+  }
+  .cd-widgets .panel {
+    padding: 16px;
+  }
+}
+@media (max-width: 480px) {
+  .cd-source {
+    grid-template-columns: 22px 1fr auto;
+  }
+  .cd-source span {
+    display: none;
+  }
+  .cd-actions button {
+    flex-direction: column;
+    text-align: center;
+    padding: 6px;
+    line-height: 1.3;
+    flex: 1;
+    height: 68px;
+  }
+}

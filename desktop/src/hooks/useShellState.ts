@@ -2,6 +2,8 @@
  * Theme, UI scale, sidebar width, setup, settings modal, pane routing (#146).
  */
 
+import { useSidebarWidth } from "./useSidebarWidth";
+import { isPane } from "../lib/workspacePanes";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { SettingsSection } from "../components/SettingsModal";
 import { saveLastGatewayUrl } from "../lib/aiGatewayPrefs";
@@ -100,7 +102,7 @@ export type LaunchPhase = "splash" | "identity" | "prelaunch" | "app";
 
 const LAUNCH_COMPLETE_KEY = "contextdesk.launchReady";
 
-export function useShellState() {
+export function useShellState(studio = false) {
   const [branding, setBranding] = useState<BrandingDto>({
     name: "ContextDesk",
     slug: "contextdesk",
@@ -112,16 +114,11 @@ export function useShellState() {
   });
   const [theme, setTheme] = useState<SkinId>(loadTheme);
   const [uiScale, setUiScale] = useState<UiScale>(loadUiScale);
-  const [sidebarW, setSidebarW] = useState(() => {
-    const n = Number(localStorage.getItem("cd-sidebar-w"));
-    if (Number.isFinite(n) && n >= 140 && n <= 420) return n;
-    return 200;
-  });
+  const sidebar = useSidebarWidth(studio);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(() => {
     const saved = localStorage.getItem("cd-sidebar-collapsed");
     return saved == null ? true : saved === "1";
   });
-  const sidebarDragging = useRef(false);
   const [setup, setSetup] = useState<AppSetupState>(loadSetup);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [settingsSection, setSettingsSection] =
@@ -142,21 +139,7 @@ export function useShellState() {
   const [identityDone, setIdentityDone] = useState(false);
   const [pane, setPane] = useState<PaneId>(() => {
     const p = localStorage.getItem("cd-pane");
-    if (
-      p === "memory" ||
-      p === "compose" ||
-      p === "source" ||
-      p === "todos" ||
-      p === "chat" ||
-      p === "archive" ||
-      p === "logs" ||
-      p === "investigations" ||
-      p === "harvest" ||
-      p === "help"
-    ) {
-      return p;
-    }
-    return "chat";
+    return isPane(p) ? p : "chat";
   });
   const [modelOptions, setModelOptions] = useState<ModelOptionDto[]>([]);
   const [defaultModelKey, setDefaultModelKey] = useState("");
@@ -320,11 +303,6 @@ export function useShellState() {
     void broadcastUiScaleChange(uiScale);
   }, [uiScale]);
   useEffect(() => {
-    document.documentElement.style.setProperty("--sidebar-w", `${sidebarW}px`);
-    localStorage.setItem("cd-sidebar-w", String(sidebarW));
-  }, [sidebarW]);
-
-  useEffect(() => {
     localStorage.setItem("cd-sidebar-collapsed", sidebarCollapsed ? "1" : "0");
   }, [sidebarCollapsed]);
   useEffect(() => {
@@ -333,25 +311,6 @@ export function useShellState() {
   useEffect(() => {
     localStorage.setItem("cd-setup", JSON.stringify(setup));
   }, [setup]);
-
-  useEffect(() => {
-    const onMove = (e: MouseEvent) => {
-      if (!sidebarDragging.current) return;
-      setSidebarW(Math.min(420, Math.max(140, e.clientX)));
-    };
-    const onUp = () => {
-      if (!sidebarDragging.current) return;
-      sidebarDragging.current = false;
-      document.body.style.cursor = "";
-      document.body.style.userSelect = "";
-    };
-    window.addEventListener("mousemove", onMove);
-    window.addEventListener("mouseup", onUp);
-    return () => {
-      window.removeEventListener("mousemove", onMove);
-      window.removeEventListener("mouseup", onUp);
-    };
-  }, []);
 
   useEffect(() => {
     void hostGetBranding().then((b) => {
@@ -577,11 +536,9 @@ export function useShellState() {
     setTheme,
     uiScale,
     setUiScale,
-    sidebarW,
-    setSidebarW,
+    ...sidebar,
     sidebarCollapsed,
     setSidebarCollapsed,
-    sidebarDragging,
     setup,
     settingsOpen,
     settingsSection,

@@ -1981,6 +1981,7 @@ export async function hostSaveCompositionDraft(args: {
   kind?: string;
   scope?: string;
   supersedeId?: string | null;
+  expectedWorkspace?: { id: string; name: string; roots: string[] };
 }): Promise<DurableMemoryDto> {
   if (!isTauri()) {
     throw new Error("Composition save requires Tauri host");
@@ -1991,6 +1992,7 @@ export async function hostSaveCompositionDraft(args: {
     kind: args.kind ?? null,
     scope: args.scope ?? null,
     supersede_id: args.supersedeId ?? null,
+    expectedWorkspace: args.expectedWorkspace ?? null,
   });
 }
 

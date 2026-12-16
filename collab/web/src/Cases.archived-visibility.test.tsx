@@ -42,7 +42,10 @@ function stubFetch(cases: unknown[] = CASES) {
 
 async function openInventory() {
   render(<Cases roles={["case-lead"]} view="investigations" />);
-  return screen.findByRole("searchbox");
+  // The search box mounts before /api/cases resolves. Every fixture includes
+  // this open investigation, so wait for its row before checking archive state.
+  await screen.findByRole("button", { name: "Fixture incident" });
+  return screen.getByRole("searchbox");
 }
 
 describe("the working list leaves archived investigations out", () => {

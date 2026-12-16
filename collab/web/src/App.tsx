@@ -252,6 +252,7 @@ const INVESTIGATION_STRATEGY_REGISTRATIONS = defineInvestigationStrategyRegistra
 // historically stored as "grokptah".
 const themes = [
   ["dark", "Dark"],
+  ["studio", "Studio"],
   ["slate", "Slate"],
   ["light", "Light"],
   ["sand", "Sand"],
