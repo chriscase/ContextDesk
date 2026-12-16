@@ -280,7 +280,7 @@ collab/e2e/fixtures/label-search/ holds the narrow shape as data the e2e harness
     ],
   },
   {
-    id: "W1D", wave: "W1", lane: "runtime", owner: "codex", status: "sent", issue: 1216, slug: "label-search-runtime",
+    id: "W1D", wave: "W1", lane: "runtime", owner: "codex", status: "merged", issue: 1216, slug: "label-search-runtime",
     title: "Runtime gateway and scoped controller for label search",
     deps: ["CL-1"],
     prTitle: "Goal 11: runtime gateway and scoped label-search controller",
