@@ -1,7 +1,13 @@
 import { mkdir, readFile, readdir, writeFile } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { parseOverview } from "@cd-collab/contracts";
+import {
+  formatCompactInvestigationLocator,
+  parseInvestigationActivityError,
+  parseInvestigationActivityPage,
+  parseInvestigationResourceResolve,
+  parseOverview,
+} from "@cd-collab/contracts";
 import type { FastifyInstance } from "fastify";
 import { buildDemoApp, DEMO_PASSWORD, DEMO_USERNAME } from "./demo.js";
 import { projectOverviewForStaticSnapshot } from "./modules/overview/index.js";
@@ -87,6 +93,46 @@ async function seedDiscussionMessages(
   }
 }
 
+async function captureActivityRoutes(
+  app: FastifyInstance,
+  session: string,
+  routes: Record<string, unknown>,
+): Promise<void> {
+  const params = new URLSearchParams({ limit: "30" });
+  for (;;) {
+    const url = `/api/investigation-activity?${params}`;
+    if (routes[`GET ${url}`]) throw new Error("static demo activity cursor repeated");
+    const page = parseInvestigationActivityPage(await json(app, "GET", url, session));
+    const items: typeof page.items = [];
+    // The browser rechecks each destination before navigating. Only capture
+    // exact locator responses authorized by the same synthetic session.
+    for (const item of page.items) {
+      const locator = formatCompactInvestigationLocator(item.locator);
+      const resolveUrl = `/api/investigation-resources/resolve?${new URLSearchParams({ locator })}`;
+      const key = `GET ${resolveUrl}`;
+      if (!routes[key]) {
+        const response = await app.inject({ method: "GET", url: resolveUrl, headers: { cookie: session } });
+        // History can outlive a resource. Omit an unavailable destination
+        // instead of granting access from the activity row alone.
+        if (response.statusCode === 404 && parseInvestigationActivityError(response.json()).error === "not_found") {
+          continue;
+        }
+        if (response.statusCode !== 200) throw new Error(`static demo activity resolution failed: ${response.statusCode}`);
+        const resolved = parseInvestigationResourceResolve(response.json());
+        if (formatCompactInvestigationLocator(resolved.locator) !== locator ||
+            resolved.locator.pathname !== item.resolvedRoute) {
+          throw new Error("static demo activity destination mismatch");
+        }
+        routes[key] = resolved;
+      }
+      items.push(item);
+    }
+    routes[`GET ${url}`] = { ...page, items };
+    if (!page.nextCursor) break;
+    params.set("cursor", page.nextCursor);
+  }
+}
+
 async function snapshots(app: FastifyInstance, caseId: string): Promise<Record<string, unknown>> {
   const login = await app.inject({
     method: "POST",
@@ -121,12 +167,6 @@ async function snapshots(app: FastifyInstance, caseId: string): Promise<Record<s
     "GET /api/entities": await json(app, "GET", "/api/entities", session),
     "GET /api/involvement/index": await json(app, "GET", "/api/involvement/index", session),
     "GET /api/profile/me": await json(app, "GET", "/api/profile/me", session),
-    "GET /api/investigation-activity?limit=30": await json(
-      app,
-      "GET",
-      "/api/investigation-activity?limit=30",
-      session,
-    ),
     [`GET /api/cases/${caseId}`]: await json(app, "GET", `/api/cases/${caseId}`, session),
     "GET /api/catalog/sources": await json(app, "GET", "/api/catalog/sources", session),
     "GET /api/triage-profiles": await json(app, "GET", "/api/triage-profiles", session),
@@ -235,6 +275,7 @@ async function snapshots(app: FastifyInstance, caseId: string): Promise<Record<s
     }
   }
 
+  await captureActivityRoutes(app, session, routes);
   const liveOverview = parseOverview(await json(app, "GET", "/api/overview", session));
   routes["GET /api/overview"] = projectOverviewForStaticSnapshot(liveOverview);
   for (const snapshot of snapshotList.snapshots ?? []) {

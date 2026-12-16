@@ -405,3 +405,111 @@ describe("optional first-run demo corpus (#732)", () => {
     }
   });
 });
+
+describe("clean-install start and offline sample", () => {
+  function renderFresh() {
+    const actions = {
+      onSaveSetup: vi.fn(),
+      onEnterApp: vi.fn(),
+      onApplyAi: vi.fn(),
+      onRecheck: vi.fn(),
+      onOpenSettings: vi.fn(),
+      studioHome: { enabled: false, onChange: vi.fn() },
+    };
+    render(
+      <PreLaunchScreen
+        {...actions}
+        productName="Test Desk"
+        tagline="Testing"
+        setup={{
+          ...setup,
+          workspaceName: null,
+          workspaceRoots: [],
+          providerKind: "none",
+          providerLabel: null,
+          chatModel: "",
+        }}
+        preflight={{ hasBlocking: true, items: [] }}
+      />,
+    );
+    return actions;
+  }
+
+  it("searches actual sample lines, opens citations and handles misses without host work", () => {
+    const request = vi.spyOn(globalThis, "fetch");
+    const write = vi.spyOn(Storage.prototype, "setItem");
+    try {
+      const actions = renderFresh();
+      fireEvent.click(screen.getByRole("button", { name: /Try sample data/ }));
+      expect(screen.getByRole("heading", { name: "Investigate checkout latency" })).toBe(document.activeElement);
+      const input = screen.getByRole("textbox", { name: "Ask about the sample files" });
+      expect(screen.queryByText("Matching passages")).toBeNull();
+      fireEvent.click(screen.getByRole("button", { name: "Search sample" }));
+      expect(screen.getByRole("status").textContent).toContain("3 of 3 files matched");
+      fireEvent.click(screen.getByRole("button", { name: /Incident notes.md · Line 2/ }));
+      const source = screen.getByRole("region", { name: "Incident notes.md, line 2" });
+      expect(source).toBe(document.activeElement);
+      expect(source.querySelector("mark")?.textContent).toContain("pool from 40 to 10");
+
+      fireEvent.change(input, { target: { value: "1860" } });
+      fireEvent.submit(screen.getByRole("search"));
+      expect(screen.getByRole("status").textContent).toContain("1 of 3 files matched");
+      fireEvent.click(screen.getByRole("button", { name: /checkout-metrics.log · Line 1/ }));
+      expect(screen.getByRole("region", { name: "checkout-metrics.log, line 1" })
+        .querySelector("mark")?.textContent).toContain("1860 ms at 14:07 UTC");
+
+      fireEvent.change(input, { target: { value: "purple otter" } });
+      fireEvent.submit(screen.getByRole("search"));
+      expect(screen.getByRole("status").textContent).toContain("No matching passage");
+      expect(screen.queryByRole("button", { name: /Line 1/ })).toBeNull();
+      fireEvent.click(screen.getByRole("button", { name: "Back" }));
+      fireEvent.click(screen.getByRole("button", { name: /Try sample data/ }));
+      expect(screen.queryByDisplayValue("purple otter")).toBeNull();
+      expect(screen.queryByText("Matching passages")).toBeNull();
+
+      expect(request).not.toHaveBeenCalled();
+      expect(write).not.toHaveBeenCalled();
+      expect(hostMocks.listCandidates).not.toHaveBeenCalled();
+      expect(hostMocks.suggestWorkspace).not.toHaveBeenCalled();
+      expect(hostMocks.ensureWorkspace).not.toHaveBeenCalled();
+      expect(hostMocks.install).not.toHaveBeenCalled();
+      expect(hostMocks.setWorkspace).not.toHaveBeenCalled();
+      expect(actions.onApplyAi).not.toHaveBeenCalled();
+      expect(actions.onSaveSetup).not.toHaveBeenCalled();
+      expect(actions.onRecheck).not.toHaveBeenCalled();
+      expect(actions.onEnterApp).not.toHaveBeenCalled();
+      expect(actions.studioHome.onChange).not.toHaveBeenCalled();
+    } finally {
+      request.mockRestore();
+      write.mockRestore();
+    }
+  });
+
+  it("enters the real setup workflow only by explicit choice and preserves blocking checks", async () => {
+    const actions = renderFresh();
+    const checkbox = screen.getByRole("checkbox", { name: /Show workspace Home/ });
+    expect((checkbox as HTMLInputElement).checked).toBe(false);
+    fireEvent.click(checkbox);
+    expect(actions.studioHome.onChange).toHaveBeenCalledWith(true);
+    fireEvent.click(screen.getByRole("button", { name: "Setup checks" }));
+    expect(actions.onOpenSettings).toHaveBeenCalledWith("health");
+    fireEvent.click(screen.getByRole("button", { name: /Try sample data/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Set up my workspace" }));
+    expect(screen.queryByRole("search")).toBeNull();
+    expect(hostMocks.listCandidates).toHaveBeenCalledOnce();
+    expect(hostMocks.ensureWorkspace).not.toHaveBeenCalled();
+    expect(screen.queryByRole("button", { name: "Enter app" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: /Back to start/ }));
+    fireEvent.click(screen.getByRole("button", { name: /Start on this computer/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Choose folders in Settings" }));
+    expect(actions.onOpenSettings).toHaveBeenCalledWith("workspace");
+    hostMocks.ensureWorkspace.mockResolvedValue({ path: "/sample/default" });
+    fireEvent.click(screen.getByRole("button", { name: "Use default folder" }));
+    await waitFor(() => expect(actions.onSaveSetup).toHaveBeenCalledWith(
+      expect.objectContaining({ workspaceRoots: ["/sample/default"] }),
+    ));
+    expect(actions.onRecheck).toHaveBeenCalledOnce();
+    expect(actions.onEnterApp).not.toHaveBeenCalled();
+    expect((screen.getByRole("button", { name: "Continue to Ready →" }) as HTMLButtonElement).disabled).toBe(true);
+  });
+});

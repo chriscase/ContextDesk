@@ -1,0 +1,337 @@
+.hist {
+  container-type: inline-size;
+  --hist-pad: clamp(18px, 2vw, 28px);
+}
+.hist-heading {
+  margin-bottom: 25px;
+  flex-wrap: wrap;
+}
+.hist-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.12fr);
+  gap: clamp(20px, 3vw, 40px);
+  align-items: start;
+}
+.hist-tabs {
+  gap: 18px;
+  border-bottom: 1px solid var(--border);
+}
+.hist-tabs button {
+  font-size: 13px;
+  font-weight: 560;
+  border-bottom: 2px solid transparent;
+  color: var(--muted);
+  padding: 0 2px 12px;
+}
+.hist-tabs button:hover {
+  color: var(--text);
+}
+.hist-tabs button[aria-pressed='true'] {
+  color: var(--accent);
+  border-color: currentColor;
+}
+.hist-tabs span {
+  display: grid;
+  place-items: center;
+  min-width: 19px;
+  height: 19px;
+  background: var(--raised);
+  border-radius: 6px;
+  font-size: 11px;
+}
+.hist-tabs [aria-pressed='true'] span {
+  background: var(--soft);
+}
+.hist-search {
+  margin-block: 16px 12px;
+  background: var(--panel);
+  padding: 9px 13px;
+  color: var(--dim);
+}
+.hist-search input {
+  flex: 1;
+  color: var(--text);
+  outline: none;
+}
+.hist-search:focus-within {
+  border-color: var(--accent);
+}
+.hist-notice {
+  font-size: 12px;
+  color: var(--green);
+  overflow-wrap: anywhere;
+  padding: 2px 0 12px;
+}
+.hist-list {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 3px;
+}
+.hist-list > button {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 5px;
+  border: 1px solid transparent;
+  padding: 15px 16px;
+  border-radius: 11px;
+  text-align: left;
+  font-size: 13px;
+  color: var(--muted);
+}
+.hist-list > button:hover {
+  background: var(--panel);
+}
+.hist-list > button[aria-pressed='true'] {
+  background: var(--soft);
+  border-color: color-mix(in srgb, var(--accent) 40%, transparent);
+}
+.hist-list b,
+.hist-question {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.hist-list b {
+  color: var(--text);
+  font-size: 14px;
+  letter-spacing: -0.012em;
+}
+.hist-list b svg {
+  color: var(--accent);
+  width: 14px;
+  height: 14px;
+  transform: rotate(28deg);
+  vertical-align: -2px;
+  margin-right: 7px;
+}
+.hist-list time {
+  font-size: 12px;
+  flex: none;
+}
+.hist-line {
+  margin-top: 5px;
+  font-size: 12px;
+  gap: 5px;
+}
+.hist-line > svg {
+  flex: none;
+}
+.hist-line > span {
+  margin-left: 3px;
+}
+.hist-line small {
+  font-size: 11px;
+  gap: 5px;
+  margin-left: auto;
+  color: var(--muted);
+}
+.hist-line small svg {
+  width: 13px;
+  height: 13px;
+  color: var(--accent);
+}
+.hist-detail {
+  position: sticky;
+  top: 20px;
+  background: radial-gradient(ellipse 80% 300px at 95% 0, var(--soft), transparent), var(--panel);
+  padding: var(--hist-pad);
+  scroll-margin-block: 16px;
+}
+.hist-detail header {
+  color: var(--muted);
+  font-size: 12px;
+  margin: -7px 0 16px;
+  min-height: 32px;
+}
+.hist-detail header .row:first-child svg,
+.hist-tasks h3 svg {
+  color: var(--accent);
+}
+.hist-detail header > div {
+  gap: 3px;
+}
+.hist-detail h2 {
+  font-size: 21px;
+  margin-bottom: 7px;
+  overflow-wrap: anywhere;
+}
+.hist-detail p {
+  color: var(--muted);
+  line-height: 1.6;
+}
+.hist-sources {
+  margin: 17px 0;
+  flex-wrap: wrap;
+}
+.hist-sources .pill {
+  font-size: 12px;
+  border-radius: 7px;
+  border: 1px solid var(--border);
+  gap: 7px;
+  padding: 5px 9px;
+}
+.hist-sources .pill:hover {
+  background: var(--hover);
+  color: var(--text);
+}
+.hist-sources .lucide-chevron-right {
+  width: 13px;
+  height: 13px;
+}
+.hist-buttons {
+  margin-top: 22px;
+  flex-wrap: wrap;
+}
+.hist-tasks {
+  border-top: 1px solid var(--border);
+  margin-top: var(--hist-pad);
+  padding-top: var(--hist-pad);
+}
+.hist-tasks > .between {
+  flex-wrap: wrap;
+}
+.hist-count,
+.hist-foot {
+  font-size: 12px;
+  color: var(--muted);
+}
+.hist-tasks ul {
+  margin: 14px 0 16px;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 3px;
+}
+.hist-tasks li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 13px;
+}
+.hist-tasks li label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  cursor: pointer;
+  flex: 1;
+  overflow-wrap: anywhere;
+}
+.hist-tasks input[type='checkbox'] {
+  width: 16px;
+  height: 16px;
+  flex: none;
+  accent-color: var(--primary);
+  cursor: pointer;
+}
+.hist-tasks input:checked + span {
+  color: var(--muted);
+  text-decoration: line-through;
+}
+.hist-tasks .icon-btn svg {
+  width: 14px;
+  height: 14px;
+}
+.hist-tasks form input {
+  flex: 1;
+}
+.hist-foot {
+  margin-top: 13px;
+}
+.hist-foot button {
+  color: var(--accent);
+}
+.hist-foot button:hover {
+  text-decoration: underline;
+}
+.hist-dialog p {
+  overflow-wrap: anywhere;
+}
+.hist-empty {
+  padding: 50px 12px;
+  display: grid;
+  place-items: center;
+  gap: 14px;
+}
+.hist-empty svg {
+  width: 34px;
+  height: 34px;
+  color: var(--accent);
+}
+@container (max-width: 770px) {
+  .hist-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .hist-detail {
+    position: static;
+  }
+  .hist-list {
+    max-height: 35dvh;
+    overflow: auto;
+  }
+  .hist-list > button {
+    padding: 10px 12px;
+  }
+  .hist-list > button:focus-visible {
+    outline-offset: -3px;
+  }
+  .hist-tabs {
+    gap: 12px;
+  }
+  .hist-list .hist-line > span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .hist-line small {
+    flex: none;
+  }
+}
+@container (max-width: 382px) {
+  .hist-heading h1 {
+    font-size: 19px;
+  }
+  .hist-heading .btn svg {
+    display: none;
+  }
+  .hist-question {
+    white-space: normal;
+  }
+  .hist-tabs {
+    justify-content: space-between;
+    gap: 5px;
+  }
+  .hist-tabs button {
+    padding-inline: 0;
+    gap: 4px;
+  }
+  .hist-detail header > .row {
+    gap: 3px;
+  }
+  .hist-detail header > span {
+    flex-wrap: wrap;
+  }
+  .hist-heading .btn,
+  .hist-buttons .btn {
+    padding-inline: 9px;
+  }
+}
+.hist-badge {
+  color: var(--accent);
+  font-weight: 640;
+}
+.hist-open button {
+  justify-content: space-between;
+  text-align: left;
+  width: 100%;
+  padding: 11px;
+  border-radius: 8px;
+  overflow-wrap: anywhere;
+}
+.hist-open button:hover {
+  background: var(--raised);
+}
+.hist-open small {
+  display: block;
+  color: var(--accent);
+  margin-top: 4px;
+}

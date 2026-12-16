@@ -1,12 +1,17 @@
 /**
  * Command palette (#154): fuzzy actions + sessions; arrows/Enter/Escape; focus trap.
  */
-import { useEffect, useId, useMemo, useRef, useState } from "react";
-import { trapTabKey } from "../lib/a11y";
 import {
-  filterPaletteItems,
-  type PaletteItem,
-} from "../lib/commandPalette";
+  useEffect,
+  useLayoutEffect,
+  type KeyboardEvent,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
+import { trapTabKey } from "../lib/a11y";
+import { filterPaletteItems, type PaletteItem } from "../lib/commandPalette";
 
 export type CommandPaletteProps = {
   open: boolean;
@@ -25,7 +30,7 @@ export function CommandPalette({
   const [active, setActive] = useState(0);
   const inputRef = useRef<HTMLInputElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
-  const restoreRef = useRef<HTMLElement | null>(null);
+
   const titleId = useId();
   const listId = useId();
 
@@ -34,50 +39,48 @@ export function CommandPalette({
     [items, query],
   );
 
-  useEffect(() => {
+  const selected = Math.min(active, filtered.length - 1);
+  const selectedId = selected >= 0 ? listId + "-" + selected : undefined;
+
+  // A selection change or an incoming chat must never reinitialize the dialog.
+  useLayoutEffect(() => {
     if (!open) return;
+    const previous = document.activeElement;
     setQuery("");
     setActive(0);
-    restoreRef.current = (document.activeElement as HTMLElement | null) ?? null;
-    const t = window.setTimeout(() => inputRef.current?.focus(), 0);
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") {
-        e.preventDefault();
-        e.stopPropagation();
-        onClose();
-        return;
-      }
-      if (e.key === "ArrowDown") {
-        e.preventDefault();
-        setActive((i) => Math.min(filtered.length - 1, i + 1));
-        return;
-      }
-      if (e.key === "ArrowUp") {
-        e.preventDefault();
-        setActive((i) => Math.max(0, i - 1));
-        return;
-      }
-      if (e.key === "Enter") {
-        e.preventDefault();
-        const item = filtered[active];
-        if (item) onSelect(item.id);
-        return;
-      }
-      if (panelRef.current) {
-        trapTabKey(e, panelRef.current, document.activeElement);
-      }
-    };
-    window.addEventListener("keydown", onKey, true);
+    inputRef.current?.focus();
     return () => {
-      window.clearTimeout(t);
-      window.removeEventListener("keydown", onKey, true);
-      restoreRef.current?.focus?.();
+      if (previous instanceof HTMLElement && previous.isConnected)
+        previous.focus();
     };
-  }, [open, onClose, onSelect, filtered, active]);
+  }, [open]);
 
   useEffect(() => {
-    setActive(0);
-  }, [query]);
+    if (open && selectedId) {
+      document
+        .getElementById(selectedId)
+        ?.scrollIntoView?.({ block: "nearest" });
+    }
+  }, [open, selectedId, query]);
+
+  function onKey(e: KeyboardEvent<HTMLDivElement>) {
+    if (e.nativeEvent.isComposing || e.nativeEvent.keyCode === 229) return;
+    if (e.key === "Escape") {
+      e.preventDefault();
+      e.stopPropagation();
+      onClose();
+    } else if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+      e.preventDefault();
+      const target = selected + (e.key === "ArrowDown" ? 1 : -1);
+      setActive(Math.max(0, Math.min(filtered.length - 1, target)));
+    } else if (e.key === "Enter") {
+      e.preventDefault();
+      const item = filtered[selected];
+      if (item && !e.repeat) onSelect(item.id);
+    } else if (panelRef.current) {
+      trapTabKey(e, panelRef.current, document.activeElement);
+    }
+  }
 
   if (!open) return null;
 
@@ -94,6 +97,7 @@ export function CommandPalette({
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
+        onKeyDown={onKey}
         ref={panelRef}
       >
         <div className="cmd-palette__head">
@@ -103,10 +107,17 @@ export function CommandPalette({
           <input
             ref={inputRef}
             className="cmd-palette__input"
-            type="search"
+            type="text"
+            role="combobox"
+            aria-label="Find a command or chat"
+            aria-expanded="true"
+            aria-activedescendant={selectedId}
             placeholder="Type a command or chat…"
             value={query}
-            onChange={(e) => setQuery(e.target.value)}
+            onChange={(e) => {
+              setQuery(e.target.value);
+              setActive(0);
+            }}
             aria-controls={listId}
             aria-autocomplete="list"
             autoComplete="off"
@@ -119,23 +130,32 @@ export function CommandPalette({
           aria-label="Commands"
         >
           {filtered.length === 0 ? (
-            <li className="cmd-palette__empty">No matches</li>
+            <li
+              className="cmd-palette__empty"
+              role="option"
+              aria-selected="false"
+              aria-disabled="true"
+            >
+              No matches
+            </li>
           ) : (
             filtered.map((item, i) => (
-              <li key={item.id} role="option" aria-selected={i === active}>
-                <button
-                  type="button"
-                  className="cmd-palette__item"
-                  data-active={i === active ? "true" : "false"}
-                  data-group={item.group}
-                  onMouseEnter={() => setActive(i)}
-                  onClick={() => onSelect(item.id)}
-                >
-                  <span className="cmd-palette__label">{item.label}</span>
-                  {item.detail ? (
-                    <span className="cmd-palette__detail">{item.detail}</span>
-                  ) : null}
-                </button>
+              <li
+                key={item.id}
+                id={listId + "-" + i}
+                role="option"
+                aria-selected={i === selected}
+                className="cmd-palette__item"
+                data-active={i === selected ? "true" : "false"}
+                data-group={item.group}
+                onMouseMove={() => setActive(i)}
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={() => onSelect(item.id)}
+              >
+                <span className="cmd-palette__label">{item.label}</span>
+                {item.detail ? (
+                  <span className="cmd-palette__detail">{item.detail}</span>
+                ) : null}
               </li>
             ))
           )}

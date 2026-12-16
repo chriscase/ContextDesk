@@ -1,5 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ChangeEvent, type FormEvent } from "react";
 import { parseExportEnvelope, parseExportInventory, type ExportEnvelopeV1, type ExportInventoryItemV1 } from "@cd-collab/contracts/export";
+import { isCapability } from "@cd-collab/contracts/admin";
+import { ManualHandoff } from "./investigations/war-room/ManualHandoff.js";
 import { protectedApiFetch } from "./protected-api.js";
 
 type InventoryItem = ExportInventoryItemV1;
@@ -256,6 +258,7 @@ export function ExportPanel(props: {
   caseId: string; canWrite: boolean; canLead: boolean;
   identityKey?: string; authorityKey?: string;
   canRead?: boolean; canExport?: boolean; canReadPrivate?: boolean;
+  handoff?: { visit: string; containsCaseText: (value: string) => boolean } | null;
 }) {
   const canRead = props.canRead ?? (props.canWrite || props.canLead);
   const canExport = props.canExport ?? (props.canWrite || props.canLead);
@@ -422,6 +425,28 @@ export function ExportPanel(props: {
   const currentError = exportStateIsCurrent ? error : null;
   const currentFindings = exportStateIsCurrent ? findings : [];
   if ((!canRead || !canExport) && !props.canLead) return null;
+
+  // The inventory read verifies case visibility, not export privileges.
+  // Recheck both on opening a draft and immediately before a local download.
+  // Neither request ever receives the draft, preview or request ID.
+  async function verifyHandoffAccess(signal: AbortSignal) {
+    const current = () => !signal.aborted && isCurrentScope() &&
+      window.__CONTEXTDESK_STATIC_READ_ONLY__ !== true;
+    if (!current()) return false;
+    const options = { signal, cache: "no-store", redirect: "error" } as const;
+    const inventory = await protectedApiFetch(`/api/cases/${props.caseId}/export/inventory`, options);
+    if (!current() || !inventory.ok || parseExportInventory(await inventory.json()).caseId !== props.caseId) return false;
+    if (!current()) return false;
+    const response = await protectedApiFetch("/api/auth/me", options);
+    if (!current() || !response.ok) return false;
+    const session = asRecord(await response.json());
+    const permissions = session?.capabilities;
+    return current() && session?.schemaId === "cd-collab.session.v1" &&
+      asRecord(session.identity)?.id === props.identityKey &&
+      Array.isArray(permissions) && permissions.every((p) => typeof p === "string" && isCapability(p)) &&
+      permissions.includes("investigation:read") && permissions.includes("investigation:write") &&
+      permissions.includes("export:create");
+  }
 
   function clearPrepared() {
     preparedRef.current = null;
@@ -738,6 +763,21 @@ export function ExportPanel(props: {
   return (
     <section className="export" aria-busy={currentPending !== null ? true : undefined}>
       <h3 className="export__title">Export</h3>
+      {props.handoff && props.canWrite && props.canRead && props.canExport && props.identityKey &&
+        props.authorityKey && exportScopeKey === scopeKey && inventoryStatus === "ready" &&
+        window.__CONTEXTDESK_STATIC_READ_ONLY__ !== true && (
+          <ManualHandoff
+            key={JSON.stringify([scopeKey, props.handoff.visit])}
+            containsCaseText={props.handoff.containsCaseText}
+            verifyAccess={verifyHandoffAccess}
+            download={(json) => {
+              const leases = new Set<ObjectUrlLease>();
+              startDownload(new Blob([json], { type: "application/json;charset=utf-8" }),
+                "reviewed-evidence.json", leases);
+              return () => revokeDownloads(leases);
+            }}
+          />
+        )}
       <p className="export__copy">
         Projection only — export never edits the case. <code>share_safe</code> is
         default-deny for raw owner-only artifacts and must pass a privacy scan.

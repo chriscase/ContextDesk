@@ -1,0 +1,101 @@
+.cd-composer {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  border: 1px solid transparent;
+  background:
+    linear-gradient(var(--panel), var(--panel)) padding-box,
+    linear-gradient(
+        110deg,
+        color-mix(in srgb, var(--accent) 55%, var(--border)),
+        var(--border) 54%,
+        color-mix(in srgb, var(--blue) 42%, var(--border))
+      )
+      border-box;
+  border-radius: 18px;
+  box-shadow:
+    0 10px 34px #0605211a,
+    0 0 28px #7953ec0c;
+  padding: 16px;
+}
+.cd-composer:focus-within {
+  border-color: var(--accent);
+}
+.cd-composer textarea {
+  resize: none;
+  outline: none;
+  padding: 2px 4px;
+  line-height: 1.55;
+  font-size: 16px;
+  field-sizing: content;
+  min-height: 56px;
+  max-height: 150px;
+}
+.cd-attached {
+  margin-bottom: 6px;
+}
+.cd-compose-tools {
+  margin-top: 10px;
+  color: var(--muted);
+  font-size: 12.5px;
+  font-weight: 470;
+}
+.cd-compose-tools .cd-plus {
+  border: 1px solid var(--border);
+  background: var(--raised);
+  border-radius: 50%;
+  height: 30px;
+  width: 30px;
+}
+.cd-select {
+  min-height: 30px;
+  border-radius: 7px;
+  padding: 0 8px;
+}
+.cd-select:hover {
+  background: var(--raised);
+  color: var(--text);
+}
+.cd-select small {
+  color: var(--green);
+  font-size: 10.5px;
+  border-radius: 5px;
+  padding: 1px 5px;
+  background: color-mix(in srgb, currentColor 9%, transparent);
+}
+.cd-send {
+  background: linear-gradient(135deg, #9377ff, #7756ef);
+  color: white;
+  border-radius: 10px;
+  width: 34px;
+  height: 34px;
+  border: 1px solid #ffffff35;
+  box-shadow: inset 0 1px #ffffff17;
+}
+.cd-send:disabled {
+  opacity: 0.9;
+}
+.cd-send:enabled:hover {
+  filter: brightness(1.15);
+}
+@media (max-width: 560px) {
+  .cd-composer {
+    padding: 12px;
+  }
+  .cd-composer textarea {
+    font-size: 14px;
+  }
+  .cd-select {
+    gap: 4px;
+    padding: 0 3px;
+  }
+  .cd-select small,
+  .cd-select svg:first-child {
+    display: none;
+  }
+  .cd-compose-tools,
+  .cd-compose-tools .row {
+    gap: 4px;
+    font-size: 12px;
+  }
+}

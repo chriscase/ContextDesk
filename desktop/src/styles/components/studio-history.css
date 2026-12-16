@@ -1,0 +1,109 @@
+/* Scoped to the opt-in desktop. Keep the archive usable in a narrow dock. */
+.studio-desk .studio-history {
+  container: history / inline-size;
+  color: var(--studio-text);
+  background: var(--studio-bg);
+  font: var(--studio-type-body);
+  max-width: none;
+  padding: clamp(1rem, 2.2vw, 2rem);
+  gap: 1rem;
+}
+.studio-history :is(h1, h2, h3, p, blockquote, ul) { margin: 0; }
+.studio-history h1 { font: var(--studio-type-title); letter-spacing: -.025em; }
+.studio-history :is(.history-heading, .history-pager, .history-section, .history-actions) {
+  display: flex; align-items: center; justify-content: space-between; gap: .5rem; flex-wrap: wrap;
+}
+.studio-history :is(button, input, summary) {
+  min-height: var(--studio-target); font: var(--studio-type-label);
+}
+.studio-history :is(button, input) {
+  color: var(--studio-text); border: 1px solid var(--studio-border);
+  background: var(--studio-panel); border-radius: var(--studio-radius-md); padding: .45rem .8rem;
+}
+.studio-history button { display: inline-flex; align-items: center; justify-content: center; gap: .4rem; }
+.studio-history :is(button, summary) { cursor: pointer; }
+.studio-history button:disabled { opacity: .55; cursor: default; }
+.studio-history button:hover:enabled { background: var(--studio-hover); }
+.studio-history :is(input, button, summary, [tabindex]):focus-visible {
+  outline: 2px solid var(--studio-focus); outline-offset: 2px;
+}
+.studio-history .archive-scope {
+  background: var(--studio-panel); border: 1px solid var(--studio-border);
+  border-radius: var(--studio-radius-md); max-width: 100%; flex-wrap: wrap;
+}
+.studio-history .archive-scope button {
+  background: transparent; border: 0; color: var(--studio-muted); border-radius: var(--studio-radius-sm);
+}
+.studio-history .archive-scope button[aria-selected="true"] {
+  background: var(--studio-soft); color: var(--studio-accent); box-shadow: none;
+}
+.studio-history .archive-search { gap: 1rem; margin-bottom: 1rem; }
+.studio-history .archive-search input { min-width: 0; font: var(--studio-type-body); min-height: 42px; }
+.studio-history .archive-search span, .history-pager { color: var(--studio-muted); font: var(--studio-type-label); }
+.studio-history .history-notice { color: var(--studio-green); margin: 0 0 1rem; }
+.studio-history .history-more { margin-top: 1rem; }
+.history-grid {
+  display: grid; grid-template-columns: minmax(18rem, .87fr) minmax(23rem, 1.13fr);
+  align-items: start; gap: 1.25rem;
+}
+.history-grid > * { min-width: 0; }
+.studio-history .history-list { list-style: none; padding: 0; display: grid; gap: .5rem; }
+.history-list li { min-width: 0; }
+.studio-history .history-list button {
+  text-align: start; font: var(--studio-type-body); width: 100%; display: grid;
+  grid-template-columns: minmax(0, 1fr); padding: .86rem 1rem;
+  border-radius: var(--studio-radius-lg); color: var(--studio-muted);
+}
+.studio-history .history-list button[aria-pressed="true"] {
+  background: var(--studio-soft); border-color: var(--studio-accent);
+}
+.history-list :is(strong, span) { white-space: nowrap; text-overflow: ellipsis; overflow: hidden; }
+.history-list strong { font-weight: 600; color: var(--studio-text); }
+.history-list svg { color: var(--studio-accent); width: 15px; height: 15px; vertical-align: middle; margin-right: .3rem; }
+.history-list small { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem; font-size: .75rem; }
+.history-list small b { margin-left: auto; font: var(--studio-type-caption); color: var(--studio-accent); }
+.history-pager { margin-top: .9rem; }
+.history-detail {
+  display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.1rem;
+  background: var(--studio-panel); border: 1px solid var(--studio-border);
+  border-radius: var(--studio-radius-lg); padding: clamp(1rem, 2vw, 1.5rem);
+  position: sticky; top: 0; overflow-wrap: anywhere;
+}
+.history-detail header > span { display: flex; align-items: center; gap: .5rem; color: var(--studio-accent); }
+.history-detail header p, .history-detail details, .history-problem { color: var(--studio-muted); font: var(--studio-type-label); }
+.history-detail h2 { font: var(--studio-type-heading); font-size: 1.24rem; margin: .75rem 0 .3rem; }
+.studio-history .history-detail blockquote {
+  color: var(--studio-muted); background: var(--studio-raised); padding: .8rem 1rem;
+  border-radius: var(--studio-radius-md); white-space: pre-wrap; max-height: 9rem; overflow: auto;
+}
+.history-section h3 { font: var(--studio-type-label); }
+.studio-history .history-section button { border: 0; color: var(--studio-accent); padding-inline: .5rem; }
+.history-link {
+  padding: .85rem 0; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: .75rem;
+  align-items: center; border-bottom: 1px solid var(--studio-line);
+}
+.history-link > svg { color: var(--studio-accent); }
+.history-link span { display: block; font-size: .77rem; color: var(--studio-muted); }
+.history-link b { font: var(--studio-type-caption); color: var(--studio-muted); }
+.history-link [data-tone="ok"] { color: var(--studio-green); }
+.history-link [data-tone="warn"] { color: var(--studio-amber); }
+.history-detail summary { padding-block: .45rem; }
+.history-detail dd { font: var(--studio-type-code); color: var(--studio-text); margin: .25rem 0 .75rem; }
+.studio-history .history-actions { justify-content: start; }
+.studio-history .history-primary { color: var(--studio-on-primary); background: var(--studio-primary); border-color: transparent; }
+.studio-history .history-primary:enabled:hover { background: var(--studio-primary); filter: brightness(1.04); }
+.studio-history .history-danger { color: var(--studio-red); margin-left: auto; }
+.history-confirm, .history-problem { display: grid; gap: .65rem; }
+.history-confirm {
+  padding: 1rem; border-radius: var(--studio-radius-md);
+  background: var(--studio-raised); border: 1px solid var(--studio-border);
+}
+.history-confirm :is(label, p) { color: var(--studio-muted); }
+.history-confirm input { display: block; width: 100%; margin-top: .5rem; }
+
+@container history (max-width: 46rem) {
+  .history-grid { grid-template-columns: minmax(0, 1fr); gap: 1rem; }
+  .history-detail { position: static; }
+  .studio-history .history-list { max-height: 32vh; overflow-y: auto; padding: .25rem; }
+  .studio-history .history-danger { margin-left: 0; }
+}

@@ -28,6 +28,7 @@ import {
 } from "./AiSetupWizard";
 import { CapabilityQualificationPanel } from "./CapabilityQualificationPanel";
 import { InvestigationTeamReadinessPanel } from "./InvestigationTeamReadinessPanel";
+import { ModelScope } from "./SettingsPreview";
 import { ModelRoleHintLine } from "./ModelRoleHintLine";
 import { ModelVisibilityPanel } from "./ModelVisibilityPanel";
 import { MultiModelReviewToggle } from "./MultiModelReviewToggle";
@@ -37,6 +38,7 @@ const ANTHROPIC_DEFAULT_CHAT_MODEL = "claude-sonnet-5-5";
 
 export type AiSectionProps = {
   baseId: string;
+  studio?: boolean;
   draft: AppSetupState;
   setDraft: React.Dispatch<React.SetStateAction<AppSetupState>>;
   candidates: LocalCandidateDto[];
@@ -60,6 +62,7 @@ export type AiSectionProps = {
 
 export function AiSection({
   baseId,
+  studio,
   draft,
   setDraft,
   candidates,
@@ -165,7 +168,7 @@ export function AiSection({
   const customModelError = !draft.chatModel.trim()
     ? "Model id is required."
     : null;
-  const customModelOk = modelsLoading
+  const customModelOk = studio ? null : modelsLoading
     ? "Looking up models…"
     : discoveredModels.length === 0
       ? modelsNote
@@ -183,9 +186,21 @@ export function AiSection({
     .filter(Boolean)
     .join(" ");
 
+  const qualificationId = `${baseId}-qualification`;
+  const preview = studio ? (
+    <ModelScope
+      draft={draft}
+      wizard={mode === "wizard"}
+      keyEntered={Boolean(apiKeyDraft.trim())}
+      qualificationId={qualificationId}
+      catalog={modelsLoading ? "loading" : modelInList ? "listed" : "unlisted"}
+    />
+  ) : null;
+
   if (mode === "wizard") {
     return (
-      <div>
+      <div className={studio ? "preview-form" : undefined}>
+        {preview}
         <AiSetupWizard
           baseId={baseId}
           draft={draft}
@@ -202,7 +217,8 @@ export function AiSection({
   }
 
   return (
-<div>
+<div className={studio ? "preview-form" : undefined}>
+  {preview}
   <MultiModelReviewToggle />
   <InvestigationTeamReadinessPanel />
   <div className="ai-wizard__mode-row">
@@ -786,21 +802,24 @@ export function AiSection({
       {probeNote}
     </p>
   ) : null}
-  {modelsNote && discoveredModels.length > 0 ? (
+  {modelsNote && (studio || discoveredModels.length > 0) ? (
     <p className="field__hint" role="status">
       {modelsNote}
     </p>
   ) : null}
   {draft.providerKind !== "none" ? <ModelVisibilityPanel onCurationChanged={onCurationChanged} /> : null}
   {draft.providerKind !== "none" && draft.chatModel.trim() ? (
-    <CapabilityQualificationPanel
-      baseId={`${baseId}-cap-qual`}
-      modelId={draft.chatModel}
-      baseUrl={draft.baseUrl}
-      apiKeyDraft={apiKeyDraft}
-      enabled
-      onReadinessChanged={onModelReadinessChanged}
-    />
+    <>
+      {studio ? <h3 id={qualificationId} tabIndex={-1}>Capability checks</h3> : null}
+      <CapabilityQualificationPanel
+        baseId={`${baseId}-cap-qual`}
+        modelId={draft.chatModel}
+        baseUrl={draft.baseUrl}
+        apiKeyDraft={apiKeyDraft}
+        enabled
+        onReadinessChanged={onModelReadinessChanged}
+      />
+    </>
   ) : null}
 </div>
 

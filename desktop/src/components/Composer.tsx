@@ -280,6 +280,7 @@ export function Composer({
       <textarea
         ref={taRef}
         className="composer__textarea"
+        aria-label="Message"
         id={`${id}-input`}
         aria-describedby={`${id}-hint`}
         placeholder="Message ContextDesk…"
