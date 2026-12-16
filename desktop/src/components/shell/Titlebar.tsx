@@ -1,10 +1,13 @@
 import type { MouseEvent as ReactMouseEvent } from "react";
 import { IconSettings, IconSpark } from "../icons";
 import type { SkinId } from "../../lib/skins";
+import mark from "../../assets/studio/contextdesk.svg";
 import { ThemePicker } from "../ThemePicker";
 
 type Props = {
   productName: string;
+  workspaceName?: string;
+  onOpenPalette?: () => void;
   scopeLabel: string;
   egressLabel: string;
   localOnly: boolean;
@@ -39,6 +42,8 @@ function startWindowDrag(e: ReactMouseEvent): void {
 /** App chrome titlebar (#146 / #153). */
 export function Titlebar({
   productName,
+  workspaceName,
+  onOpenPalette,
   scopeLabel,
   egressLabel,
   localOnly,
@@ -49,6 +54,9 @@ export function Titlebar({
   onOpenSettings,
   onThemeChange,
 }: Props) {
+  const shortcut = typeof navigator !== "undefined" &&
+    /Mac|iPhone|iPad|iPod/i.test(navigator.platform || navigator.userAgent)
+      ? "⌘K" : "Ctrl+K";
   return (
     <header
       className="titlebar"
@@ -57,18 +65,18 @@ export function Titlebar({
     >
       <div className="titlebar__brand" data-tauri-drag-region>
         <span className="titlebar__brand-chip" data-tauri-drag-region>
-          <IconSpark title={productName} />
+          {onOpenPalette ? <img src={mark} width="32" height="32" alt="" draggable={false} /> : <IconSpark title={productName} />}
         </span>
-        <span data-tauri-drag-region>{productName}</span>
+        <span className="titlebar__name" data-tauri-drag-region>{productName}</span>
         <button
           type="button"
           className="chip titlebar__no-drag"
           data-no-drag
           data-tone={hasWorkspace ? "ok" : "warn"}
           onClick={onOpenWorkspace}
-          title="Workspace scope"
+          title={workspaceName ? workspaceName + " · " + scopeLabel : "Workspace scope"}
         >
-          {scopeLabel}
+          {workspaceName || scopeLabel}
         </button>
         <button
           type="button"
@@ -88,16 +96,25 @@ export function Titlebar({
       {/* Dedicated empty drag surface — chips/actions otherwise leave almost none. */}
       <div className="titlebar__drag" data-tauri-drag-region aria-hidden />
       <div className="titlebar__actions" data-no-drag>
-        <span
-          className="titlebar__kbd-hint titlebar__no-drag"
-          title="Command palette"
-          aria-hidden
-        >
-          {typeof navigator !== "undefined" &&
-          /Mac|iPhone|iPad|iPod/i.test(navigator.platform || navigator.userAgent)
-            ? "⌘K"
-            : "Ctrl+K"}
-        </span>
+        {onOpenPalette ? (
+          <button
+            type="button"
+            className="studio-search"
+            aria-label="Search commands and chats"
+            title="Search commands and chats"
+            onClick={onOpenPalette}
+          >
+            <svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true">
+              <circle cx="8.5" cy="8.5" r="6" /><path d="m13 13 4 4" />
+            </svg>
+            <span>Search commands and chats</span>
+            <kbd>{shortcut}</kbd>
+          </button>
+        ) : (
+          <span className="titlebar__kbd-hint titlebar__no-drag" title="Command palette" aria-hidden>
+            {shortcut}
+          </span>
+        )}
         <button
           type="button"
           className="icon-btn titlebar__no-drag"

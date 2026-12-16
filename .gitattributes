@@ -32,3 +32,6 @@ fixtures/gateway-cost-ledger/** text eol=lf
 # Triage SDK v2 golden request/replay files are compared byte-for-byte.
 # Keep their serialized JSON LF-stable on Windows as well as Unix.
 fixtures/triage-sdk/** text eol=lf
+
+# Compare the reviewed case handoff with the exact bytes exported by the browser.
+collab/web/src/investigations/war-room/fixtures/reviewed-evidence.json text eol=lf

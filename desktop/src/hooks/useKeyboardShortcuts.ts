@@ -27,7 +27,7 @@ export type KeyboardShortcutHandlers = {
 export function useKeyboardShortcuts(h: KeyboardShortcutHandlers) {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.defaultPrevented) return;
+      if (e.defaultPrevented || e.isComposing || e.keyCode === 229) return;
       const editable = isEditableTarget(e.target);
       const primary = hasPrimaryMod(e);
 
@@ -58,7 +58,7 @@ export function useKeyboardShortcuts(h: KeyboardShortcutHandlers) {
       // Cmd/Ctrl+K palette — allowlisted in inputs
       if (primary && !e.shiftKey && (e.key === "k" || e.key === "K")) {
         e.preventDefault();
-        h.onOpenPalette();
+        if (!h.modalOpen && !h.permissionOpen) h.onOpenPalette();
         return;
       }
 

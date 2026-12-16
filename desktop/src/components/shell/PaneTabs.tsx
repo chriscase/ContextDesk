@@ -1,58 +1,83 @@
 import { nextRovingIndex } from "../../lib/a11y";
 import type { PaneId } from "../../lib/session";
+import { groupedPaneOrder, paneOrder, workspacePanes } from "../../lib/workspacePanes";
+import {
+  IconArchive, IconChat, IconCheck, IconFile, IconHelp, IconLink,
+  IconLogExplorer, IconModules, IconSkills, IconWorkspace,
+} from "../icons";
 
-const PANES: { id: PaneId; label: string }[] = [
-  { id: "chat", label: "Chat" },
-  { id: "archive", label: "Archive" },
-  { id: "memory", label: "Memory" },
-  { id: "compose", label: "Compose" },
-  { id: "source", label: "Source" },
-  { id: "todos", label: "Todos" },
-  { id: "logs", label: "Logs" },
-  { id: "investigations", label: "Investigations" },
-  { id: "harvest", label: "Harvest" },
-  { id: "help", label: "Help" },
-];
+const icons = {
+  chat: IconChat,
+  archive: IconArchive,
+  memory: IconModules,
+  compose: IconFile,
+  source: IconLink,
+  todos: IconCheck,
+  logs: IconLogExplorer,
+  investigations: IconWorkspace,
+  harvest: IconSkills,
+  help: IconHelp,
+};
 
 type Props = {
   pane: PaneId;
   onChange: (p: PaneId) => void;
+  vertical?: boolean;
+  home?: boolean;
+  compact?: boolean;
 };
 
-/** Main pane tablist (#146 / #149). */
-export function PaneTabs({ pane, onChange }: Props) {
+/** One tablist owns the active panel, including in the compact rail. */
+export function PaneTabs({ pane, onChange, vertical, home, compact }: Props) {
+  const order = vertical ? groupedPaneOrder : paneOrder;
   return (
     <div
-      className="pane-tabs"
+      className={vertical ? "studio-tabs" : "pane-tabs"}
       role="tablist"
+      aria-orientation={vertical ? "vertical" : "horizontal"}
       aria-label="Main panes"
       onKeyDown={(e) => {
-        const order = PANES.map((p) => p.id);
+        if (e.nativeEvent.isComposing || e.ctrlKey || e.altKey || e.metaKey) return;
         const idx = order.indexOf(pane);
         const next = nextRovingIndex(idx < 0 ? 0 : idx, order.length, e.key);
         if (next == null) return;
         e.preventDefault();
-        onChange(order[next]);
+        const id = order[next]!;
+        onChange(id);
         window.requestAnimationFrame(() => {
-          document.getElementById(`pane-tab-${order[next]}`)?.focus();
+          document.getElementById("pane-tab-" + id)?.focus();
         });
       }}
     >
-      {PANES.map(({ id, label }) => (
-        <button
-          key={id}
-          id={`pane-tab-${id}`}
-          type="button"
-          role="tab"
-          aria-selected={pane === id}
-          aria-controls={`pane-panel-${id}`}
-          tabIndex={pane === id ? 0 : -1}
-          data-active={pane === id ? "true" : "false"}
-          onClick={() => onChange(id)}
-        >
-          {label}
-        </button>
-      ))}
+      {order.map((id, index) => {
+        const { label, title, group } = workspacePanes[id];
+        const text = vertical ? (id === "chat" && home ? "Home" : title) : label;
+        const Icon = icons[id];
+        const groupStart = index === 0 || workspacePanes[order[index - 1]!].group !== group;
+        return (
+          <button
+            key={id}
+            id={`pane-tab-${id}`}
+            type="button"
+            role="tab"
+            aria-selected={pane === id}
+            aria-controls={pane === id ? `pane-panel-${id}` : undefined}
+            tabIndex={pane === id ? 0 : -1}
+            data-active={pane === id ? "true" : "false"}
+            data-group={vertical && groupStart ? group : undefined}
+            title={compact ? text : undefined}
+            aria-label={vertical ? text : undefined}
+            onClick={() => onChange(id)}
+          >
+            {vertical && (id === "chat" && home ? (
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true">
+                <path d="M3 10 12 3l9 7v10H15v-6H9v6H3Z" strokeLinejoin="round" />
+              </svg>
+            ) : <Icon />)}
+            {!compact && text}
+          </button>
+        );
+      })}
     </div>
   );
 }

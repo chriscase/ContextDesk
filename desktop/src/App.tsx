@@ -10,6 +10,8 @@ import {
   useState,
   type MouseEvent as ReactMouseEvent,
 } from "react";
+import { isPane, paneCommands } from "./lib/workspacePanes";
+import "./styles/components/studio-shell.css";
 import { CommandPalette } from "./components/CommandPalette";
 import { PermissionModal } from "./components/PermissionModal";
 import { RenameChatModal } from "./components/RenameChatModal";
@@ -27,6 +29,7 @@ import { useComposerDrafts } from "./hooks/useComposerDrafts";
 import { useKeyboardShortcuts } from "./hooks/useKeyboardShortcuts";
 import { useLinkedCorpusAttachment } from "./hooks/useLinkedCorpusAttachment";
 import { useResponsiveSidebar } from "./hooks/useResponsiveSidebar";
+import { useStudioHome } from "./hooks/useStudioHome";
 import { useShellState } from "./hooks/useShellState";
 import { useTurnController } from "./hooks/useTurnController";
 import {
@@ -77,10 +80,12 @@ import {
 const tauriEngine = createTauriEngineClient();
 
 export function App() {
-  const shell = useShellState();
+  const studioHome = useStudioHome();
+  const shell = useShellState(studioHome.enabled);
   const responsiveSidebar = useResponsiveSidebar(
-    shell.sidebarCollapsed,
-    shell.setSidebarCollapsed,
+    studioHome.enabled ? studioHome.collapsed : shell.sidebarCollapsed,
+    studioHome.enabled ? studioHome.setCollapsed : shell.setSidebarCollapsed,
+    studioHome.enabled,
   );
   const setShellPane = shell.setPane;
 
@@ -458,12 +463,17 @@ export function App() {
       detail: s.pinned ? "pinned" : undefined,
       group: "session" as const,
     }));
-    return [...actions, ...sessionItems];
+    return [...actions, ...paneCommands, ...sessionItems];
   }, [openChatSessions]);
 
   const onPaletteSelect = useCallback(
     (id: string) => {
       setPaletteOpen(false);
+      if (id.startsWith("pane:")) {
+        const pane = id.slice(5);
+        if (isPane(pane)) shell.setPane(pane);
+        return;
+      }
       if (id === "action:new-chat") {
         createSession();
         shell.setPane("chat");
@@ -696,6 +706,7 @@ export function App() {
             onThemeChange={shell.setTheme}
             uiScale={shell.uiScale}
             onUiScaleChange={shell.setUiScale}
+            studioHome={studioHome}
             onClose={() => shell.closeSettings(() => {})}
             onSaveSetup={shell.onSaveSetup}
             onRecheckHost={shell.refreshHostPreflight}
@@ -714,6 +725,7 @@ export function App() {
     }
     return (
       <PreLaunchScreen
+        studioHome={studioHome}
         productName={shell.branding.name}
         tagline={
           shell.branding.tagline ||
@@ -748,6 +760,7 @@ export function App() {
           onThemeChange={shell.setTheme}
           uiScale={shell.uiScale}
           onUiScaleChange={shell.setUiScale}
+          studioHome={studioHome}
           onClose={() =>
             shell.closeSettings((top) => {
               const el = chatScrollRef.current;
@@ -767,8 +780,10 @@ export function App() {
           }}
         />
       ) : (
-        <div className="app-chrome">
+        <div className={studioHome.enabled ? "app-chrome studio-desk studio-shell" : "app-chrome"}>
           <Titlebar
+            onOpenPalette={studioHome.enabled ? openPalette : undefined}
+            workspaceName={studioHome.enabled && hasAuthorizedWorkspaceContent ? shell.setup.workspaceName ?? undefined : undefined}
             productName={shell.branding.name}
             scopeLabel={shell.scopeLabel}
             egressLabel={shell.egressLabel}
@@ -807,6 +822,14 @@ export function App() {
               }
             >
               <SessionSidebar
+                studio={studioHome.enabled ? {
+                  pane: shell.pane,
+                  home: !activeSession?.linkedCorpusId && messages.length === 0,
+                  narrow: responsiveSidebar.narrow,
+                  onDismiss: responsiveSidebar.dismissNarrow,
+                  onPaneChange: shell.setPane,
+                  onSettings: (section) => shell.openSettings(section, chatScrollRef.current),
+                } : undefined}
                 sessionsReady={sessionsReady}
                 openChatSessions={openChatSessions}
                 activeSessionId={resolvedSessionId}
@@ -832,7 +855,7 @@ export function App() {
                 onResizeKey={(e) => {
                   if (e.key === "ArrowLeft") {
                     e.preventDefault();
-                    shell.setSidebarW((w) => Math.max(140, w - 16));
+                    shell.setSidebarW((w) => Math.max(shell.sidebarMin, w - 16));
                   } else if (e.key === "ArrowRight") {
                     e.preventDefault();
                     shell.setSidebarW((w) => Math.min(420, w + 16));
@@ -846,13 +869,17 @@ export function App() {
                 archiveActive={shell.pane === "archive"}
               />
               <Workspace
+                tabsInSidebar={studioHome.enabled}
                 pane={shell.pane}
                 onPaneChange={shell.setPane}
                 archive={{
+                  studio: studioHome.enabled,
+                  busy: turn.busy,
+                  onOpenSkills: () => shell.openSettings("skills", chatScrollRef.current),
                   refreshKey: archiveRefreshKey,
                   activeSessionId: resolvedSessionId,
-                  onOpenSession: (id) => {
-                    void openSessionById(id);
+                  onOpenSession: (id, checkedSession) => {
+                    void openSessionById(id, checkedSession);
                     shell.setPane("chat");
                   },
                   onSessionsChanged: () => {
@@ -862,6 +889,20 @@ export function App() {
                 }}
                 chat={{
                   branding: shell.branding,
+                  onStudioMemorySaved: shell.refreshMemory,
+                  studioWorkspaceRoots: shell.setup.workspaceRoots,
+                  studioHome: studioHome.enabled
+                    ? {
+                        workspaceName: hasAuthorizedWorkspaceContent
+                          ? shell.setup.workspaceName
+                          : null,
+                        hasRoots: shell.setup.workspaceRoots.length > 0,
+                        hasHostReport: shell.hostPreflightReport != null,
+                        sessionsReady,
+                        onSelectSession: setActiveSessionId,
+                        onOpenLogs: () => shell.setPane("logs"),
+                      }
+                    : undefined,
                   openChatSessions,
                   resolvedSessionId,
                   messages,

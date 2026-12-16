@@ -14,6 +14,11 @@ import { describe, expect, it } from "vitest";
 import { captureStaticDemoRoutes } from "./demo-static.js";
 import { buildDemoApp, DEMO_PASSWORD, DEMO_USERNAME } from "./demo.js";
 import { parseCaseList, parseContributionList } from "@cd-collab/contracts";
+import {
+  compactInvestigationLocator,
+  parseInvestigationActivityPage,
+  parseInvestigationResourceResolve,
+} from "@cd-collab/contracts/investigation-activity";
 
 function cookieOf(headers: Record<string, unknown>): string {
   const raw = headers["set-cookie"];
@@ -200,6 +205,39 @@ describe("the demo stays synthetic", () => {
 });
 
 describe("the read-only static fallback covers every investigation it lists", () => {
+  it("resolves checkout discussion and all paged activity links using the browser's exact locator", async () => {
+    const demo = await buildDemoApp({ staticDir: null });
+    try {
+      const routes = await captureStaticDemoRoutes(demo.app, demo.caseId);
+      const resolver = "GET /api/investigation-resources/resolve";
+      const expected = new Set<string>();
+      const params = new URLSearchParams({ limit: "30" });
+      let page = parseInvestigationActivityPage(routes[`GET /api/investigation-activity?${params}`]);
+      expect(page.items.some((item) => item.investigationId === demo.caseId &&
+        item.locator.kind === "discussion_message")).toBe(true);
+      expect(page.nextCursor).toBeTruthy();
+      for (;;) {
+        for (const item of page.items) {
+          const locator = compactInvestigationLocator(item.locator);
+          const key = `${resolver}?${new URLSearchParams({ locator })}`;
+          expected.add(key);
+          const resolved = parseInvestigationResourceResolve(routes[key]);
+          expect(resolved.authorized).toBe(true);
+          expect(resolved.locator).toEqual(item.locator);
+          expect(resolved.locator.pathname).toBe(item.resolvedRoute);
+        }
+        if (!page.nextCursor) break;
+        params.set("cursor", page.nextCursor);
+        page = parseInvestigationActivityPage(routes[`GET /api/investigation-activity?${params}`]);
+      }
+      // The static fetch shim falls back to the bare path for unknown queries.
+      // There must be no blanket grant for an uncaptured locator.
+      expect(new Set(Object.keys(routes).filter((key) => key.startsWith(resolver)))).toEqual(expected);
+    } finally {
+      await demo.app.close();
+    }
+  });
+
   it("captures the case view routes for each seeded investigation, not only the primary one", async () => {
     const demo = await buildDemoApp({ staticDir: null });
     try {
