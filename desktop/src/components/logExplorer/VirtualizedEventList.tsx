@@ -99,7 +99,7 @@ function levelClass(level: string): string {
   return `log-explorer__level log-explorer__level--${semantic.cssClass}`;
 }
 
-function semanticLevel(level: string): {
+export function semanticLevel(level: string): {
   token: string;
   cssClass: string;
   collisionKey: string;
@@ -864,6 +864,7 @@ export function VirtualizedEventList({
               role="listitem"
               tabIndex={0}
               data-seq={e.seq}
+              data-severity={semanticLevel(e.level).cssClass}
               data-index={index}
               data-expanded={wrapText ? "true" : "false"}
               data-truncated={previewTruncated ? "true" : "false"}

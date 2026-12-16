@@ -70,6 +70,7 @@
 }
 
 .cmd-palette__item {
+  cursor: pointer;
   width: 100%;
   display: flex;
   flex-direction: column;
