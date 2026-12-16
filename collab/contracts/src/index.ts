@@ -237,6 +237,23 @@ export type {
 } from "./investigation-collection-browser.js";
 
 export {
+  INVESTIGATION_LABEL_SEARCH_ERRORS,
+  INVESTIGATION_LABEL_SEARCH_LIMITS,
+  INVESTIGATION_LABEL_SEARCH_PAGE_SCHEMA_ID,
+  INVESTIGATION_LABEL_SEARCH_PATH,
+  INVESTIGATION_LABEL_SEARCH_QUERY_SCHEMA_ID,
+  parseInvestigationLabelSearchPage,
+  parseInvestigationLabelSearchQuery,
+} from "./investigation-label-search.js";
+export type {
+  InvestigationLabelFacetBucketV1,
+  InvestigationLabelFacetV1,
+  InvestigationLabelSearchErrorV1,
+  InvestigationLabelSearchPageV1,
+  InvestigationLabelSearchQueryV1,
+} from "./investigation-label-search.js";
+
+export {
   INVESTIGATION_OPERATIONS_QUEUE_COORDINATION_SCOPES,
   INVESTIGATION_OPERATIONS_QUEUE_LIMITS,
   INVESTIGATION_OPERATIONS_QUEUE_PAGE_SCHEMA_ID,

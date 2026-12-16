@@ -1,8 +1,8 @@
 # ContextDesk Goal 11 — Cross-investigation label search and facets
 
-**Decision status — Proposal pending owner selection.** This packet proposes
-deferred successor 1 for owner approval. Implementation begins only after an
-explicit selection. [Living backlog, queue and ranking rules](../design/WAR_ROOM_CONTINUOUS_DELIVERY_BACKLOG.md#L160-L199)
+**Decision status — Selected.** The owner selected deferred successor 1 on
+2026-12-06 and approved the W0 gate on 2026-12-16. Delivery is tracked in epic
+[#1210](https://github.com/chriscase/ContextDesk/issues/1210). [Living backlog, queue and ranking rules](../design/WAR_ROOM_CONTINUOUS_DELIVERY_BACKLOG.md#L160-L199)
 
 ## Outcome and limits
 

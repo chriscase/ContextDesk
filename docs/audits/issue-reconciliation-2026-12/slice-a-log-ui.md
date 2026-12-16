@@ -10,8 +10,8 @@ condition for which the cited source, test, or receipt does not establish a pass
 
 | Verdict | Count |
 | --- | ---: |
-| DONE-ON-MAIN | 3 |
-| DONE-EXCEPT-OWNER-PROOF | 14 |
+| DONE-ON-MAIN | 2 |
+| DONE-EXCEPT-OWNER-PROOF | 15 |
 | PARTIAL | 20 |
 | NOT-STARTED | 2 |
 | SUPERSEDED | 1 |
@@ -54,7 +54,7 @@ condition for which the cited source, test, or receipt does not establish a pass
 | [#733](https://github.com/chriscase/ContextDesk/issues/733) | Host test: track linked preflight helper instead of stale inline guard name | PARTIAL | [`b4e1a69b`](https://github.com/chriscase/ContextDesk/commit/b4e1a69b), [`bea0ff33`](https://github.com/chriscase/ContextDesk/commit/bea0ff33) · [checks](#issue-733) | Run the exact replacement regression and broad Tauri library suite. |
 | [#736](https://github.com/chriscase/ContextDesk/issues/736) | Log Explorer: place the start-of-results boundary above lane rows | DONE-EXCEPT-OWNER-PROOF | [`0defd9e6`](https://github.com/chriscase/ContextDesk/commit/0defd9e6) · [checks](#issue-736) | Verify boundary geometry in the package with one and two lanes. |
 | [#737](https://github.com/chriscase/ContextDesk/issues/737) | Log Explorer: keep Find busy and cancellation state truthful | DONE-ON-MAIN | [`9ffe42e4`](https://github.com/chriscase/ContextDesk/commit/9ffe42e4), [`13e5c0ef`](https://github.com/chriscase/ContextDesk/commit/13e5c0ef) · [checks](#issue-737) | None. |
-| [#738](https://github.com/chriscase/ContextDesk/issues/738) | Diagnostic export: neutralize active Markdown in user-controlled fields | DONE-ON-MAIN | [`81b32480`](https://github.com/chriscase/ContextDesk/commit/81b32480) · [checks](#issue-738) | None. |
+| [#738](https://github.com/chriscase/ContextDesk/issues/738) | Diagnostic export: neutralize active Markdown in user-controlled fields | DONE-EXCEPT-OWNER-PROOF | [`81b32480`](https://github.com/chriscase/ContextDesk/commit/81b32480) · [checks](#issue-738) | Run `cargo test log_diagnostic` in `desktop/src-tauri` on the owner Mac; the recorded run used an out-of-repo probe crate. |
 | [#739](https://github.com/chriscase/ContextDesk/issues/739) | Packaged demo: verify the exact bundled fixture before publication | PARTIAL | [`864f163a`](https://github.com/chriscase/ContextDesk/commit/864f163a), [`a106613d`](https://github.com/chriscase/ContextDesk/commit/a106613d) · [checks](#issue-739) | Execute trusted-host post-ingest, cleanup and activation cases on audited main. |
 | [#745](https://github.com/chriscase/ContextDesk/issues/745) | Linked log chat: make general triage effective on 250k+ corpora | PARTIAL | [`76994b90`](https://github.com/chriscase/ContextDesk/commit/76994b90), [`807400ce`](https://github.com/chriscase/ContextDesk/commit/807400ce), [`7d0f7518`](https://github.com/chriscase/ContextDesk/commit/7d0f7518) · [checks](#issue-745) | Remove the ambiguous correlation-failure projection and run the native synthetic 250k provider criterion. |
 | [#767](https://github.com/chriscase/ContextDesk/issues/767) | UI polish: align reading surfaces and harden focus and target accessibility | PARTIAL | [`3211a80e`](https://github.com/chriscase/ContextDesk/commit/3211a80e), [`702d6650`](https://github.com/chriscase/ContextDesk/commit/702d6650) · [checks](#issue-767) | Complete computed layout/accessibility and target-size evidence across themes and scales. |
@@ -884,6 +884,8 @@ Handbook impact: none — reconciliation records current behavior and changes no
 **Main history.** [`81b32480`](https://github.com/chriscase/ContextDesk/commit/81b32480).
 
 - The trusted report builder re-redacts free text and neutralizes punctuation when rendering Markdown, leaving trusted structure and structured JSON intact. This covers note, corpus label, statuses, examples and suppression annotations. The host uses the stored preview and maintains platform no-clobber behavior. See `desktop/src-tauri/src/log_diagnostic_report.rs:373–459,901–946,946–1336,1617–1714`, `desktop/src-tauri/src/log_diagnostics.rs:43–95` and `desktop/src-tauri/src/lib.rs:10499–10533`. The actual source modules' tests below exercise Markdown and JSON, redaction and atomic publication; renderer tests cover preview/copy/save and cancel interaction.
+
+**Review note (2026-12-16).** The test run below compiled the host modules in an out-of-repo crate (`../diagnostic-host-probe`), so it is not proof for the shipped crate. Hosted CI does not run `desktop/src-tauri` tests. The verdict is DONE-EXCEPT-OWNER-PROOF until `cargo test log_diagnostic` passes in `desktop/src-tauri` on the owner Mac.
 
 **Draft close comment for #738**
 
