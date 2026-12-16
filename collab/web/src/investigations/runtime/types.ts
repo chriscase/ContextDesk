@@ -1,3 +1,4 @@
+import type { InvestigationLabelSearchPageV1 } from "@cd-collab/contracts/investigation-label-search";
 import type { RuntimeFailure } from "./errors.js";
 
 export const MAX_EVIDENCE_UPLOAD_BYTES = 1_000_000;
@@ -22,6 +23,29 @@ export type ResourceState<T> =
   | { status: "loading"; previous?: T }
   | { status: "ready"; value: T }
   | { status: "failed"; error: RuntimeFailure; previous?: T };
+
+/** Label pages never expose a cursor or retain stale data on failure. */
+export type InvestigationLabelSearchController =
+  | {
+      readonly status: "idle" | "loading" | "denied" | "invalid";
+      readonly loadMore: null;
+      readonly retry: null;
+    }
+  | {
+      readonly status: "malformed" | "transport-failure";
+      readonly loadMore: null;
+      readonly retry: () => void;
+    }
+  | {
+      readonly status: "ready" | "empty";
+      readonly items: Readonly<InvestigationLabelSearchPageV1["items"]>;
+      readonly labelFacet: InvestigationLabelSearchPageV1["labelFacet"];
+      readonly hiddenArchivedCount: number;
+      readonly hasMore: boolean;
+      readonly restarted: boolean;
+      readonly loadMore: (() => void) | null;
+      readonly retry: () => void;
+    };
 
 /** The public progress of one mutation, with no transport object attached. */
 export type MutationState<TResult = void> =
