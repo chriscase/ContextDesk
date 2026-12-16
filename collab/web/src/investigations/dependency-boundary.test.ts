@@ -12,6 +12,7 @@ type CoveredRuntimeOperation =
   | "GET case"
   | "GET cases"
   | "POST cases"
+  | "POST label-search"
   | "GET contributions"
   | "POST contributions"
   | "GET evidence"
@@ -154,6 +155,7 @@ function coveredOperation(
   if (route === null) return null;
   const method = requestMethod(call);
 
+  if (route === "/api/cases/label-search" && method === "POST") return "POST label-search";
   if (route === "/api/cases" && (method === "GET" || method === "POST")) {
     return `${method} cases`;
   }
@@ -695,6 +697,15 @@ describe("Investigation Runtime V1 dependency boundary", () => {
     expect(drift).toEqual([
       "collab/web/src/UnexpectedRuntimeBypass.ts: expected [], observed [GET cases]",
     ]);
+
+    const labelPath = resolve(WEB_SRC, "UnexpectedLabelSearch.ts");
+    const labelSource = parseSourceText(labelPath, [
+      'import { protectedApiFetch } from "./protected-api.js";',
+      'export const read = () => protectedApiFetch("/api/cases/label-search", { method: "POST" });',
+    ].join("\n"));
+    expect(coveredOperationDebt([{ path: labelPath, source: labelSource }])).toEqual({
+      "collab/web/src/UnexpectedLabelSearch.ts": ["POST label-search"],
+    });
 
     const judgmentPath = resolve(WEB_SRC, "UnexpectedJudgmentBypass.ts");
     const judgmentSource = parseSourceText(

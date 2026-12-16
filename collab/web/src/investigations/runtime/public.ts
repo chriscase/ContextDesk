@@ -61,9 +61,21 @@ export {
   MAX_EVIDENCE_UPLOAD_BYTES,
   type CommandIgnoredReason,
   type CommandOutcome,
+  type InvestigationLabelSearchController,
   type MutationState,
   type ResourceState,
 } from "./types.js";
+export {
+  useInvestigationLabelSearch,
+  type InvestigationLabelSearchQueryInput,
+  type UseInvestigationLabelSearchOptions,
+} from "./controllers/use-investigation-label-search.js";
+export type {
+  InvestigationLabelFacetBucketV1,
+  InvestigationLabelFacetV1,
+  InvestigationLabelSearchPageV1,
+  InvestigationLabelSearchQueryV1,
+} from "@cd-collab/contracts/investigation-label-search";
 export type { InvestigationRuntimeCapabilities } from "./capabilities.js";
 export type {
   ArtifactKind,

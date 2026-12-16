@@ -1,6 +1,7 @@
 import type { CaseV1, ContributionV1 } from "@cd-collab/contracts/investigation-runtime";
 import { vi } from "vitest";
 import type { GatewayResult, InvestigationGateway } from "../gateway.js";
+import type { InvestigationLabelSearchGateway } from "../gateway.js";
 import type { ArtifactAnnotationV1 } from "../annotation-contract.js";
 import { InvestigationRuntimeGatewayHarness } from "../InvestigationRuntimeProvider.js";
 import {
@@ -25,6 +26,14 @@ export function gatewayOk<T>(value: T): GatewayResult<T> {
 
 export function gatewayUnavailable<T>(): GatewayResult<T> {
   return { ok: false, error: { kind: "unavailable", status: 503 } };
+}
+
+/** Opt in explicitly so the legacy double still exercises unsupported reads. */
+export function createInvestigationLabelSearchGatewayDouble() {
+  const searchInvestigationLabels = vi.fn<InvestigationLabelSearchGateway["searchInvestigationLabels"]>(
+    async () => gatewayUnavailable(),
+  );
+  return { ...createInvestigationGatewayDouble(), searchInvestigationLabels };
 }
 
 /**
