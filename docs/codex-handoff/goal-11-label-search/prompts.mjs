@@ -83,6 +83,7 @@ export const ownership = [
   ["docs/audits/issue-reconciliation-2026-12/slice-d-epics-ci.md", "W1B"],
   ["collab/web/src/investigations/runtime/gateway.ts, public.ts, types.ts", "W1D"],
   ["collab/web/src/investigations/runtime/controllers/use-investigation-label-search.ts (new) and controllers/index.ts", "W1D"],
+  ["collab/web/src/investigations/dependency-boundary.test.ts", "W1D"],
   ["collab/server/src/modules/cases/collection-cursor.ts", "W2A"],
   ["collab/server/src/modules/cases/collection-query.ts (server; export keywords only)", "W2A"],
   ["collab/server/src/modules/cases/label-search-query.ts (new)", "W2A"],
@@ -297,6 +298,7 @@ collab/e2e/fixtures/label-search/ holds the narrow shape as data the e2e harness
       "collab/web/src/investigations/runtime/gateway.ts, public.ts and types.ts (additions only)",
       "collab/web/src/investigations/runtime/controllers/use-investigation-label-search.ts (new), its test, and controllers/index.ts",
       "collab/web/src/investigations/runtime/testkit/ (additions only, for a label-search gateway double)",
+      "collab/web/src/investigations/dependency-boundary.test.ts (register the new POST label-search operation only)",
     ],
     spec: `Gateway: add an optional InvestigationLabelSearchGateway with searchInvestigationLabels(query: InvestigationLabelSearchQueryInput, options: GatewayRequestOptions): Promise<GatewayResult<InvestigationLabelSearchPageV1>>, and a resolver that fails closed (returns an explicit unsupported result, never falls back to the ordinary collection list) when a gateway lacks the method. The HTTP implementation sends POST /api/cases/label-search with a JSON body built only from the contract's parser, same credentials and CSRF handling as the existing POST calls, and parses the response with the CL-1 page parser. A 400 with error malformed_cursor or stale_cursor maps to the same typed cursor failure the collection gateway uses (classifyCollectionCursorFailure, around line 741). Label text never goes into a URL, a query string, console output, or any storage API.
 
@@ -357,6 +359,7 @@ Query builder in label-search-query.ts:
 - Apply every ordinary collection filter and archive admission exactly as collection-query.ts does, by importing its pure helpers (matchesFilters, admitsArchived, compareRecordingOrder, comesAfterCursor). You may add export keywords to those helpers in server collection-query.ts; change nothing else in that file.
 - Label facet: for each distinct label, count distinct readable investigations under the other active filters and archive admission, before the selected label and paging apply. One investigation counts once however many files or lanes carry the label. Case variants stay separate. Return at most 32 buckets in exact code-unit order and set capped when more exist. A valid label outside the buckets can still be selected directly.
 - Selected label: keep investigations whose visible current labels include it exactly.
+- The page echoes the normalized selected label in its label field and reports labelFacet as { state: "complete", top, capped } or { state: "unavailable" }, exactly as the contract types say.
 - Hidden archived count must not be label-specific (CLS-02): compute it the way the ordinary collection does, never from label matches in excluded archives.
 - Order createdAt descending then id ascending; default 50, max 100.
 - Cursor: new purpose "investigation-label-search.v1". Bind actor id, isAdmin, canReadPrivate, a digest of the readable case-id set, the query fingerprint (all normalized filters including the exact label, and limit) and the last row's createdAt and id. Keep the fingerprint keyed server-side; no raw label text in the token. Malformed token: 400 malformed_cursor. Any binding mismatch or a missing anchor: 400 stale_cursor.`,
@@ -382,7 +385,7 @@ Query builder in label-search-query.ts:
     prTitle: "Goal 11: evidence label search control component",
     goal: "Build the opt-in label search control exactly as the design reference describes, driven by the W1D controller, as a self-contained shared component that W3 will mount in Investigation First and Keystone.",
     readFirst: [
-      "docs/goals/11-LABEL-SEARCH-UI.md (CL-2; the design reference is authoritative for layout, copy, states, test ids and keyboard behaviour)",
+      "docs/goals/11-LABEL-SEARCH-UI.md (CL-2; the design reference is authoritative for layout, copy, states, accessible names and keyboard behaviour)",
       "docs/goals/11-CROSS-INVESTIGATION-LABEL-SEARCH.md (CLS-04)",
       "collab/web/src/investigations/runtime/controllers/use-investigation-label-search.ts (W1D, merged)",
       "collab/web/src/investigations/strategies/CollectionDiscoveryFilters.tsx and collab/web/src/styles/collection-discovery.css (visual language to match)",
@@ -402,7 +405,7 @@ Accessibility: keyboard reachable in the documented order, visible focus, a poli
 
 Do not mount the component in any strategy yet (W3A does that).`,
     acceptance: [
-      "Component tests cover every state in the design reference, with the documented test ids.",
+      "Component tests cover every state in the design reference and query elements by the role and accessible names it lists.",
       "Typing then pressing Enter, choosing a facet bucket, clearing, and Load more each call the controller exactly once; invalid text makes zero calls.",
       "A test asserts no label text reaches window.location, history, localStorage or sessionStorage during a full interaction.",
       "Keyboard order and focus return after clear match the design reference (test).",
