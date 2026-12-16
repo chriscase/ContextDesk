@@ -11,9 +11,9 @@ export const meta = {
   folder: "docs/codex-handoff/goal-11-label-search/",
   packet: "docs/goals/11-CROSS-INVESTIGATION-LABEL-SEARCH.md",
   baseCommit: "9eb5c68d999f87de94a9e5afd04c432d962e3f5c",
-  updated: "2026-12-11",
+  updated: "2026-12-16",
   // One sentence at the top of the page: what happens next, and who acts.
-  ask: "W1A, W1B and W1C went to Codex early, from codex-wave-1.html. W1D waits for the contract (CL-1). Say go on W0 and Claude reviews and merges the gate PRs, then lands the contract and UI reference.",
+  ask: "Codex has opened draft PRs for W1A (#1227), W1B (#1225) and W1C (#1226). Say go and Claude reviews and merges them along with the W0 gate PRs.",
 };
 
 // Badge vocabulary. Keep keys stable: stories reference them.
@@ -162,7 +162,7 @@ export const stories = [
 
   // ---------------- W1 (Codex) ----------------
   {
-    id: "W1A", wave: "W1", lane: "data", owner: "codex", status: "sent", issue: 1213, slug: "label-history-read",
+    id: "W1A", wave: "W1", lane: "data", owner: "codex", status: "pr", issue: 1213, slug: "label-history-read",
     title: "Batched visible label-history read on every case store",
     deps: ["CL-0"],
     prTitle: "Goal 11: batched visible label-history read on case stores",
@@ -209,7 +209,7 @@ It applies exactly the rule in CaseService.listArtifactAnnotations (owner_only a
     ],
   },
   {
-    id: "W1B", wave: "W1", lane: "recon", owner: "codex", status: "sent", issue: 1214, slug: "reconcile-slice-d",
+    id: "W1B", wave: "W1", lane: "recon", owner: "codex", status: "pr", issue: 1214, slug: "reconcile-slice-d",
     title: "Issue reconciliation slice D: epics, CI and release meta",
     deps: ["CL-0"],
     prTitle: "Issue reconciliation 2026-12: slice D (epics, CI, meta)",
@@ -240,7 +240,7 @@ Output: the one Markdown file, with a summary table (issue, title, kind, verdict
     ],
   },
   {
-    id: "W1C", wave: "W1", lane: "qa", owner: "codex", status: "sent", issue: 1215, slug: "label-search-fixtures",
+    id: "W1C", wave: "W1", lane: "qa", owner: "codex", status: "pr", issue: 1215, slug: "label-search-fixtures",
     title: "Synthetic wide-collection label fixture and cost harness",
     deps: ["CL-0"],
     prTitle: "Goal 11: synthetic label-search fixture and query-cost harness",
