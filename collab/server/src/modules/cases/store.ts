@@ -146,6 +146,14 @@ export interface ArtifactAnnotationRow {
   sourceId: string;
 }
 
+export interface CaseLabelHistoryRow {
+  caseId: string;
+  artifactId: string;
+  artifactPrivacyClass: PrivacyClass;
+  annotationPrivacyClass: PrivacyClass;
+  labelEvent: EvidenceLabelEventV1;
+}
+
 /** Insert-only intent record used to make annotation retries replay-safe. */
 export interface ArtifactAnnotationWriteIntent {
   caseId: string;
@@ -436,6 +444,8 @@ export interface CaseStore {
   getArtifactsByIds(artifactIds: readonly string[]): Promise<ArtifactRow[]>;
   listArtifactsByCase(caseId: string): Promise<ArtifactRow[]>;
   listArtifactAnnotationsByCase(caseId: string): Promise<ArtifactAnnotationRow[]>;
+  /** Pass authorized case IDs and apply caller privacy before projecting history. */
+  listLabelHistoryForCases(caseIds: readonly string[]): Promise<ReadonlyMap<string, readonly CaseLabelHistoryRow[]>>;
   listReferencedContentHashes(): Promise<ReadonlySet<string>>;
   listReferencedContentHashes(): Promise<ReadonlySet<string>>;
   insertArtifact(row: ArtifactRow): Promise<void>;
@@ -877,6 +887,31 @@ export class MemoryCaseStore implements CaseStore {
       .filter((row) => row.caseId === caseId)
       .map((row) => ({ ...row }))
       .sort((a, b) => a.createdAt.localeCompare(b.createdAt) || a.id.localeCompare(b.id));
+  }
+
+  async listLabelHistoryForCases(caseIds: readonly string[]): Promise<ReadonlyMap<string, readonly CaseLabelHistoryRow[]>> {
+    const history = new Map<string, CaseLabelHistoryRow[]>([...new Set(caseIds)].sort().map(id => [id, []]));
+    if (history.size === 0) return history;
+
+    for (const annotation of this.artifactAnnotations.values()) {
+      const rows = history.get(annotation.caseId);
+      if (!rows || annotation.labelEvent == null) continue;
+      const artifact = this.artifacts.get(annotation.artifactId);
+      if (!artifact || artifact.caseId !== annotation.caseId) continue;
+      rows.push({
+        caseId: annotation.caseId,
+        artifactId: annotation.artifactId,
+        artifactPrivacyClass: artifact.privacyClass,
+        annotationPrivacyClass: annotation.privacyClass,
+        labelEvent: { ...parseEvidenceLabelEvent(annotation.labelEvent) },
+      });
+    }
+    for (const rows of history.values()) {
+      rows.sort((a, b) => a.labelEvent.sequence - b.labelEvent.sequence
+        || a.artifactId.localeCompare(b.artifactId)
+        || a.annotationPrivacyClass.localeCompare(b.annotationPrivacyClass));
+    }
+    return history;
   }
 
   async listReferencedContentHashes(): Promise<ReadonlySet<string>> {
@@ -1608,6 +1643,41 @@ export class PgCaseStore implements CaseStore {
       [caseId],
     );
     return result.rows.map((row) => asArtifactAnnotation(row as Record<string, unknown>));
+  }
+
+  async listLabelHistoryForCases(caseIds: readonly string[]): Promise<ReadonlyMap<string, readonly CaseLabelHistoryRow[]>> {
+    const history = new Map<string, CaseLabelHistoryRow[]>([...new Set(caseIds)].sort().map(id => [id, []]));
+    // Keep exact ID matching and use the UUID case_id indexes. Noncanonical
+    // IDs remain empty map entries and never reach PostgreSQL's UUID cast.
+    const queryIds = [...history.keys()].filter(id =>
+      /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(id));
+    if (queryIds.length === 0) return history;
+
+    const result = await this.db.query<{
+      case_id: string;
+      artifact_id: string;
+      artifact_privacy_class: PrivacyClass;
+      annotation_privacy_class: PrivacyClass;
+      label_event: unknown;
+    }>(
+      `SELECT n.case_id, n.artifact_id, a.privacy_class AS artifact_privacy_class,
+              n.privacy_class AS annotation_privacy_class, n.label_event
+       FROM artifact_annotations n
+       JOIN evidence_artifacts a ON a.id = n.artifact_id AND a.case_id = n.case_id
+       WHERE n.case_id = ANY($1::uuid[]) AND n.label_event IS NOT NULL
+       ORDER BY n.case_id, n.label_event->'sequence', n.artifact_id, n.privacy_class`,
+      [queryIds],
+    );
+    for (const row of result.rows) {
+      history.get(row.case_id)!.push({
+        caseId: row.case_id,
+        artifactId: row.artifact_id,
+        artifactPrivacyClass: row.artifact_privacy_class,
+        annotationPrivacyClass: row.annotation_privacy_class,
+        labelEvent: parseEvidenceLabelEvent(row.label_event),
+      });
+    }
+    return history;
   }
 
   async listReferencedContentHashes(): Promise<ReadonlySet<string>> {
