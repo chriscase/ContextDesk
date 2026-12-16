@@ -162,6 +162,7 @@ import {
   loadEvidencePlacementFromStorage,
   subscribeEvidenceLanesApply,
 } from "../../lib/logExplorer/evidenceLaneApplyBridge";
+import { ComparisonBar, EventPair, residentComparison } from "./EventComparison";
 import { buildAlignedLaneRows } from "../../lib/logExplorer/alignment";
 import { createLinkedScrollCoordinator } from "../../lib/logExplorer/linkedScrollCoordinator";
 import { HelpTip } from "../HelpTip";
@@ -951,6 +952,8 @@ export function LogExplorer({ corpusId }: Props) {
       }
     >
   >({});
+  const [mergedLayout, setMergedLayout] = useState(false);
+  const [mergedScrollSeq, setMergedScrollSeq] = useState<number | null>(null);
   const [focusLaneId, setFocusLaneId] = useState<string | null>(null);
   const [selected, setSelected] = useState<Set<number>>(new Set());
   const [highlight, setHighlight] = useState<Set<number>>(new Set());
@@ -1748,6 +1751,16 @@ export function LogExplorer({ corpusId }: Props) {
     };
   }, []);
 
+  const setTimeLinkMode = useCallback(
+    (mode: TimeLinkMode) => {
+      if (mode === "align_time") alignedScrollCoordinator.reset(0);
+      setMergedLayout(false);
+      setLinkMode(mode);
+      saveLinkMode(corpusId, mode);
+    },
+    [alignedScrollCoordinator, corpusId],
+  );
+
   // Breakpoint observer
   useEffect(() => {
     const el = rootRef.current;
@@ -1802,7 +1815,7 @@ export function LogExplorer({ corpusId }: Props) {
       ro.disconnect();
       window.removeEventListener("resize", onWindowResize);
     };
-  }, []);
+  }, [setTimeLinkMode]);
 
   const usableEvidenceWidth =
     breakpoint === "narrow"
@@ -1904,6 +1917,8 @@ export function LogExplorer({ corpusId }: Props) {
     setLaneCountStates({});
     setLaneTimeStates({});
     setLaneScrollSeq({});
+    setMergedLayout(false);
+    setMergedScrollSeq(null);
     setFacets(null);
     setTimelineReady(false);
     setSelected(new Set());
@@ -2516,6 +2531,8 @@ export function LogExplorer({ corpusId }: Props) {
     setLaneCountStates({});
     setLaneTimeStates({});
     setLaneScrollSeq({});
+    setMergedLayout(false);
+    setMergedScrollSeq(null);
     setNextCursor(null);
     setSelected(new Set());
     setHighlight(new Set());
@@ -2982,6 +2999,7 @@ export function LogExplorer({ corpusId }: Props) {
       applyNeighborhoodToLane(nb, laneId);
       setFocusLaneId(laneId);
       setLaneScrollSeq((m) => ({ ...m, [laneId]: seq }));
+      setMergedScrollSeq(seq);
       if (opts?.focusRow) {
         setBookmarkFocusTarget({ laneId, seq });
       }
@@ -3142,6 +3160,7 @@ export function LogExplorer({ corpusId }: Props) {
       if (!isCurrent()) return "missing";
       setFocusLaneId(targetLane.id);
       setLaneScrollSeq((m) => ({ ...m, [targetLane.id]: match.seq }));
+      setMergedScrollSeq(match.seq);
       return "focused";
     }
     const status = await seekToSeq(match.seq, {
@@ -3553,7 +3572,7 @@ export function LogExplorer({ corpusId }: Props) {
       else next.add(e.seq);
       return next;
     });
-    if (linkMode !== "independent" && laneCount > 1) {
+    if (!merged && linkMode !== "independent" && laneCount > 1) {
       const packed = lanes.slice(0, laneCount).map((l) => ({
         id: l.id,
         events: (laneEvents[l.id] ?? []).map((x): LaneEventRef => ({
@@ -4300,6 +4319,7 @@ export function LogExplorer({ corpusId }: Props) {
         if (residentTarget) {
           setFocusLaneId(matchingLane.id);
           setLaneScrollSeq((m) => ({ ...m, [matchingLane.id]: seq }));
+          setMergedScrollSeq(seq);
           setBookmarkFocusTarget({ laneId: matchingLane.id, seq });
           showDetail(residentTarget);
           setSelected(new Set([seq]));
@@ -4463,6 +4483,7 @@ export function LogExplorer({ corpusId }: Props) {
     );
     setPreferredLaneCount(recipe.visibleLaneCount);
     setLaneCount(Math.min(recipe.visibleLaneCount, maxLaneCount));
+    setMergedLayout(false);
     setLinkMode(recipe.linkMode);
     saveLinkMode(corpusId, recipe.linkMode);
     setFocusLaneId(recipe.focusedLaneId);
@@ -5164,6 +5185,7 @@ export function LogExplorer({ corpusId }: Props) {
 
   /** User-composed lanes: change count without inventing first-N source assignment (#486). */
   const configureLanes = (n: number) => {
+    setMergedLayout(false);
     const count = clampLaneCount(n);
     setPreferredLaneCount(count);
     setLaneCount(Math.min(count, maxLaneCount));
@@ -5200,6 +5222,7 @@ export function LogExplorer({ corpusId }: Props) {
       setLanes(next.lanes);
       setPreferredLaneCount(next.preferredLaneCount);
       setLaneCount(next.laneCount);
+      setMergedLayout(false);
       setLinkMode(next.linkMode);
       if (next.highlightSeqs.length > 0) {
         setHighlight(new Set(next.highlightSeqs));
@@ -5262,12 +5285,6 @@ export function LogExplorer({ corpusId }: Props) {
       saveLanes(corpusId, next);
       return next;
     });
-  };
-
-  const setTimeLinkMode = (mode: TimeLinkMode) => {
-    if (mode === "align_time") alignedScrollCoordinator.reset(0);
-    setLinkMode(mode);
-    saveLinkMode(corpusId, mode);
   };
 
   const recordAlignedRowHeights = useCallback(
@@ -5384,6 +5401,49 @@ export function LogExplorer({ corpusId }: Props) {
   const visibleLanesHaveEvents = lanes
     .slice(0, laneCount)
     .every((lane) => laneTimeStates[lane.id]?.status === "loaded");
+
+  const visibleLanes = useMemo(
+    () => lanes.slice(0, laneCount),
+    [lanes, laneCount],
+  );
+  const comparison = useMemo(
+    () => residentComparison(visibleLanes, laneEvents, timeQuality),
+    [visibleLanes, laneEvents, timeQuality],
+  );
+  // Presentation only. Never issue a new query or save a synthetic lane ID.
+  const merged = mergedLayout && laneCount > 1;
+  const displayLanes = merged
+    ? [{ id: "merged-view", label: "Merged" }]
+    : visibleLanes;
+
+  const switchLayout = (next: boolean) => {
+    if (next === merged) return;
+    setMergedLayout(next);
+    if (next) {
+      const lane = focusLaneId ?? visibleLanes[0]?.id;
+      setMergedScrollSeq(detail?.seq ?? laneViewportAnchors[lane]?.seq ?? null);
+    } else {
+      setLaneScrollSeq(
+        Object.fromEntries(
+          visibleLanes.map(({ id }) => [
+            id,
+            detail && comparison.laneFor.get(detail.seq) === id
+              ? detail.seq
+              : (laneViewportAnchors[id]?.seq ?? null),
+          ]),
+        ),
+      );
+    }
+  };
+
+  const inspectComparedEvent = (event: ExplorerEventDto) => {
+    const laneId = comparison.laneFor.get(event.seq);
+    if (!laneId) return;
+    setFocusLaneId(laneId);
+    setLaneScrollSeq((m) => ({ ...m, [laneId]: event.seq }));
+    setMergedScrollSeq(event.seq);
+    showDetail(event);
+  };
 
   const densityClass = density === "compact" ? "log-explorer--compact" : "";
   const bpClass = `log-explorer--${breakpoint}`;
@@ -6243,6 +6303,7 @@ export function LogExplorer({ corpusId }: Props) {
       data-metadata-presentation={metadataPresentation}
       data-field-emphasis={fieldEmphasis}
       data-lane-count={laneCount}
+      data-event-layout={merged ? "merged" : "lanes"}
       data-max-lane-count={maxLaneCount}
       data-usable-evidence-width={Math.floor(usableEvidenceWidth)}
       data-link-mode={linkMode}
@@ -7698,7 +7759,7 @@ export function LogExplorer({ corpusId }: Props) {
                 }
               }}
             />
-            {linkMode === "align_time" ? (
+            {!merged && linkMode === "align_time" ? (
               <span
                 className="log-explorer__badge"
                 data-testid="aligned-time-axis"
@@ -7707,16 +7768,32 @@ export function LogExplorer({ corpusId }: Props) {
                 blank cells mean no event at that timestamp
               </span>
             ) : null}
-            {linkMode === "align_time" && gaps.length > 0 && (
+            {!merged && linkMode === "align_time" && gaps.length > 0 && (
               <span className="log-explorer__badge log-explorer__badge--warn">
                 {gaps.length} coarse gap region{gaps.length === 1 ? "" : "s"}
               </span>
             )}
           </div>
+          <ComparisonBar
+            view={comparison}
+            merged={merged}
+            multiple={laneCount > 1}
+            active={detail}
+            onMode={switchLayout}
+            canSplit={maxLaneCount >= 2}
+            onCompose={() => {
+              if (laneCount === 1 && maxLaneCount >= 2) configureLanes(2);
+              openLaneEditor();
+            }}
+            onJump={(event) => {
+              inspectComparedEvent(event);
+              setSelected(new Set([event.seq]));
+            }}
+          />
           <div
-            className={`log-explorer__lane-grid log-explorer__lane-grid--${laneCount}`}
+            className={`log-explorer__lane-grid log-explorer__lane-grid--${displayLanes.length}`}
           >
-            {lanes.slice(0, laneCount).map((lane) => {
+            {displayLanes.map((lane) => {
               const laneTime = laneTimeStates[lane.id] ?? {
                 status: "unloaded",
                 quality: null,
@@ -7729,8 +7806,8 @@ export function LogExplorer({ corpusId }: Props) {
                     : laneTime.status === "error"
                       ? "time unavailable · load failed"
                       : "time unavailable · loading";
-              const cursor = laneCursors[lane.id];
-              const paging = lanePaging[lane.id];
+              const cursor = merged ? undefined : laneCursors[lane.id];
+              const paging = merged ? undefined : lanePaging[lane.id];
               const matched = laneMatched[lane.id];
               const countState = laneCountStates[lane.id];
               const boundaryLabel =
@@ -7780,44 +7857,96 @@ export function LogExplorer({ corpusId }: Props) {
                     .join(" ")}
                   data-lane-id={lane.id}
                   data-focused={focusLaneId === lane.id ? "true" : "false"}
-                  data-time-status={laneTime.status}
-                  data-time-quality={laneTime.quality ?? "unavailable"}
+                  data-time-status={merged ? undefined : laneTime.status}
+                  data-time-quality={
+                    merged ? timeQuality : (laneTime.quality ?? "unavailable")
+                  }
                 >
-                  <div className="log-explorer__lane-header">
-                    <strong>{lane.label}</strong>
-                    <span
-                      className={`log-explorer__badge ${
-                        laneTime.quality === "order_only" ||
-                        laneTime.quality == null
-                          ? "log-explorer__badge--warn"
-                          : ""
-                      }`}
-                    >
-                      {laneTimeLabel}
-                    </span>
-                    <span
-                      className={`log-explorer__chat-preview ${
-                        busy && laneMatched[lane.id] == null
-                          ? "log-explorer__loading-inline"
-                          : ""
-                      }`}
-                      data-testid={`lane-count-${lane.id}`}
-                      aria-live="polite"
-                    >
-                      {laneMatchedHint(lane.id)}
-                      {focusLaneId === lane.id ? " · focused" : ""}
-                    </span>
-                    {enabledSuppressionTemplateIds.length > 0 ||
-                    lensSuspended ? (
+                  {merged ? (
+                    <div className="log-explorer__lane-header log-compare__merged">
+                      <strong>
+                        {comparison.chronological
+                          ? "Recorded time · UTC"
+                          : "Sequence order"}
+                      </strong>
+                      <span>Loaded pages only · overlaps counted once</span>
+                      {!comparison.chronological && (
+                        <span>Shared time unavailable</span>
+                      )}
+                      {visibleLanes.some(
+                        ({ id }) =>
+                          laneTimeStates[id]?.status === "error" ||
+                          lanePaging[id]?.error,
+                      ) && (
+                        <span role="alert">
+                          Some lanes failed. Retry in Side by side.
+                        </span>
+                      )}
+                      {visibleLanes.some(
+                        ({ id }) => laneCursors[id]?.hasOlder,
+                      ) && (
+                        <button
+                          type="button"
+                          className="log-explorer__btn"
+                          onClick={() => {
+                            for (const { id } of visibleLanes) {
+                              if (laneCursors[id]?.hasOlder)
+                                void loadOlderLane(id);
+                            }
+                          }}
+                        >
+                          Older
+                        </button>
+                      )}
+                      {visibleLanes.some(
+                        ({ id }) => laneCursors[id]?.hasNewer,
+                      ) && (
+                        <button
+                          type="button"
+                          className="log-explorer__btn"
+                          onClick={() => void loadMore()}
+                        >
+                          Newer
+                        </button>
+                      )}
+                    </div>
+                  ) : (
+                    <div className="log-explorer__lane-header">
+                      <strong>{lane.label}</strong>
                       <span
-                        className="log-explorer__chat-preview"
-                        data-testid={`noise-lens-disclosure-lane-${lane.id}`}
-                        role="note"
+                        className={`log-explorer__badge ${
+                          laneTime.quality === "order_only" ||
+                          laneTime.quality == null
+                            ? "log-explorer__badge--warn"
+                            : ""
+                        }`}
                       >
-                        {noiseLensDisclosureText}
+                        {laneTimeLabel}
                       </span>
-                    ) : null}
-                  </div>
+                      <span
+                        className={`log-explorer__chat-preview ${
+                          busy && laneMatched[lane.id] == null
+                            ? "log-explorer__loading-inline"
+                            : ""
+                        }`}
+                        data-testid={`lane-count-${lane.id}`}
+                        aria-live="polite"
+                      >
+                        {laneMatchedHint(lane.id)}
+                        {focusLaneId === lane.id ? " · focused" : ""}
+                      </span>
+                      {enabledSuppressionTemplateIds.length > 0 ||
+                      lensSuspended ? (
+                        <span
+                          className="log-explorer__chat-preview"
+                          data-testid={`noise-lens-disclosure-lane-${lane.id}`}
+                          role="note"
+                        >
+                          {noiseLensDisclosureText}
+                        </span>
+                      ) : null}
+                    </div>
+                  )}
                   <div
                     className="log-explorer__col-header-viewport"
                     data-testid={`log-explorer-col-header-viewport-${lane.id}`}
@@ -7889,25 +8018,27 @@ export function LogExplorer({ corpusId }: Props) {
                     </div>
                   ) : null}
                   <VirtualizedEventList
-                    events={laneEvents[lane.id] ?? []}
+                    events={
+                      merged ? comparison.events : (laneEvents[lane.id] ?? [])
+                    }
                     alignedRows={
-                      linkMode === "align_time"
+                      !merged && linkMode === "align_time"
                         ? alignedRowsByLane[lane.id]
                         : undefined
                     }
                     linkedScrollCoordinator={
-                      linkMode === "align_time"
+                      !merged && linkMode === "align_time"
                         ? alignedScrollCoordinator
                         : undefined
                     }
                     linkedScrollId={
-                      linkMode === "align_time" ? lane.id : undefined
+                      !merged && linkMode === "align_time" ? lane.id : undefined
                     }
                     alignedLaneId={
-                      linkMode === "align_time" ? lane.id : undefined
+                      !merged && linkMode === "align_time" ? lane.id : undefined
                     }
                     onAlignedRowHeights={
-                      linkMode === "align_time"
+                      !merged && linkMode === "align_time"
                         ? recordAlignedRowHeights
                         : undefined
                     }
@@ -7931,15 +8062,22 @@ export function LogExplorer({ corpusId }: Props) {
                     colWidths={colWidths}
                     expandedSeqs={expandedSeqs}
                     onToggleExpand={toggleExpand}
-                    scrollToSeq={laneScrollSeq[lane.id] ?? null}
+                    scrollToSeq={
+                      merged
+                        ? mergedScrollSeq
+                        : (laneScrollSeq[lane.id] ?? null)
+                    }
                     focusToSeq={
-                      bookmarkFocusTarget?.laneId === lane.id
+                      bookmarkFocusTarget &&
+                      (merged || bookmarkFocusTarget.laneId === lane.id)
                         ? bookmarkFocusTarget.seq
                         : null
                     }
                     onFocusToSeq={(seq) =>
                       setBookmarkFocusTarget((pending) =>
-                        pending?.laneId === lane.id && pending.seq === seq
+                        pending &&
+                        (merged || pending.laneId === lane.id) &&
+                        pending.seq === seq
                           ? null
                           : pending,
                       )
@@ -7947,20 +8085,28 @@ export function LogExplorer({ corpusId }: Props) {
                     onRowClick={onRowClick}
                     onViewportAnchor={(event) => {
                       setTimelineViewportTimestamp(event.ts);
+                      const anchorLane = merged
+                        ? comparison.laneFor.get(event.seq)
+                        : lane.id;
+                      if (!anchorLane) return;
                       const anchor = investigationEventRef(corpusId, event);
                       setLaneViewportAnchors((current) => {
-                        const previous = current[lane.id];
+                        const previous = current[anchorLane];
                         return previous &&
                           previous.seq === anchor.seq &&
                           previous.source === anchor.source &&
                           previous.timestampHint === anchor.timestampHint &&
                           previous.timeQualityHint === anchor.timeQualityHint
                           ? current
-                          : { ...current, [lane.id]: anchor };
+                          : { ...current, [anchorLane]: anchor };
                       });
                     }}
-                    onNearTop={() => void loadOlderLane(lane.id)}
-                    onNearBottom={() => void loadMoreLane(lane.id)}
+                    onNearTop={
+                      merged ? undefined : () => void loadOlderLane(lane.id)
+                    }
+                    onNearBottom={
+                      merged ? undefined : () => void loadMoreLane(lane.id)
+                    }
                   />
                   {paging?.error ? (
                     <div
@@ -8115,6 +8261,13 @@ export function LogExplorer({ corpusId }: Props) {
               </div>
               {detailRepresentation === "formatted" ? (
                 <>
+                  <EventPair
+                    view={comparison}
+                    active={detail}
+                    selected={selected}
+                    onInspect={inspectComparedEvent}
+                    onPair={(a, b) => setSelected(new Set([a.seq, b.seq]))}
+                  />
                   <dl
                     className="log-explorer__detail-metadata"
                     data-testid="detail-metadata"

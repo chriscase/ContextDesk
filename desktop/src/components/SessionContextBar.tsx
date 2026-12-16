@@ -29,6 +29,8 @@ import {
 
 type Props = {
   sessionId: string | null;
+  /** Share the library snapshot with Home without another host read. */
+  onLogCount?: (count: number | null) => void;
   disabled?: boolean;
   updating?: boolean;
   /** Session-pinned skill id (#343). */
@@ -41,6 +43,7 @@ type Props = {
 
 export function SessionContextBar({
   sessionId,
+  onLogCount,
   disabled,
   updating = false,
   pinnedSkillId = null,
@@ -139,19 +142,25 @@ export function SessionContextBar({
     void refresh();
   }, [refresh]);
 
-  const refreshCorpora = useCallback(async () => {
-    try {
-      setCorpora((await hostListLogCorpora()) ?? []);
-    } catch {
-      setCorpora([]);
-    } finally {
+  useEffect(() => {
+    let current = true;
+    async function refreshCorpora() {
+      let list: LogCorpusSummaryDto[] | null;
+      try {
+        list = await hostListLogCorpora();
+      } catch {
+        list = null;
+      }
+      if (!current) return;
+      setCorpora(list ?? []);
+      onLogCount?.(list?.length ?? null);
       setCorporaLoaded(true);
     }
-  }, []);
-
-  useEffect(() => {
     void refreshCorpora();
-  }, [refreshCorpora, sessionId]);
+    return () => {
+      current = false;
+    };
+  }, [onLogCount, sessionId]);
 
   useEffect(() => {
     void hostListSkills()

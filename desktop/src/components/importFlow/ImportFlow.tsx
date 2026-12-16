@@ -7,7 +7,7 @@
  * preview forces a decision or the user asks for it; timezone review is a
  * non-blocking card on the summary, after atomic publication.
  */
-import { useEffect, useMemo, useReducer, useRef, useState } from "react";
+import { useEffect, useReducer, useRef, useState } from "react";
 import type { EngineClient } from "@contextdesk/client";
 import { EngineError } from "@contextdesk/client";
 import {
@@ -19,6 +19,7 @@ import { openDirectoryDialog, openFileDialog } from "../../lib/dialogs";
 import { ProcessProgressPanel } from "../wizards/ProcessProgressPanel";
 import type { ProcessProgressDto } from "../wizards/types";
 import { EvidenceSelector } from "./EvidenceSelector";
+import { ImportInventory, ImportReceipt } from "./ImportReview";
 import { TimeReviewCard } from "./TimeReviewCard";
 import {
   INITIAL_IMPORT_FLOW_STATE,
@@ -124,7 +125,19 @@ export function ImportFlow({
       if (mountedRef.current) setDiagnosticSaving(false);
     }
   };
-  const [confirmed, setConfirmed] = useState(false);
+  // Selection operations always allocate a new set. An unchanged retry keeps
+  // its approval, but a new plan, selection or destination requires a new one.
+  type ReviewedInput = Pick<ImportFlowState, "plan" | "selected" | "path" | "corpusName">;
+  const [approved, setApproved] = useState<ReviewedInput | null>(null);
+  const confirms = (review: ImportFlowState) => Boolean(approved &&
+    approved.plan === review.plan &&
+    approved.selected === review.selected &&
+    approved.path === review.path &&
+    approved.corpusName === review.corpusName);
+  const confirmed = confirms(state);
+  const [refreshRequired, setRefreshRequired] = useState(false);
+  const runActiveRef = useRef(false);
+  const progressOwner = useRef<{correlationId?: string; operationId?: string} | null>(null);
   const [previewExitRequested, setPreviewExitRequested] = useState(false);
   const [previewCancelError, setPreviewCancelError] = useState<string | null>(null);
   const stateRef = useRef(state);
@@ -139,7 +152,14 @@ export function ImportFlow({
 
   useEffect(() => {
     return engine.events.onProcessProgress((progress) => {
-      if (progress.kind !== "log_ingest") return;
+      const owner = progressOwner.current;
+      if (progress.kind !== "log_ingest" || !owner) return;
+      // Tauri adds invocation IDs to the shared progress DTO. Older adapters
+      // can still report untagged progress until we receive a bound update.
+      const { correlation_id, operation_id } = progress as ProcessProgressDto;
+      if (correlation_id && owner.correlationId && correlation_id !== owner.correlationId) return;
+      if (owner.operationId && owner.operationId !== operation_id) return;
+      if (operation_id) owner.operationId = operation_id;
       dispatch({ type: "PROGRESS", progress });
     });
   }, [engine]);
@@ -208,7 +228,13 @@ export function ImportFlow({
         : await openFileDialog("Choose log file or ZIP", [
             { name: "Logs", extensions: ["log", "txt", "json", "jsonl", "zip"] },
           ]);
-    if (!path) return;
+    if (path && mountedRef.current) await preview(path);
+  };
+
+  const preview = async (path: string) => {
+    if (previewActiveRef.current || runActiveRef.current) return;
+    setApproved(null);
+    setRefreshRequired(false);
     dispatch({ type: "PATH_CHOSEN", path });
     previewActiveRef.current = true;
     previewExitRequestedRef.current = false;
@@ -245,7 +271,9 @@ export function ImportFlow({
 
   const runImport = async () => {
     const current = stateRef.current;
-    if (importDisabledReason(current) !== null || !current.path || !current.plan) return;
+    if (current.stage !== "preflight" || !confirms(current) || runActiveRef.current ||
+        importDisabledReason(current) !== null || !current.path || !current.plan) return;
+    runActiveRef.current = true;
     const startedAtMs = Date.now();
     const sourceKind: ImportRunInput["sourceKind"] =
       current.report?.sourceKind === "archive"
@@ -266,7 +294,9 @@ export function ImportFlow({
       }
       // Only expose cancellable parent activity after reservation. There is
       // no host import to cancel while beginDiagnostic is still pending.
-      const correlationId = onRunStarted?.(sourceKind) ?? undefined;
+      const correlationId = onRunStarted?.(sourceKind) ??
+        (globalThis.crypto?.randomUUID ? "import:" + globalThis.crypto.randomUUID() : undefined);
+      progressOwner.current = {correlationId};
       const report = await engine.import.run({
         diagnosticId: id,
         path: current.path,
@@ -297,6 +327,11 @@ export function ImportFlow({
           sourceKind,
         });
       } else {
+        if (error instanceof EngineError && (error.code === "conflict" || error.code === "invalid")) {
+          // The host refused the plan. Do not offer a retry using its old binding.
+          setApproved(null);
+          setRefreshRequired(true);
+        }
         dispatch({
           type: "RUN_FAILED",
           message: sealImportOperatorMessage(
@@ -311,19 +346,17 @@ export function ImportFlow({
           sourceKind,
         });
       }
+    } finally {
+      runActiveRef.current = false;
+      progressOwner.current = null;
     }
   };
 
   const disabledReason = importDisabledReason(state);
+  const operationId = (state.progress as ProcessProgressDto | null)?.operation_id;
   const report = state.report;
   const counts = report?.counts;
   const importableSelected = selectedImportableCount(state);
-  const needReviewCount = useMemo(() => {
-    if (!report) return 0;
-    return report.items.filter(
-      (item) => item.status === "review" && state.selected.has(item.identity),
-    ).length;
-  }, [report, state.selected]);
   const unresolvedTime = state.runReport
     ? state.runReport.confidence.counts.unresolved
     : 0;
@@ -348,8 +381,9 @@ export function ImportFlow({
       {state.stage === "choose" ? (
         <section className="import-flow__choose" aria-label="Choose input">
           <p className="import-flow__lead">
-            Import log files, folders, or ZIP archives into a disposable analysis corpus.
-            Secrets are redacted before anything is stored.
+            Preview a log file, folder or ZIP before creating a local analysis corpus.
+            The importer applies redaction rules. Review sensitive inputs first because
+            automatic detection can miss secrets.
           </p>
           <div className="import-flow__choose-actions">
             <button type="button" className="import-flow__primary" onClick={() => void choose("directory")}>
@@ -391,26 +425,22 @@ export function ImportFlow({
               {importableSelected === 1 ? "" : "s"}
             </strong>
             <span className="import-flow__chips">
+              <span className="import-review__chip-label">Preview totals</span>
               {counts.ready > 0 ? <span className="import-selector__chip import-selector__chip--ready">{counts.ready} ready</span> : null}
               {counts.review > 0 ? <span className="import-selector__chip import-selector__chip--review">{counts.review} review</span> : null}
               {counts.rawFallback > 0 ? <span className="import-selector__chip import-selector__chip--raw_fallback">{counts.rawFallback} raw</span> : null}
               {counts.blocked > 0 ? <span className="import-selector__chip import-selector__chip--blocked">{counts.blocked} blocked</span> : null}
             </span>
           </header>
+          {state.plan && state.path && (
+            <ImportInventory plan={state.plan} selected={state.selected} path={state.path} />
+          )}
+          <p className="import-flow__hint">
+            The desktop importer applies redaction rules and may build a local embedding
+            index. Sensitive text can remain in the local corpus. Original files stay
+            unchanged. The importer does not send logs to your chat model.
+          </p>
           <dl className="import-flow__facts">
-            <dt>Will import as log events</dt>
-            <dd>
-              {importableSelected} source{importableSelected === 1 ? "" : "s"}
-              {needReviewCount > 0
-                ? ` (${needReviewCount} with uncertain formats — review or deselect before importing)`
-                : ""}
-            </dd>
-            <dt>Kept out</dt>
-            <dd>
-              {counts.ignored + counts.unsupported + counts.blocked} item
-              {counts.ignored + counts.unsupported + counts.blocked === 1 ? "" : "s"} — every
-              one listed with its reason under Review selection
-            </dd>
             <dt>Corpus name</dt>
             <dd>
               <input
@@ -425,7 +455,10 @@ export function ImportFlow({
             <input
               type="checkbox"
               checked={confirmed}
-              onChange={(event) => setConfirmed(event.target.checked)}
+              onChange={(event) => setApproved(event.target.checked ? {
+                plan: state.plan, path: state.path, corpusName: state.corpusName,
+                selected: state.selected,
+              } : null)}
             />
             I understand and want to proceed (SoftWrite Accept)
           </label>
@@ -441,7 +474,7 @@ export function ImportFlow({
               type="button"
               className="import-flow__primary"
               disabled={disabledReason !== null || !confirmed}
-              aria-describedby="import-flow-disabled-reason"
+              aria-describedby={disabledReason || !confirmed ? "import-flow-disabled-reason" : undefined}
               onClick={() => void runImport()}
             >
               Import
@@ -453,9 +486,9 @@ export function ImportFlow({
             </p>
           ) : null}
           <p className="import-flow__hint">
-            Every import ends as complete, partial, or rejected. Complete and partial
-            publish one corpus atomically; rejected or cancelled leaves the library
-            unchanged. Partial is not done — the defect ledger names what is missing.
+            A complete or partial import publishes one corpus. Review any defects
+            before trusting a partial result. Rejected and cancelled imports leave
+            the library unchanged.
           </p>
         </section>
       ) : null}
@@ -475,6 +508,8 @@ export function ImportFlow({
           ) : null}
         </>
       ) : null}
+
+      {operationId ? <div className="import-review__operation">Import operation <code>{operationId}</code></div> : null}
 
       {state.stage === "running" ? (
         <>
@@ -527,9 +562,25 @@ export function ImportFlow({
               ? "A corpus was published before this failure — the library is not unchanged."
               : "Nothing was published — the library is unchanged."}
           </p>
+          {refreshRequired && !failedPublished ? (
+            <p className="import-flow__hint">
+              The engine could not accept this plan. Wait for any other import to finish,
+              then refresh the preview and check the suggested selection again.
+            </p>
+          ) : null}
           <div className="import-flow__row">
-            <button type="button" onClick={() => dispatch({ type: "RETRY" })}>
-              Back to review
+            {!refreshRequired && !failedPublished ? (
+              <button type="button" onClick={() => dispatch({ type: "RETRY" })}>
+                Back to review
+              </button>
+            ) : null}
+            {state.path && !failedPublished ? (
+              <button type="button" onClick={() => state.path && void preview(state.path)}>
+                Refresh preview
+              </button>
+            ) : null}
+            <button type="button" onClick={() => dispatch({ type: "RESET" })}>
+              Choose different input
             </button>
           </div>
         </section>
@@ -572,10 +623,11 @@ export function ImportFlow({
                 : `Import finished, but the outcome is unverified (UNKNOWN) — corpus ${state.runReport.corpusId}. The host did not certify completeness.`}{" "}
             {state.runReport.lines.toLocaleString()} events from {state.runReport.files}{" "}
             source{state.runReport.files === 1 ? "" : "s"}.
-            {state.runReport.ignoredFiles > 0
-              ? ` ${state.runReport.ignoredFiles} kept out — counted, never silent.`
+            {!state.runReport.outcome?.counts && state.runReport.ignoredFiles > 0
+              ? ` ${state.runReport.ignoredFiles} ignored by the importer.`
               : ""}
           </p>
+          <ImportReceipt report={state.runReport} />
           {!runIsComplete && runDefects.length > 0 ? (
             <ul className="import-flow__defects">
               {runDefects.map((defect) => (

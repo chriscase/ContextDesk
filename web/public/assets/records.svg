@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 136" fill="none" stroke-linejoin="round">
+  <defs>
+    <linearGradient id="page" x1="0" y1="0" x2=".95" y2="1">
+      <stop stop-color="#544b89"/><stop offset="1" stop-color="#242544"/>
+    </linearGradient>
+    <g id="sheet" stroke="#8071c2" stroke-width="1.5">
+      <path fill="url(#page)" d="M-36 9Q-36 3-30 3H9L33 27V80Q33 86 27 86H-30Q-36 86-36 80Z"/>
+      <path d="M9 3V22Q9 27 14 27H33"/>
+      <path stroke="#bfadef" stroke-width="3" stroke-linecap="round" d="M-21 31H-8M-21 44H18M-21 55H18M-21 66H0"/>
+    </g>
+  </defs>
+  <g stroke="#514278" stroke-dasharray="3 5">
+    <ellipse cx="160" cy="74" rx="125" ry="29" transform="rotate(-12 160 74)"/>
+    <ellipse cx="160" cy="74" rx="125" ry="29" transform="rotate(12 160 74)"/>
+  </g>
+  <g fill="#9880fc">
+    <circle cx="46" cy="58" r="3"/><circle cx="80" cy="111" r="2"/><circle cx="265" cy="36" r="3"/>
+    <circle cx="25" cy="87" r="2" fill="#5bd1bf"/><circle cx="280" cy="97" r="3" fill="#5bd1bf"/>
+  </g>
+  <use href="#sheet" transform="translate(109 36) rotate(-18) scale(.82)" opacity=".65"/>
+  <use href="#sheet" transform="translate(213 34) rotate(18) scale(.82)" opacity=".65"/>
+  <use href="#sheet" transform="translate(160 14)"/>
+  <g stroke-linecap="round">
+    <circle cx="188" cy="87" r="19" fill="#212242" stroke="#ad9fff" stroke-width="4"/>
+    <path d="M202 102L218 118" stroke="#ad9fff" stroke-width="7"/>
+    <path d="M178 87A10 10 0 0 1 188 77" stroke="#73decf" stroke-width="3"/>
+  </g>
+</svg>
