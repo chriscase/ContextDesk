@@ -142,20 +142,20 @@ export const defaultsTaken = [
 export const stories = [
   // ---------------- W0 (Claude) ----------------
   {
-    id: "CL-0", wave: "W0", lane: "claude", owner: "claude", status: "claude", issue: null,
+    id: "CL-0", wave: "W0", lane: "claude", owner: "claude", status: "merged", issue: null,
     title: "Review and merge the gate PRs",
     noIssue: true,
     summary: "Review #1204 and slices A-C (#1206-#1208) in place, mark the Goal 11 packet as selected, fix gaps in one push per PR, merge after green CI.",
     deps: [],
   },
   {
-    id: "CL-1", wave: "W0", lane: "claude", owner: "claude", status: "claude", issue: 1211, key: "contract",
+    id: "CL-1", wave: "W0", lane: "claude", owner: "claude", status: "merged", issue: 1211, key: "contract",
     title: "Freeze the versioned label-search contract",
     summary: "collab/contracts/src/investigation-label-search.ts: opt-in query and page V1, parsers, schema IDs, limits, fixtures, subpath export @cd-collab/contracts/investigation-label-search.",
     deps: ["CL-0"],
   },
   {
-    id: "CL-2", wave: "W0", lane: "claude", owner: "claude", status: "claude", issue: 1212, key: "uispec",
+    id: "CL-2", wave: "W0", lane: "claude", owner: "claude", status: "merged", issue: 1212, key: "uispec",
     title: "Write the label search UI design reference",
     summary: "docs/goals/11-LABEL-SEARCH-UI.md: layout, every state and its copy, keyboard and focus order, test ids, narrow reflow, forced colors.",
     deps: ["CL-0"],
@@ -163,7 +163,7 @@ export const stories = [
 
   // ---------------- W1 (Codex) ----------------
   {
-    id: "W1A", wave: "W1", lane: "data", owner: "codex", status: "pr", issue: 1213, slug: "label-history-read",
+    id: "W1A", wave: "W1", lane: "data", owner: "codex", status: "merged", issue: 1213, slug: "label-history-read",
     title: "Batched visible label-history read on every case store",
     deps: ["CL-0"],
     prTitle: "Goal 11: batched visible label-history read on case stores",
@@ -210,7 +210,7 @@ It applies exactly the rule in CaseService.listArtifactAnnotations (owner_only a
     ],
   },
   {
-    id: "W1B", wave: "W1", lane: "recon", owner: "codex", status: "pr", issue: 1214, slug: "reconcile-slice-d",
+    id: "W1B", wave: "W1", lane: "recon", owner: "codex", status: "merged", issue: 1214, slug: "reconcile-slice-d",
     title: "Issue reconciliation slice D: epics, CI and release meta",
     deps: ["CL-0"],
     prTitle: "Issue reconciliation 2026-12: slice D (epics, CI, meta)",
@@ -241,7 +241,7 @@ Output: the one Markdown file, with a summary table (issue, title, kind, verdict
     ],
   },
   {
-    id: "W1C", wave: "W1", lane: "qa", owner: "codex", status: "pr", issue: 1215, slug: "label-search-fixtures",
+    id: "W1C", wave: "W1", lane: "qa", owner: "codex", status: "merged", issue: 1215, slug: "label-search-fixtures",
     title: "Synthetic wide-collection label fixture and cost harness",
     deps: ["CL-0"],
     prTitle: "Goal 11: synthetic label-search fixture and query-cost harness",
@@ -280,7 +280,7 @@ collab/e2e/fixtures/label-search/ holds the narrow shape as data the e2e harness
     ],
   },
   {
-    id: "W1D", wave: "W1", lane: "runtime", owner: "codex", status: "gated", issue: 1216, slug: "label-search-runtime",
+    id: "W1D", wave: "W1", lane: "runtime", owner: "codex", status: "merged", issue: 1216, slug: "label-search-runtime",
     title: "Runtime gateway and scoped controller for label search",
     deps: ["CL-1"],
     prTitle: "Goal 11: runtime gateway and scoped label-search controller",
@@ -300,7 +300,7 @@ collab/e2e/fixtures/label-search/ holds the narrow shape as data the e2e harness
       "collab/web/src/investigations/runtime/testkit/ (additions only, for a label-search gateway double)",
       "collab/web/src/investigations/dependency-boundary.test.ts (register the new POST label-search operation only)",
     ],
-    spec: `Gateway: add an optional InvestigationLabelSearchGateway with searchInvestigationLabels(query: InvestigationLabelSearchQueryInput, options: GatewayRequestOptions): Promise<GatewayResult<InvestigationLabelSearchPageV1>>, and a resolver that fails closed (returns an explicit unsupported result, never falls back to the ordinary collection list) when a gateway lacks the method. The HTTP implementation sends POST /api/cases/label-search with a JSON body built only from the contract's parser, same credentials and CSRF handling as the existing POST calls, and parses the response with the CL-1 page parser. A 400 with error malformed_cursor or stale_cursor maps to the same typed cursor failure the collection gateway uses (classifyCollectionCursorFailure, around line 741). Label text never goes into a URL, a query string, console output, or any storage API.
+    spec: `Gateway: add an optional InvestigationLabelSearchGateway with searchInvestigationLabels(query: InvestigationLabelSearchQueryV1, options: GatewayRequestOptions): Promise<GatewayResult<InvestigationLabelSearchPageV1>>, and a resolver that fails closed (returns an explicit unsupported result, never falls back to the ordinary collection list) when a gateway lacks the method. The HTTP implementation sends POST /api/cases/label-search with a JSON body built only from the contract's parser, same credentials and CSRF handling as the existing POST calls, and parses the response with the CL-1 page parser. A 400 with error malformed_cursor or stale_cursor maps to the same typed cursor failure the collection gateway uses (classifyCollectionCursorFailure, around line 741). Label text never goes into a URL, a query string, console output, or any storage API.
 
 Controller: useInvestigationLabelSearch({ scopeKey, enabled, canRead, query }) returns a discriminated state: idle | loading | ready(items, labelFacet, hasMore, hiddenArchivedCount) | empty | denied | invalid | malformed | transport-failure, plus loadMore() and retry(). Rules, each with a test:
 - canRead false or enabled false: zero gateway calls.
@@ -474,6 +474,17 @@ export const codexBatches = [
       "- docs/goals/11-CROSS-INVESTIGATION-LABEL-SEARCH.md: git fetch origin codex/goal-11-cross-investigation-label-search && git show origin/codex/goal-11-cross-investigation-label-search:docs/goals/11-CROSS-INVESTIGATION-LABEL-SEARCH.md",
       "- docs/audits/issue-reconciliation-2026-12/slice-a-log-ui.md, slice-b-log-core.md and slice-c-chat-providers.md: on branches codex/issue-reconciliation-2026-12-slice-a, -slice-b and -slice-c. Read each with git show origin/<branch>:<path>. Their verdicts are not yet reviewed, so W1B must cite the slice file and verdict it relied on for each child issue.",
       "W1D (runtime gateway) is deliberately not in this file. It needs a contract that Claude has not landed yet.",
+    ],
+  },
+  {
+    id: "W1D-now",
+    title: "Codex wave 1, last story: runtime gateway and controller (W1D)",
+    stories: ["W1D"],
+    gateLine: "Start now. The label-search contract (CL-1) and the UI reference (CL-2) are merged on main, so this story is unblocked. Branch from the latest main.",
+    preface: [
+      "Run W1D as one Codex task. The section below is complete on its own: the house rules, then the story.",
+      "Everything it cites is on main: the decision packet, collab/contracts/src/investigation-label-search.ts and docs/goals/11-LABEL-SEARCH-UI.md.",
+      "The other wave 1 stories (W1A, W1B, W1C) are open PRs that Claude is merging now. W1D owns no file they touch. If main moves while you work, merge main into your branch; do not rebase.",
     ],
   },
 ];
