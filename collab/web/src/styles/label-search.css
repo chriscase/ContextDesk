@@ -1,0 +1,222 @@
+.label-search {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: minmax(0, 1fr);
+  flex: 1 1 100%;
+  gap: 0.6rem;
+  min-width: 0;
+  color: var(--fg);
+  font-size: 0.8rem;
+  overflow-wrap: anywhere;
+}
+
+.label-search p,
+.label-search h4 {
+  margin: 0;
+  line-height: 1.4;
+}
+
+.label-search h4 {
+  font-size: inherit;
+}
+
+.label-search p {
+  color: var(--muted);
+  font-size: 0.75rem;
+}
+
+.label-search [role="alert"] {
+  color: var(--danger);
+}
+
+.label-search__fields {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 0.6rem;
+}
+
+.label-search__fields label {
+  color: var(--muted);
+}
+
+.label-search input,
+.label-search button {
+  min-width: 0;
+  max-width: 100%;
+  min-height: 2.4rem;
+  padding: 0.45rem 0.6rem;
+  border: 1px solid var(--border);
+  border-radius: 0.45rem;
+  background: var(--surface-input);
+  color: var(--fg);
+  font: inherit;
+}
+
+.label-search button {
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+
+.label-search > button {
+  justify-self: start;
+}
+
+.label-search button[aria-disabled="true"] {
+  cursor: wait;
+  color: var(--muted);
+}
+
+.label-search .label-search__submit,
+.label-search button:hover {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.label-search input[aria-invalid="true"] {
+  border-color: var(--danger);
+}
+
+.label-search :focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.label-search__facets,
+.label-search__results {
+  display: grid;
+  gap: 0.6rem;
+}
+
+.label-search__buckets,
+.label-search__selected,
+.label-search__failure {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+button.label-search__bucket,
+.label-search__selected button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35rem;
+  min-height: 2rem;
+  padding: 0.2rem 0.5rem;
+  border-radius: 999px;
+  font-size: 0.75rem;
+}
+
+.label-search bdi {
+  white-space: pre-wrap;
+  min-width: 0;
+}
+
+.label-search__count {
+  flex: none;
+  white-space: nowrap;
+  border-inline-start: 1px solid var(--border);
+  padding-inline-start: 0.35rem;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.label-search__selected {
+  justify-self: start;
+  max-width: 100%;
+  padding: 0.2rem 0.2rem 0.2rem 0.6rem;
+  border: 1px solid var(--accent);
+  border-radius: var(--radius-card);
+  background: var(--accent-soft);
+}
+
+.label-search__selected bdi {
+  font-weight: 650;
+}
+
+.label-search__results {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.label-search__results button {
+  width: 100%;
+  text-align: start;
+}
+
+@media (max-width: 560px), (pointer: coarse) {
+  .label-search input,
+  .label-search button {
+    min-height: 44px;
+  }
+}
+
+@media (max-width: 560px) {
+  .label-search__fields {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .label-search__fields label,
+  .label-search__fields input {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (max-width: 390px) {
+  .label-search__fields,
+  .label-search__selected,
+  .label-search__failure {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.3rem;
+  }
+
+  .label-search__selected {
+    padding: 0.45rem;
+  }
+}
+
+@media (forced-colors: active) {
+  .label-search,
+  .label-search__selected {
+    background: Canvas;
+    color: CanvasText;
+  }
+
+  .label-search p,
+  .label-search label,
+  .label-search [role="alert"] {
+    color: CanvasText;
+  }
+
+  .label-search button,
+  .label-search button:hover,
+  .label-search .label-search__submit {
+    background: ButtonFace;
+    color: ButtonText;
+    border-color: ButtonText;
+  }
+
+  .label-search__count {
+    color: ButtonText;
+    border-color: ButtonText;
+  }
+
+  .label-search__selected {
+    border-color: CanvasText;
+  }
+
+  .label-search :focus-visible {
+    outline-color: Highlight;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .label-search * {
+    transition: none;
+    animation: none;
+  }
+}

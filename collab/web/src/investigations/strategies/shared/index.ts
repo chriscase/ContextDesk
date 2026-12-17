@@ -51,6 +51,7 @@ export type {
 export { CoordinationControl } from "./CoordinationControl.js";
 export type { CoordinationControlProps } from "./CoordinationControl.js";
 
+export { EvidenceLabelSearchControl, type EvidenceLabelSearchControlProps } from "./EvidenceLabelSearchControl.js";
 export { EvidenceAnnotationWorkspace } from "./EvidenceAnnotationWorkspace.js";
 export type { EvidenceAnnotationWorkspaceProps } from "./EvidenceAnnotationWorkspace.js";
 
