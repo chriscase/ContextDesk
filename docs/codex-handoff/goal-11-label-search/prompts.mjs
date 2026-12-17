@@ -423,7 +423,7 @@ Do not mount the component in any strategy yet (W3A does that).`,
     id: "W3A", wave: "W3", lane: "ui", owner: "codex", status: "mapped", issue: 1219, slug: "label-search-mount",
     title: "Mount label search in Investigation First and Keystone",
     deps: ["W2A", "W2B"],
-    summary: "Wire the control into both collection views through the shared adapter, with shell-owned open after reauthorization. War Room, Beacon, Overview and desktop get nothing. Owns collection-query.ts, CollectionDiscoveryFilters.tsx and the two strategy files.",
+    summary: "Wire the control into both collection views through the shared adapter, with shell-owned open after reauthorization. War Room, Beacon, Overview and desktop get nothing. Owns collection-query.ts, CollectionDiscoveryFilters.tsx and the two strategy files, plus one line in collab/web/src/main.tsx to import styles/label-search.css (W2B left it unimported). Review notes to carry: #1243 and #1244 comments.",
   },
   {
     id: "W3C", wave: "W3", lane: "qa", owner: "codex", status: "mapped", issue: 1220, slug: "label-search-docs",
