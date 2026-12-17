@@ -11,6 +11,8 @@ import {
   CASE_SEVERITIES,
   CASE_STATUSES,
   parseInvestigationCollectionQuery,
+  INVESTIGATION_LABEL_SEARCH_PATH,
+  parseInvestigationLabelSearchQuery,
   CONTRIBUTION_LIST_SCHEMA_ID,
   EVIDENCE_LIST_SCHEMA_ID,
   EVIDENCE_UPLOAD_SUCCESS_SCHEMA_ID,
@@ -829,6 +831,37 @@ export async function registerCaseRoutes(
       schemaId: CASE_LIST_SCHEMA_ID,
       cases: await deps.domain.listCases(ctx.actor, ctx.isAdmin),
     };
+  });
+
+  app.post(INVESTIGATION_LABEL_SEARCH_PATH, {
+    onSend: async (_request, reply, payload) => {
+      void reply.header("cache-control", "no-store");
+      return payload;
+    },
+    // Keep parser diagnostics and storage failures out of label-search responses.
+    errorHandler: (error, _request, reply) => {
+      if (error instanceof CollectionQueryError) {
+        return reply.code(400).send({ error: error.code });
+      }
+      const status = error.statusCode;
+      if (status === 400 || status === 413 || status === 415) {
+        return reply.code(status).send({ error: "invalid_query" });
+      }
+      return reply.code(500).send({ error: "unavailable" });
+    },
+  }, async (request, reply) => {
+    const loaded = await requireSessionCapability(request, reply, deps.sessionAuth, "investigation:read");
+    if ("denied" in loaded) return loaded.denied;
+    const { ctx } = loaded;
+    let query;
+    try {
+      query = parseInvestigationLabelSearchQuery(request.body);
+    } catch (error) {
+      if (!(error instanceof ContractViolation)) throw error;
+      void reply.code(400);
+      return { error: error.path === "$.cursor" ? "malformed_cursor" : "invalid_query" };
+    }
+    return deps.domain.listLabelSearchPage(ctx.actor, ctx.isAdmin, ctx.has("evidence:private:read"), query);
   });
 
   app.post("/api/cases", async (request, reply) => {
