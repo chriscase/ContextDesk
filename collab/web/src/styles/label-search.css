@@ -40,7 +40,8 @@
   color: var(--muted);
 }
 
-.label-search input,
+/* The collection filter styles can load later and also size their inputs. */
+.label-search .label-search__fields input,
 .label-search button {
   min-width: 0;
   max-width: 100%;
@@ -148,7 +149,7 @@ button.label-search__bucket,
 }
 
 @media (max-width: 560px), (pointer: coarse) {
-  .label-search input,
+  .label-search .label-search__fields input,
   .label-search button {
     min-height: 44px;
   }
@@ -187,7 +188,7 @@ button.label-search__bucket,
   }
 
   .label-search p,
-  .label-search label,
+  .label-search .label-search__fields label,
   .label-search [role="alert"] {
     color: CanvasText;
   }
@@ -209,7 +210,7 @@ button.label-search__bucket,
     border-color: CanvasText;
   }
 
-  .label-search :focus-visible {
+  .label-search :is(button, input, [role="status"]):focus-visible {
     outline-color: Highlight;
   }
 }
