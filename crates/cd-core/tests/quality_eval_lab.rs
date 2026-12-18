@@ -39,6 +39,29 @@ fn open_suite_loads_and_isolates_truth_from_runtime() {
 }
 
 #[test]
+fn independent_hermetic_runs_have_identical_normalized_bytes() {
+    use cd_core::quality_eval::normalize_for_stability;
+
+    fn run(build: &str) -> Vec<u8> {
+        let suite = load_suite(&suite_root()).expect("load fresh suite");
+        let options = HermeticRunOptions {
+            build_identity: build.into(),
+            ..Default::default()
+        };
+        let record = run_hermetic_suite(&suite, &options);
+        assert_eq!(record.status, LaneStatus::Executed);
+        assert!(!record.cases.is_empty());
+        assert_eq!(record.cases.len(), suite.cases.len());
+        normalize_for_stability(&record).unwrap().into_bytes()
+    }
+
+    let first = run("abc1234");
+    let second = run("abc1234");
+    assert!(first == second, "independent normalized records differ");
+    assert!(first != run("abc1235"), "normalization lost build identity");
+}
+
+#[test]
 fn hermetic_run_executes_and_enforces_good_versus_mutation_contract() {
     let suite = load_suite(&suite_root()).expect("load");
     let record = run_hermetic_suite(&suite, &HermeticRunOptions::default());
