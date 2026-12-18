@@ -46,6 +46,8 @@ import {
   type ContributionV1,
   type InvestigationCollectionPageV1,
   type InvestigationCollectionQueryV1,
+  type InvestigationLabelSearchPageV1,
+  type InvestigationLabelSearchQueryV1,
   type InvestigationOperationsQueuePageV1,
   type InvestigationOperationsQueueQueryV1,
   type HypothesisStatus,
@@ -77,6 +79,8 @@ import {
 import { ResolutionRequiredError } from "../resolutions/index.js";
 import type { AuditStore } from "../audit/index.js";
 import { CatalogService, withCatalogCaseMutation } from "../catalog/index.js";
+import { EntityService, PgEntityStore } from "../entities/index.js";
+import { PgSoftwareImpactStore, SoftwareImpactService } from "../software-impact/index.js";
 import {
   assertSupportedLinks,
   defaultPrivacy,
@@ -110,12 +114,15 @@ import {
 } from "@cd-collab/contracts";
 import { LegalHoldError, assertCanTombstone, visibleBody } from "../provenance/index.js";
 import { deriveCaseBoard, type AcceptedDecisionBoardInput } from "./board.js";
-import type { InvestigationCollectionGraph } from "./collection-graph.js";
+import { createInvestigationCollectionGraph, type InvestigationCollectionGraph } from "./collection-graph.js";
 import {
   buildInvestigationCollectionPage,
   buildInvestigationOperationsQueuePage,
 } from "./collection-query.js";
+import { buildInvestigationLabelSearchPage, withLabelSearchSnapshot } from "./label-search-query.js";
+import { visibleCurrentLabels } from "./label-visibility.js";
 import {
+  activeCaseQueryable,
   CaseStoreCommitOutcomeUnknownError,
   MemoryCaseStore,
   type Actor,
@@ -831,6 +838,48 @@ export class CaseService {
       actor,
       isAdmin,
       graph,
+      toCase: (row) => this.toCase(row),
+    });
+  }
+
+  async listLabelSearchPage(
+    actor: Actor,
+    isAdmin: boolean,
+    canReadPrivate: boolean,
+    query: InvestigationLabelSearchQueryV1,
+  ): Promise<InvestigationLabelSearchPageV1> {
+    const { authorized, history, graph } = await withLabelSearchSnapshot(this.store, async (view) => {
+      const transaction = activeCaseQueryable();
+      if (transaction) {
+        // READ COMMITTED would allow a new label to join an old membership list.
+        await transaction.query("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY");
+      }
+      const authorized = (await view.listCases())
+        .filter((row) => isAdmin || this.isMember(row, actor.id));
+      const ids = authorized.map((row) => row.id);
+      const history = ids.length ? await view.listLabelHistoryForCases(ids) : null;
+      const needsEntities = !!query.q || query.entityId !== null;
+      let source = needsEntities || query.impactIdentity ? this.collectionGraph : null;
+      if (source && transaction) {
+        // Bind the ordinary graph projections to this transaction instead of the pool.
+        const entities = new EntityService({ store: new PgEntityStore(transaction) });
+        const impacts = new SoftwareImpactService({ store: new PgSoftwareImpactStore(transaction) });
+        source = createInvestigationCollectionGraph({
+          loadEntities: (caseIds) => needsEntities ? entities.collectionLinks(caseIds) : Promise.resolve([]),
+          loadImpacts: (caseIds) => query.impactIdentity ? impacts.collectionIdentities(caseIds) : Promise.resolve([]),
+        });
+      }
+      return { authorized, history, graph: source ? await source.snapshot(ids) : null };
+    });
+    return buildInvestigationLabelSearchPage({
+      authorized,
+      query,
+      actor,
+      isAdmin,
+      canReadPrivate,
+      graph,
+      labelsFor: (id) => new Set(visibleCurrentLabels(history?.get(id) ?? [], canReadPrivate)
+        .map((state) => state.label)),
       toCase: (row) => this.toCase(row),
     });
   }
