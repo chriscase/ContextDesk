@@ -327,7 +327,7 @@ No UI in this story. Use the activity-center controller as the model; do not imp
 
   // ---------------- W2 (Codex) ----------------
   {
-    id: "W2A", wave: "W2", lane: "query", owner: "codex", status: "gated", issue: 1217, slug: "label-search-query",
+    id: "W2A", wave: "W2", lane: "query", owner: "codex", status: "merged", issue: 1217, slug: "label-search-query",
     title: "Server label search query, cursor purpose and protected route",
     deps: ["W1A", "W1C", "CL-1"],
     prTitle: "Goal 11: server label search query, cursor and protected route",
@@ -379,7 +379,7 @@ Query builder in label-search-query.ts:
     ],
   },
   {
-    id: "W2B", wave: "W2", lane: "ui", owner: "codex", status: "gated", issue: 1218, slug: "label-search-control",
+    id: "W2B", wave: "W2", lane: "ui", owner: "codex", status: "merged", issue: 1218, slug: "label-search-control",
     title: "Evidence label search control component",
     deps: ["W1D", "CL-2"],
     prTitle: "Goal 11: evidence label search control component",
@@ -423,7 +423,7 @@ Do not mount the component in any strategy yet (W3A does that).`,
     id: "W3A", wave: "W3", lane: "ui", owner: "codex", status: "mapped", issue: 1219, slug: "label-search-mount",
     title: "Mount label search in Investigation First and Keystone",
     deps: ["W2A", "W2B"],
-    summary: "Wire the control into both collection views through the shared adapter, with shell-owned open after reauthorization. War Room, Beacon, Overview and desktop get nothing. Owns collection-query.ts, CollectionDiscoveryFilters.tsx and the two strategy files.",
+    summary: "Wire the control into both collection views through the shared adapter, with shell-owned open after reauthorization. War Room, Beacon, Overview and desktop get nothing. Owns collection-query.ts, CollectionDiscoveryFilters.tsx and the two strategy files, plus one line in collab/web/src/main.tsx to import styles/label-search.css (W2B left it unimported). Review notes to carry: #1243 and #1244 comments.",
   },
   {
     id: "W3C", wave: "W3", lane: "qa", owner: "codex", status: "mapped", issue: 1220, slug: "label-search-docs",
@@ -485,6 +485,17 @@ export const codexBatches = [
       "Run W1D as one Codex task. The section below is complete on its own: the house rules, then the story.",
       "Everything it cites is on main: the decision packet, collab/contracts/src/investigation-label-search.ts and docs/goals/11-LABEL-SEARCH-UI.md.",
       "The other wave 1 stories (W1A, W1B, W1C) are open PRs that Claude is merging now. W1D owns no file they touch. If main moves while you work, merge main into your branch; do not rebase.",
+    ],
+  },
+  {
+    id: "W2-now",
+    title: "Codex wave 2: two stories to run in parallel",
+    stories: ["W2A", "W2B"],
+    gateLine: "Start now. Wave 1 (W1A-W1D) is merged on main. These two stories own disjoint files (server versus web), so run them in parallel as two separate tasks, each with its own branch and draft PR.",
+    preface: [
+      "Run W2A and W2B as two separate Codex tasks. Each section below is complete on its own: the house rules, then the story.",
+      "Everything both prompts cite is merged on main: the contract (collab/contracts/src/investigation-label-search.ts), the UI reference (docs/goals/11-LABEL-SEARCH-UI.md), W1A's label history read, W1C's fixtures and cost script, and W1D's runtime gateway and useInvestigationLabelSearch controller. Branch from the latest main.",
+      "W2A builds the server route that W1D's gateway already calls. W2B builds the control on top of W1D's controller and must not mount it in a strategy (W3A does that). If main moves while you work, merge main into your branch; do not rebase.",
     ],
   },
 ];
