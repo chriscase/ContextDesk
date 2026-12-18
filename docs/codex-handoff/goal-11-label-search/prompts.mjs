@@ -327,7 +327,7 @@ No UI in this story. Use the activity-center controller as the model; do not imp
 
   // ---------------- W2 (Codex) ----------------
   {
-    id: "W2A", wave: "W2", lane: "query", owner: "codex", status: "sent", issue: 1217, slug: "label-search-query",
+    id: "W2A", wave: "W2", lane: "query", owner: "codex", status: "merged", issue: 1217, slug: "label-search-query",
     title: "Server label search query, cursor purpose and protected route",
     deps: ["W1A", "W1C", "CL-1"],
     prTitle: "Goal 11: server label search query, cursor and protected route",
@@ -379,7 +379,7 @@ Query builder in label-search-query.ts:
     ],
   },
   {
-    id: "W2B", wave: "W2", lane: "ui", owner: "codex", status: "sent", issue: 1218, slug: "label-search-control",
+    id: "W2B", wave: "W2", lane: "ui", owner: "codex", status: "merged", issue: 1218, slug: "label-search-control",
     title: "Evidence label search control component",
     deps: ["W1D", "CL-2"],
     prTitle: "Goal 11: evidence label search control component",
