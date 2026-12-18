@@ -20,8 +20,9 @@ import {
   collectionEmptyMessage,
   shareableQueryNarrows,
   useInvestigationCollectionQuery,
+  useStrategyLabelSearch,
 } from "../collection-query.js";
-import { CollectionPagination } from "../shared/index.js";
+import { CollectionPagination, EvidenceLabelSearchControl } from "../shared/index.js";
 import { RecordedContextFields, recordedContextCatalogFromView } from "../shared/index.js";
 
 type InvestigationContext = NonNullable<CaseV1["investigationContext"]>;
@@ -179,12 +180,43 @@ function LifecycleControls({ investigation }: { investigation: CaseV1 }) {
   </section>;
 }
 
+function renderCollectionRows(rows: readonly CaseV1[], open: (caseId: string) => void) {
+  return (
+    <ul className="investigation-first__list">
+      {rows.map((row) => {
+        const missing = [row.problemStatement, row.affectedParties, row.impact].filter((value) => !text(value)).length;
+        return (
+          <li key={row.id} className="investigation-first__list-item">
+            <button type="button" className="investigation-first__list-button" onClick={() => open(row.id)}>
+              <span className="investigation-first__list-title">{row.title || "Untitled investigation"}</span>
+              <span className="investigation-first__list-meta">
+                <span className={`status-pill status-pill--${row.status}`}>{row.status}</span>
+                <span>{row.severity}</span>
+                {row.investigationContext?.productName
+                  ? <span>{row.investigationContext.productName}{row.investigationContext.build ? ` · ${row.investigationContext.build}` : ""}</span>
+                  : null}
+              </span>
+              <span className="investigation-first__list-hint">
+                {missing ? `${missing} key ${missing === 1 ? "field" : "fields"} not recorded` : "Core context recorded"}
+              </span>
+            </button>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
 /** Presentation-only Investigation First strategy. All behavior comes from Runtime V1. */
 export function InvestigationFirstStrategy(props: InvestigationStrategyShellProps) {
   const runtime = useInvestigationRuntime();
   const investigations = selectResourceView(runtime.resources.investigations);
   const collection = useInvestigationCollectionQuery(
     props.focusCaseId === null ? props.collectionQuery : undefined,
+  );
+  const labelSearch = useStrategyLabelSearch(
+    props.view === "investigations" ? "investigation-first" : null,
+    collection,
   );
   const collectionView = collection.view;
   const investigation = selectResourceView(runtime.resources.investigation);
@@ -410,7 +442,9 @@ export function InvestigationFirstStrategy(props: InvestigationStrategyShellProp
     // stays idle. Reporting that as loading would promise an arrival that the
     // shared permission boundary has already refused.
     const denied = !runtime.capabilities.canRead;
-    const busy = !denied && (listView.availability === "loading" || (listView.availability === "available" && listView.refresh === "loading"));
+    const busy = labelSearch.selected
+      ? labelSearch.control?.controller.status === "loading"
+      : !denied && (listView.availability === "loading" || (listView.availability === "available" && listView.refresh === "loading"));
     const countLabel = listView.availability === "available"
       ? collection.enabled
         ? `${filteredCases.length} shown${collectionView.availability === "available" && collectionView.value.hiddenArchivedCount ? ` · ${collectionView.value.hiddenArchivedCount} archived hidden` : ""}`
@@ -421,17 +455,62 @@ export function InvestigationFirstStrategy(props: InvestigationStrategyShellProp
     const statusFacets = collection.enabled && collectionView.availability === "available"
       ? collectionView.value.facets.status.top
       : [];
+    const archiveFilter = (
+      <label className="investigation-first__checkbox">
+        <input type="checkbox" checked={includeArchived} onChange={(event) => updateCollectionQuery({ includeArchived: event.target.checked })} /> <span>Include archived</span>
+      </label>
+    );
     return <section className="investigation-first__browse" aria-labelledby="investigation-first-browse-title" aria-busy={busy}>
-      <div className="investigation-first__section-heading"><div><p className="investigation-first__eyebrow">Browse work</p><h2 id="investigation-first-browse-title" ref={browseHeadingRef} tabIndex={-1}>Investigations</h2><p>Open a record to see what is known, what is missing, and what can happen next.</p></div><span className="investigation-first__count" aria-live="polite">{countLabel}</span></div>
-      <div className="investigation-first__filters"><label><span>Search</span><input className="login__input" type="search" value={query} onChange={(event) => updateCollectionQuery({ q: event.target.value })} placeholder="Title, product, build, or problem" aria-label="Search investigations" /></label><label><span>Status</span><select className="login__input" value={statusFilter} onChange={(event) => updateCollectionQuery({ status: event.target.value })} aria-label="Filter investigations by status"><option value="all">All statuses</option><option value="open">Open</option><option value="monitoring">Monitoring</option><option value="resolved">Resolved</option><option value="archived">Archived</option></select></label>{collection.enabled && props.collectionQuery ? <CollectionDiscoveryFilters query={props.collectionQuery} onQueryChange={props.onCollectionQueryChange} facets={collectionView.availability === "available" ? collectionView.value.facets : null} showEntity cursorRestartNotice={collection.cursorRestartNotice} /> : null}<label className="investigation-first__checkbox"><input type="checkbox" checked={includeArchived} onChange={(event) => updateCollectionQuery({ includeArchived: event.target.checked })} /> <span>Include archived</span></label></div>
-      {statusFacets.length > 0 ? <div className="investigation-first__facets" aria-label="Investigation status counts">{statusFacets.map((facet) => <button key={facet.key} type="button" aria-pressed={statusFilter === facet.key} onClick={() => updateCollectionQuery({ status: statusFilter === facet.key ? "all" : facet.key })}>{facet.key} <strong>{facet.count}</strong></button>)}</div> : null}
-      {denied ? <p className="investigation-first__empty" role="status">Your current access does not include reading investigations, so this list is unavailable. No investigation data was requested.</p> : null}
-      {!denied && (listView.availability === "idle" || listView.availability === "loading") ? <p className="investigation-first__empty" role="status">Loading investigations…</p> : null}
-      {listView.availability === "unavailable" ? <div className="investigation-first__error" role="alert"><p>{failureCopy(listView.error, "list")}</p><button type="button" onClick={collection.enabled ? collection.refresh : runtime.refresh.investigations}>Retry loading investigations</button></div> : null}
-      {listView.availability === "available" && listView.refresh === "failed" ? <div className="investigation-first__error" role="alert"><p>{failureCopy(listView.refreshError, "list")}</p><button type="button" onClick={collection.enabled ? collection.refresh : runtime.refresh.investigations}>Retry loading investigations</button></div> : null}
-      {listView.availability === "available" && filteredCases.length === 0 ? <p className="investigation-first__empty">{collectionEmptyMessage(props.collectionQuery ? shareableQueryNarrows(props.collectionQuery) : query.trim().length > 0 || statusFilter !== "all", { canCreate: runtime.capabilities.canCreate })}</p> : null}
-      {listView.availability === "available" ? <ul className="investigation-first__list">{filteredCases.map((row) => { const missing = [row.problemStatement, row.affectedParties, row.impact].filter((value) => !text(value)).length; return <li key={row.id} className="investigation-first__list-item"><button type="button" className="investigation-first__list-button" onClick={() => props.onOpenCase(row.id)}><span className="investigation-first__list-title">{row.title || "Untitled investigation"}</span><span className="investigation-first__list-meta"><span className={`status-pill status-pill--${row.status}`}>{row.status}</span><span>{row.severity}</span>{row.investigationContext?.productName ? <span>{row.investigationContext.productName}{row.investigationContext.build ? ` · ${row.investigationContext.build}` : ""}</span> : null}</span><span className="investigation-first__list-hint">{missing ? `${missing} key ${missing === 1 ? "field" : "fields"} not recorded` : "Core context recorded"}</span></button></li>; })}</ul> : null}
-      {collection.enabled ? <CollectionPagination key={JSON.stringify(collection.input)} view={collectionView} onNextPage={collection.nextPage} /> : null}
+      <div className="investigation-first__section-heading"><div><p className="investigation-first__eyebrow">Browse work</p><h2 id="investigation-first-browse-title" ref={browseHeadingRef} tabIndex={-1}>Investigations</h2><p>Open a record to see what is known, what is missing, and what can happen next.</p></div>{labelSearch.selected ? null : <span className="investigation-first__count" aria-live="polite">{countLabel}</span>}</div>
+      <div className="investigation-first__filters" ref={labelSearch.filtersRef}>
+        <label>
+          <span>Search</span>
+          <input className="login__input" type="search" value={query} onChange={(event) => updateCollectionQuery({ q: event.target.value })} placeholder="Title, product, build, or problem" aria-label="Search investigations" />
+        </label>
+        <label>
+          <span>Status</span>
+          <select className="login__input" value={statusFilter} onChange={(event) => updateCollectionQuery({ status: event.target.value })} aria-label="Filter investigations by status">
+            <option value="all">All statuses</option>
+            <option value="open">Open</option>
+            <option value="monitoring">Monitoring</option>
+            <option value="resolved">Resolved</option>
+            <option value="archived">Archived</option>
+          </select>
+        </label>
+        {labelSearch.selected ? archiveFilter : null}
+        {collection.enabled && props.collectionQuery ? (
+          <>
+            <CollectionDiscoveryFilters
+              query={props.collectionQuery}
+              onQueryChange={props.onCollectionQueryChange}
+              facets={collectionView.availability === "available" ? collectionView.value.facets : null}
+              showEntity
+              cursorRestartNotice={labelSearch.selected ? null : collection.cursorRestartNotice}
+            />
+            {labelSearch.control ? (
+              <EvidenceLabelSearchControl
+                {...labelSearch.control}
+                labelModel={evidenceLabelModel}
+                onOpenInvestigation={props.onOpenCase}
+                renderResults={renderCollectionRows}
+              />
+            ) : null}
+          </>
+        ) : null}
+        {labelSearch.selected ? null : archiveFilter}
+      </div>
+      {labelSearch.selected ? null : (
+        <>
+          {statusFacets.length > 0 ? <div className="investigation-first__facets" aria-label="Investigation status counts">{statusFacets.map((facet) => <button key={facet.key} type="button" aria-pressed={statusFilter === facet.key} onClick={() => updateCollectionQuery({ status: statusFilter === facet.key ? "all" : facet.key })}>{facet.key} <strong>{facet.count}</strong></button>)}</div> : null}
+          {denied ? <p className="investigation-first__empty" role="status">Your current access does not include reading investigations, so this list is unavailable. No investigation data was requested.</p> : null}
+          {!denied && (listView.availability === "idle" || listView.availability === "loading") ? <p className="investigation-first__empty" role="status">Loading investigations…</p> : null}
+          {listView.availability === "unavailable" ? <div className="investigation-first__error" role="alert"><p>{failureCopy(listView.error, "list")}</p><button type="button" onClick={collection.enabled ? collection.refresh : runtime.refresh.investigations}>Retry loading investigations</button></div> : null}
+          {listView.availability === "available" && listView.refresh === "failed" ? <div className="investigation-first__error" role="alert"><p>{failureCopy(listView.refreshError, "list")}</p><button type="button" onClick={collection.enabled ? collection.refresh : runtime.refresh.investigations}>Retry loading investigations</button></div> : null}
+          {listView.availability === "available" && filteredCases.length === 0 ? <p className="investigation-first__empty">{collectionEmptyMessage(props.collectionQuery ? shareableQueryNarrows(props.collectionQuery) : query.trim().length > 0 || statusFilter !== "all", { canCreate: runtime.capabilities.canCreate })}</p> : null}
+          {listView.availability === "available" ? renderCollectionRows(filteredCases, props.onOpenCase) : null}
+          {collection.enabled ? <CollectionPagination key={JSON.stringify(collection.input)} view={collectionView} onNextPage={collection.nextPage} /> : null}
+        </>
+      )}
     </section>;
   }
 

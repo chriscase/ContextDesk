@@ -21,6 +21,7 @@ import "./styles/operations.css";
 import "./styles/keystone.css";
 import "./styles/beacon.css";
 import "./styles/collection-discovery.css";
+import "./styles/label-search.css";
 import "./styles/incident.css";
 
 const root = document.getElementById("root");
