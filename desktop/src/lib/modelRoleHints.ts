@@ -213,17 +213,16 @@ export function preferredChatDefaultId(
 }
 
 /**
- * Initial picker selection for a discover/results list:
- * - Prefer an ordinary chat-default candidate when present
- * - Otherwise use the first listed id (specialty/unknown remain selectable and
- *   confirmable via Apply — never leave the control stuck on a displayed but
- *   un-bound value)
- *
- * Does not write settings; callers still require user confirm (Apply) to persist.
+ * Prefer an ordinary chat default. Preserve the first unqualified alias as
+ * a fallback, but require explicit selection for embedding and reranking ids.
+ * This never writes settings.
  */
 export function initialChatPickerSelection(ids: readonly string[]): string {
-  if (ids.length === 0) return "";
-  return preferredChatDefaultId(ids) ?? ids[0] ?? "";
+  return (
+    preferredChatDefaultId(ids) ??
+    ids.find((id) => classifyModelRole(id).role === "unknown") ??
+    ""
+  );
 }
 
 /**
