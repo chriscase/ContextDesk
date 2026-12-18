@@ -90,7 +90,7 @@ export const ownership = [
   ["collab/server/src/modules/cases/routes.ts and service.ts", "W2A"],
   ["collab/web/src/investigations/strategies/shared/EvidenceLabelSearchControl.tsx (new), shared/index.ts", "W2B"],
   ["collab/web/src/styles/label-search.css (new)", "W2B"],
-  ["collab/web/src/investigations/strategies/collection-query.ts (web), CollectionDiscoveryFilters.tsx, InvestigationFirstStrategy.tsx, KeystoneStrategy.tsx", "W3A"],
+  ["collab/web/src/investigations/strategies/collection-query.ts (web), InvestigationFirstStrategy.tsx, KeystoneStrategy.tsx, collab/web/src/main.tsx (one stylesheet import line)", "W3A"],
   ["collab/e2e/specs/45-cross-investigation-label-search.spec.ts (new)", "W4A"],
   ["docs/help/war-room/war-room-evidence-review.md, docs/design/proven-methods/INVESTIGATION_LOOP.md, docs/design/WAR_ROOM_CONTINUOUS_DELIVERY_BACKLOG.md", "W3C"],
   ["docs/codex-handoff/**", "Claude"],
@@ -420,10 +420,62 @@ Do not mount the component in any strategy yet (W3A does that).`,
 
   // ---------------- W3 (mapped) ----------------
   {
-    id: "W3A", wave: "W3", lane: "ui", owner: "codex", status: "mapped", issue: 1219, slug: "label-search-mount",
+    id: "W3A", wave: "W3", lane: "ui", owner: "codex", status: "ready", issue: 1219, slug: "label-search-mount",
     title: "Mount label search in Investigation First and Keystone",
     deps: ["W2A", "W2B"],
-    summary: "Wire the control into both collection views through the shared adapter, with shell-owned open after reauthorization. War Room, Beacon, Overview and desktop get nothing. Owns collection-query.ts, CollectionDiscoveryFilters.tsx and the two strategy files, plus one line in collab/web/src/main.tsx to import styles/label-search.css (W2B left it unimported). Review notes to carry: #1243 and #1244 comments.",
+    prTitle: "Goal 11: mount evidence label search in Investigation First and Keystone",
+    goal: "Make cross-investigation label search usable: mount the merged EvidenceLabelSearchControl (W2B) in the Investigation First and Keystone collection views, driven by the merged useInvestigationLabelSearch controller (W1D) against the merged POST /api/cases/label-search route (W2A), and load its stylesheet. No other view changes.",
+    readFirst: [
+      "docs/goals/11-LABEL-SEARCH-UI.md (authoritative for placement, copy, states, focus and accessible names; read 'What the investigator sees' and 'Scope and privacy rules')",
+      "docs/goals/11-CROSS-INVESTIGATION-LABEL-SEARCH.md (CLS-04)",
+      "collab/web/src/investigations/strategies/shared/EvidenceLabelSearchControl.tsx (W2B, merged; its props are the integration surface)",
+      "collab/web/src/investigations/runtime/controllers/use-investigation-label-search.ts (W1D, merged; exported from runtime/public.ts)",
+      "collab/web/src/investigations/strategies/collection-query.ts (useInvestigationCollectionQuery: how a strategy derives the ordinary collection query from the shell location)",
+      "collab/web/src/investigations/strategies/investigation-first/InvestigationFirstStrategy.tsx (filters row with CollectionDiscoveryFilters, list rows calling props.onOpenCase)",
+      "collab/web/src/investigations/strategies/keystone/KeystoneStrategy.tsx (CollectionDiscoveryFilters around line 350, collection list around line 430)",
+      "collab/web/src/investigations/runtime/public.ts (evidenceLabelModel, useInvestigationRuntime: identity, presentationScopeKey, capabilities.canRead and canReadPrivate)",
+      "Review notes to carry forward: https://github.com/chriscase/ContextDesk/pull/1243#issuecomment-7805535624 and https://github.com/chriscase/ContextDesk/pull/1244#issuecomment-7805535927",
+    ],
+    owns: [
+      "collab/web/src/investigations/strategies/collection-query.ts (add one shared hook, for example useStrategyLabelSearch; change nothing else)",
+      "collab/web/src/investigations/strategies/investigation-first/InvestigationFirstStrategy.tsx",
+      "collab/web/src/investigations/strategies/keystone/KeystoneStrategy.tsx",
+      "collab/web/src/main.tsx (exactly one line: import \"./styles/label-search.css\"; directly after the collection-discovery.css import)",
+      "New tests: collab/web/src/investigations/strategies/label-search-mount.test.tsx, plus additions to KeystoneStrategy.test.tsx",
+    ],
+    spec: `Shared hook in collection-query.ts. Add a small hook both strategies call, for example useStrategyLabelSearch(collectionQueryLocation). It owns the label query as React state only: null (closed), {label: null} (open, facets) or {label: "..."} (selected). It builds the controller input from the current ordinary collection filters (q, status, includeArchived, entityId, impactIdentity, contributorId, recordedFrom, recordedTo) plus that label, and calls useInvestigationLabelSearch({ scopeKey, enabled, canRead, query }). It returns what EvidenceLabelSearchControl needs.
+- scopeKey must rotate on identity, authority and private-read changes: build it from runtime.presentationScopeKey, runtime.identity.id and runtime.capabilities.canReadPrivate, and the strategy's collection scope.
+- enabled is true only where the ordinary collection query is enabled (the same condition that shows CollectionDiscoveryFilters today). canRead is runtime.capabilities.canRead.
+- Label state never goes into the shell location, CollectionQueryLocation, onCollectionQueryChange, saved views or storage. When the ordinary filters change, keep the selected label; the controller restarts at page one by itself.
+- On identity or scope change, reset the label state to closed as well (the controller already conceals; this prevents a label typed by one identity from being re-run for another).
+
+Mounting, both strategies. Render EvidenceLabelSearchControl directly after the CollectionDiscoveryFilters group, only where CollectionDiscoveryFilters renders today. Pass labelModel={evidenceLabelModel} from runtime/public.ts and onOpenInvestigation={props.onOpenCase} (the shell already reauthorizes on open; build no URLs).
+- While a label is selected and the controller is ready, the strategy's existing collection list shows the label results instead of the ordinary rows, with the strategy's own row markup. Use the control's renderResults prop so rows look exactly like today's rows and open through the control's guarded open(caseId). Load more under the list calls the controller's loadMore, not the ordinary nextPage.
+- While the control is closed, or open with no label selected, the ordinary collection list, its counts and its paging behave exactly as today.
+- Beacon, War Room, Overview and the desktop app get nothing. Do not touch WarRoomCollectionList.tsx or BeaconStrategy.tsx.
+
+Stylesheet. Add the one import line to main.tsx. W2B merged label-search.css but nothing loads it yet (see the #1244 review note).
+
+Carry-forward notes:
+- #1244: the controller reports an unsupported gateway as transport-failure with retry. Retry stays user-initiated; never retry automatically.
+- #1243: a new readable investigation makes open continuations stale and the controller restarts once with the "Results changed" notice. Don't treat that notice as an error and don't add retries.
+
+Don't change contracts, the server, the runtime gateway or controller, or EvidenceLabelSearchControl itself. If you find a defect in a merged W1/W2 file, describe it in the PR body under "Needs from other stories" instead of editing it.`,
+    acceptance: [
+      "Both strategies: closed by default, and with the control closed the ordinary collection renders and pages exactly as before (existing collection and strategy tests pass unchanged).",
+      "Both strategies, mounted with the real runtime provider and a mocked fetch: open, choose a facet chip, see only matching investigations in the strategy's own row markup, Load more appends via POST /api/cases/label-search, Clear label and Close return to the ordinary list. Query by the accessible names in the UI reference.",
+      "Opening a label result calls onOpenCase with that id exactly once; a row callback retained from a previous label or identity does nothing.",
+      "Identity change (and canReadPrivate change) while a label is selected: the first render after the change shows no label, rows, facets or counts from before, and the label state resets to closed. Covers A to B to A.",
+      "A test asserts label text never reaches window.location, history state, onCollectionQueryChange, localStorage or sessionStorage during a full interaction.",
+      "Denied or disabled scope (canRead false, or the ordinary collection disabled): the control does not render and zero label requests are sent.",
+      "collab/web/src/main.tsx imports styles/label-search.css; a 390px and a 560px screenshot of each strategy with a label selected is attached to the PR, or the PR says why none could be captured.",
+      "Beacon, War Room and Overview: no diff and their tests pass unchanged.",
+    ],
+    done: [
+      "Full gates from house rule 2 run, output pasted; any blocked check listed.",
+      "No file outside the owned list changed.",
+      "PR body says Related to #{{ISSUE}} and Handbook impact: deferred to W3C (#1220).",
+    ],
   },
   {
     id: "W3C", wave: "W3", lane: "qa", owner: "codex", status: "mapped", issue: 1220, slug: "label-search-docs",
@@ -496,6 +548,17 @@ export const codexBatches = [
       "Run W2A and W2B as two separate Codex tasks. Each section below is complete on its own: the house rules, then the story.",
       "Everything both prompts cite is merged on main: the contract (collab/contracts/src/investigation-label-search.ts), the UI reference (docs/goals/11-LABEL-SEARCH-UI.md), W1A's label history read, W1C's fixtures and cost script, and W1D's runtime gateway and useInvestigationLabelSearch controller. Branch from the latest main.",
       "W2A builds the server route that W1D's gateway already calls. W2B builds the control on top of W1D's controller and must not mount it in a strategy (W3A does that). If main moves while you work, merge main into your branch; do not rebase.",
+    ],
+  },
+  {
+    id: "W3A-now",
+    title: "Codex wave 3, first story: mount label search (W3A)",
+    stories: ["W3A"],
+    gateLine: "Start now. Waves 1 and 2 are merged on main: the contract, the runtime gateway and controller, the server route and the search control. Branch from the latest main.",
+    preface: [
+      "Run W3A as one Codex task. The section below is complete on its own: the house rules, then the story.",
+      "This is the only wave 3 story in this file. W3C (docs, #1220) comes later. Mobile M3 is out of scope.",
+      "Raise questions and findings in PR comments; Claude reviews the PR in place there. If main moves while you work, merge main into your branch; do not rebase.",
     ],
   },
 ];
