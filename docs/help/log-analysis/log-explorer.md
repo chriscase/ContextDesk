@@ -250,10 +250,15 @@ make the aggregate more trustworthy.
 
 ## Investigation timeline
 
-The desktop timeline stays visible as a first-class overview so you can move
-across the entire filtered corpus without loading intervening event bodies. The
-backend performs fixed-size SQL aggregation and returns at most 96 count
-buckets. Empty spans remain visibly empty. Stacked, patterned severity segments
+The desktop timeline summarizes filtered events in up to 96 buckets without
+loading event bodies. When results mix wall time and event order, only proven
+wall times set the chart bounds and fill the buckets. The total still includes
+order-only events. The backend reports their count and first and last sequence
+numbers separately for the whole result and each lane. A lane with only
+order-only matches can therefore have a nonzero total and empty wall buckets.
+If no events have wall times, the axis shows event order, not calendar time.
+
+Empty spans remain visibly empty. Stacked, patterned severity segments
 distinguish Error, Warning, Info, Debug, and Other without relying on color
 alone. The highlighted range marks buckets represented in the current bounded
 resident window.

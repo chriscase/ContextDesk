@@ -843,6 +843,7 @@ fn contract_fixtures() -> Vec<(&'static str, Value)> {
         bucket_width: 60,
         bucket_count: 2,
         total_matched: 471,
+        order_only: None,
         buckets: vec![
             SharedTimelineAxisBucket {
                 index: 0,
@@ -868,6 +869,7 @@ fn contract_fixtures() -> Vec<(&'static str, Value)> {
             source_count: 1,
             time_quality: TimeQuality::Wall,
             total_matched: 300,
+            order_only: None,
             counts: vec![280, 20],
         }],
     };
