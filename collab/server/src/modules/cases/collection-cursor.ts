@@ -6,12 +6,17 @@
  * or a different query. Malformed and mismatched tokens fail closed.
  */
 import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
-import { ContractViolation, canonicalJson } from "@cd-collab/contracts";
+import {
+  ContractViolation,
+  canonicalJson,
+  type InvestigationLabelSearchQueryV1,
+} from "@cd-collab/contracts";
 
 const CURSOR_VERSION = 1 as const;
 const COLLECTION_CURSOR_PURPOSE = "cd-collab.investigation_collection_cursor.v1";
 const OPERATIONS_QUEUE_CURSOR_PURPOSE =
   "cd-collab.investigation_operations_queue_cursor.v1";
+const LABEL_SEARCH_CURSOR_PURPOSE = "investigation-label-search.v1";
 const OPAQUE_CURSOR_RE = /^[A-Za-z0-9_-]{8,4096}$/;
 const HMAC_KEY = randomBytes(32);
 
@@ -142,4 +147,35 @@ export function parseInvestigationOperationsQueueCursor(
   raw: string,
 ): InvestigationCollectionCursor {
   return parseCursor(raw, OPERATIONS_QUEUE_CURSOR_PURPOSE);
+}
+
+/** A signed envelope is readable. Protect the actor, readable set and search text separately. */
+export function labelSearchCursorBinding(
+  actorId: string,
+  isAdmin: boolean,
+  canReadPrivate: boolean,
+  readableCaseIds: readonly string[],
+  query: InvestigationLabelSearchQueryV1,
+): Omit<InvestigationCollectionCursor, "createdAt" | "id"> {
+  const { cursor: _cursor, ...filters } = query;
+  const actor = macOf(canonicalJson(actorId), `${LABEL_SEARCH_CURSOR_PURPOSE}:actor:`);
+  const scope = macOf(
+    canonicalJson([...new Set(readableCaseIds)].sort()),
+    `${LABEL_SEARCH_CURSOR_PURPOSE}:scope:`,
+  );
+  const queryFingerprint = createHmac("sha256", HMAC_KEY)
+    .update(`${LABEL_SEARCH_CURSOR_PURPOSE}:query:`)
+    .update(canonicalJson({
+      ...filters, status: [...filters.status].sort(), actor, isAdmin, canReadPrivate, scope,
+    }))
+    .digest("hex");
+  return { actorId: actor, isAdmin, queryFingerprint };
+}
+
+export function mintInvestigationLabelSearchCursor(cursor: InvestigationCollectionCursor): string {
+  return mintCursor(cursor, LABEL_SEARCH_CURSOR_PURPOSE);
+}
+
+export function parseInvestigationLabelSearchCursor(raw: string): InvestigationCollectionCursor {
+  return parseCursor(raw, LABEL_SEARCH_CURSOR_PURPOSE);
 }

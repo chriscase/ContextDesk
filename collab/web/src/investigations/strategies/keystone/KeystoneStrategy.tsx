@@ -13,10 +13,12 @@ import {
   collectionEmptyMessage,
   shareableQueryNarrows,
   useInvestigationCollectionQuery,
+  useStrategyLabelSearch,
 } from "../collection-query.js";
 import { RuntimeHandoffPanel } from "../runtime-handoff.js";
 import {
   EvidenceAnnotationWorkspace,
+  EvidenceLabelSearchControl,
   StrategyActionRow,
   StrategyBadge,
   CollectionPagination,
@@ -64,6 +66,31 @@ function statusTone(status: CaseV1["status"]): "neutral" | "accent" | "success" 
   return "neutral";
 }
 
+function renderCollectionRows(rows: readonly CaseV1[], open: (caseId: string) => void) {
+  return (
+    <ol className="keystone-strategy__collection-list">
+      {rows.map((row) => (
+        <li key={row.id}>
+          <button type="button" onClick={() => open(row.id)}>
+            <span className="keystone-strategy__collection-title">{investigationTitle(row)}</span>
+            <span className="keystone-strategy__collection-id">{row.id}</span>
+            <span className="keystone-strategy__collection-meta">
+              <StrategyBadge tone={statusTone(row.status)}>{row.status}</StrategyBadge>
+              <StrategyBadge>{row.severity}</StrategyBadge>
+              {row.investigationContext?.productName
+                ? <span>{row.investigationContext.productName}{row.investigationContext.build ? ` · ${row.investigationContext.build}` : ""}</span>
+                : <span>Product not recorded</span>}
+            </span>
+            <span className="keystone-strategy__collection-summary">
+              {recordedText(row.problemStatement)}
+            </span>
+          </button>
+        </li>
+      ))}
+    </ol>
+  );
+}
+
 interface ScopedIds {
   readonly scope: string;
   readonly ids: readonly string[];
@@ -89,6 +116,10 @@ export function KeystoneStrategy(props: InvestigationStrategyShellProps) {
   const investigations = selectResourceView(runtime.resources.investigations);
   const collection = useInvestigationCollectionQuery(
     props.focusCaseId === null ? props.collectionQuery : undefined,
+  );
+  const labelSearch = useStrategyLabelSearch(
+    props.view === "investigations" ? "keystone" : null,
+    collection,
   );
   const collectionView = collection.view;
   const investigation = selectResourceView(runtime.resources.investigation);
@@ -305,6 +336,16 @@ export function KeystoneStrategy(props: InvestigationStrategyShellProps) {
           ? ` · ${hiddenArchivedCount} archived hidden`
           : ""}`
         : "Counting investigations…";
+    const archiveFilter = collectionEnabled ? (
+      <label className="keystone-strategy__checkbox">
+        <input
+          type="checkbox"
+          checked={browseIncludeArchived}
+          onChange={(event) => updateCollectionQuery({ includeArchived: event.target.checked })}
+        />
+        <span>Include archived</span>
+      </label>
+    ) : null;
     return (
       <StrategySurface className="keystone-strategy" labelledBy="keystone-collection-title">
         <StrategyHero
@@ -320,10 +361,10 @@ export function KeystoneStrategy(props: InvestigationStrategyShellProps) {
           title="Recorded collection"
           titleId="keystone-collection-panel-title"
           description={<p>Search and status filters narrow this view only. They do not assign priority or reorder investigations.</p>}
-          actions={<StrategyBadge>{countLabel}</StrategyBadge>}
-          busy={initialLoading || refreshLoading}
+          actions={labelSearch.selected ? null : <StrategyBadge>{countLabel}</StrategyBadge>}
+          busy={labelSearch.selected ? labelSearch.control?.controller.status === "loading" : initialLoading || refreshLoading}
         >
-          <div className="keystone-strategy__filters">
+          <div className="keystone-strategy__filters" ref={labelSearch.filtersRef}>
             <label>
               <span>Search investigations</span>
                 <input
@@ -346,110 +387,97 @@ export function KeystoneStrategy(props: InvestigationStrategyShellProps) {
                 <option value="archived">Archived</option>
               </select>
             </label>
+            {labelSearch.selected ? archiveFilter : null}
             {collectionEnabled && collectionQuery !== undefined ? (
-              <CollectionDiscoveryFilters
-                query={collectionQuery}
-                onQueryChange={props.onCollectionQueryChange}
-                facets={collectionView.availability === "available" ? collectionView.value.facets : null}
-                showEntity
-                cursorRestartNotice={collection.cursorRestartNotice}
-              />
-            ) : null}
-            {collectionEnabled ? (
-              <label className="keystone-strategy__checkbox">
-                <input
-                  type="checkbox"
-                  checked={browseIncludeArchived}
-                  onChange={(event) => updateCollectionQuery({ includeArchived: event.target.checked })}
+              <>
+                <CollectionDiscoveryFilters
+                  query={collectionQuery}
+                  onQueryChange={props.onCollectionQueryChange}
+                  facets={collectionView.availability === "available" ? collectionView.value.facets : null}
+                  showEntity
+                  cursorRestartNotice={labelSearch.selected ? null : collection.cursorRestartNotice}
                 />
-                <span>Include archived</span>
-              </label>
+                {labelSearch.control ? (
+                  <EvidenceLabelSearchControl
+                    {...labelSearch.control}
+                    labelModel={evidenceLabelModel}
+                    onOpenInvestigation={props.onOpenCase}
+                    renderResults={renderCollectionRows}
+                  />
+                ) : null}
+              </>
             ) : null}
+            {labelSearch.selected ? null : archiveFilter}
           </div>
-          {statusFacets.length > 0 ? (
-            <div className="keystone-strategy__facets" aria-label="Recorded status counts">
-              {statusFacets.map((facet) => (
-                <button
-                  key={facet.key}
-                  type="button"
-                  aria-pressed={browseStatus === facet.key}
-                  onClick={() => updateCollectionQuery({
-                    status: browseStatus === facet.key ? "all" : facet.key as KeystoneStatusFilter,
-                  })}
+          {labelSearch.selected ? null : (
+            <>
+              {statusFacets.length > 0 ? (
+                <div className="keystone-strategy__facets" aria-label="Recorded status counts">
+                  {statusFacets.map((facet) => (
+                    <button
+                      key={facet.key}
+                      type="button"
+                      aria-pressed={browseStatus === facet.key}
+                      onClick={() => updateCollectionQuery({
+                        status: browseStatus === facet.key ? "all" : facet.key as KeystoneStatusFilter,
+                      })}
+                    >
+                      <span>{facet.key}</span>
+                      <strong>{facet.count}</strong>
+                    </button>
+                  ))}
+                </div>
+              ) : null}
+              {denied ? (
+                <StrategyStateNotice title="Investigation reading unavailable">
+                  Your current access does not include reading investigations. No investigation data was requested.
+                </StrategyStateNotice>
+              ) : null}
+              {initialLoading ? <StrategyStateNotice busy>Loading investigations…</StrategyStateNotice> : null}
+              {listView.availability === "unavailable" ? (
+                <StrategyStateNotice
+                  role="alert"
+                  tone="danger"
+                  title="Investigation collection unavailable"
+                  action={<button type="button" onClick={collectionEnabled ? collection.refresh : runtime.refresh.investigations}>Retry loading investigations</button>}
                 >
-                  <span>{facet.key}</span>
-                  <strong>{facet.count}</strong>
-                </button>
-              ))}
-            </div>
-          ) : null}
-          {denied ? (
-            <StrategyStateNotice title="Investigation reading unavailable">
-              Your current access does not include reading investigations. No investigation data was requested.
-            </StrategyStateNotice>
-          ) : null}
-          {initialLoading ? <StrategyStateNotice busy>Loading investigations…</StrategyStateNotice> : null}
-          {listView.availability === "unavailable" ? (
-            <StrategyStateNotice
-              role="alert"
-              tone="danger"
-              title="Investigation collection unavailable"
-              action={<button type="button" onClick={collectionEnabled ? collection.refresh : runtime.refresh.investigations}>Retry loading investigations</button>}
-            >
-              {readFailure(listView.error, "collection")}
-            </StrategyStateNotice>
-          ) : null}
-          {listView.availability === "available" && listView.refresh === "loading" ? (
-            <StrategyStateNotice busy title="Refreshing collection">
-              The last available collection remains usable while a newer read is in progress.
-            </StrategyStateNotice>
-          ) : null}
-          {listView.availability === "available" && listView.refresh === "failed" ? (
-            <StrategyStateNotice
-              role="alert"
-              tone="warning"
-              title="Collection refresh incomplete"
-              action={<button type="button" onClick={collectionEnabled ? collection.refresh : runtime.refresh.investigations}>Retry loading investigations</button>}
-            >
-              {readFailure(listView.refreshError, "collection")} The last available collection remains visible.
-            </StrategyStateNotice>
-          ) : null}
-          {listView.availability === "available" && filteredCases.length === 0 ? (
-            <StrategyStateNotice title={(
-              collectionEnabled && collectionQuery !== undefined
-                ? shareableQueryNarrows(collectionQuery)
-                : browseQuery.trim().length > 0 || browseStatus !== "all"
-            ) ? "No matching investigations" : "No investigations recorded"}>
-              {collectionEmptyMessage(
-                collectionEnabled && collectionQuery !== undefined
-                  ? shareableQueryNarrows(collectionQuery)
-                  : browseQuery.trim().length > 0 || browseStatus !== "all",
-              )}
-            </StrategyStateNotice>
-          ) : null}
-          {listView.availability === "available" && filteredCases.length > 0 ? (
-            <ol className="keystone-strategy__collection-list">
-              {filteredCases.map((row) => (
-                <li key={row.id}>
-                  <button type="button" onClick={() => props.onOpenCase(row.id)}>
-                    <span className="keystone-strategy__collection-title">{investigationTitle(row)}</span>
-                    <span className="keystone-strategy__collection-id">{row.id}</span>
-                    <span className="keystone-strategy__collection-meta">
-                      <StrategyBadge tone={statusTone(row.status)}>{row.status}</StrategyBadge>
-                      <StrategyBadge>{row.severity}</StrategyBadge>
-                      {row.investigationContext?.productName
-                        ? <span>{row.investigationContext.productName}{row.investigationContext.build ? ` · ${row.investigationContext.build}` : ""}</span>
-                        : <span>Product not recorded</span>}
-                    </span>
-                    <span className="keystone-strategy__collection-summary">
-                      {recordedText(row.problemStatement)}
-                    </span>
-                  </button>
-                </li>
-              ))}
-            </ol>
-          ) : null}
-          {collectionEnabled ? <CollectionPagination key={JSON.stringify(collection.input)} view={collectionView} onNextPage={collection.nextPage} /> : null}
+                  {readFailure(listView.error, "collection")}
+                </StrategyStateNotice>
+              ) : null}
+              {listView.availability === "available" && listView.refresh === "loading" ? (
+                <StrategyStateNotice busy title="Refreshing collection">
+                  The last available collection remains usable while a newer read is in progress.
+                </StrategyStateNotice>
+              ) : null}
+              {listView.availability === "available" && listView.refresh === "failed" ? (
+                <StrategyStateNotice
+                  role="alert"
+                  tone="warning"
+                  title="Collection refresh incomplete"
+                  action={<button type="button" onClick={collectionEnabled ? collection.refresh : runtime.refresh.investigations}>Retry loading investigations</button>}
+                >
+                  {readFailure(listView.refreshError, "collection")} The last available collection remains visible.
+                </StrategyStateNotice>
+              ) : null}
+              {listView.availability === "available" && filteredCases.length === 0 ? (
+                <StrategyStateNotice title={(
+                  collectionEnabled && collectionQuery !== undefined
+                    ? shareableQueryNarrows(collectionQuery)
+                    : browseQuery.trim().length > 0 || browseStatus !== "all"
+                ) ? "No matching investigations" : "No investigations recorded"}>
+                  {collectionEmptyMessage(
+                    collectionEnabled && collectionQuery !== undefined
+                      ? shareableQueryNarrows(collectionQuery)
+                      : browseQuery.trim().length > 0 || browseStatus !== "all",
+                  )}
+                </StrategyStateNotice>
+              ) : null}
+              {listView.availability === "available" && filteredCases.length > 0 ? (
+                renderCollectionRows(filteredCases, props.onOpenCase)
+              ) : null}
+              {collectionEnabled ? <CollectionPagination key={JSON.stringify(collection.input)} view={collectionView} onNextPage={collection.nextPage} /> : null}
+            </>
+          )}
         </StrategyPanel>
       </StrategySurface>
     );
