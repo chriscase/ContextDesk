@@ -36,6 +36,7 @@ describe("investigation runtime public surface", () => {
       "evidenceLabelModel",
       "selectEvidenceInventory",
       "selectResourceView",
+      "useInvestigationLabelSearch",
       "useInvestigationRuntime",
     ]);
   });

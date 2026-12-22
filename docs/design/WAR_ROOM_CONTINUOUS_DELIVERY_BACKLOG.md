@@ -157,14 +157,14 @@ preserves the one-line source proof. [PR #1179](https://github.com/chriscase/Con
 is closed as superseded historical planning, not merged. None of these
 dispositions authorizes deleting retained branches or starting a successor.
 
-The following successors remain deferred; no new product slice is selected:
+Successor 1 has shipped on `main`. Items 2–7 remain deferred.
 
-1. **Cross-investigation label search and facets.** The within-investigation
-   browser is already on main through #1194. Any broader search or facets
-   must reuse Goal 10's canonical exact, case-sensitive label contract and
-   preserve visibility rules. Do not create duplicate label truth. Recorded
-   status/entity/software impact/contributor/date filters already shipped
-   through #1181.
+1. **Cross-investigation label search and facets — shipped-pending-receipt.**
+   [Goal 11](../goals/11-CROSS-INVESTIGATION-LABEL-SEARCH.md) shipped through
+   #1243, #1244 and #1246. Investigation First and Keystone combine one exact,
+   case-sensitive label with #1181 filters. Each current visible label counts
+   distinct readable investigations across all pages. Independent review
+   (#1221), the browser journey (#1222) and the receipt (#1223) remain open.
 2. **Portable label round-trip.** A separately versioned portable contract and
    qualification are required. Goal 10 refuses exact operations that would lose
    label history; it does not version the archive.

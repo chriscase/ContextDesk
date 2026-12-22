@@ -56,6 +56,10 @@
       "types": "./dist/investigation-collection-browser.d.ts",
       "import": "./dist/investigation-collection-browser.js"
     },
+    "./investigation-label-search": {
+      "types": "./dist/investigation-label-search.d.ts",
+      "import": "./dist/investigation-label-search.js"
+    },
     "./investigation-operations-queue": {
       "types": "./dist/investigation-operations-queue-browser.d.ts",
       "import": "./dist/investigation-operations-queue-browser.js"

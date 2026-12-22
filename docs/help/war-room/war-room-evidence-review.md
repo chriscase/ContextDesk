@@ -1,11 +1,13 @@
 ---
 id: war-room-evidence-review
 title: Review War Room evidence and model lanes
-summary: Check manual intake provenance, frozen snapshots, lane claims, and human decision boundaries before relying on a result.
+summary: Find investigations by evidence label, inspect the matching files, and check provenance, frozen snapshots and model claims before making a decision.
 section: war-room
 tags:
   - war-room
   - evidence
+  - labels
+  - search
   - provenance
   - models
   - decisions
@@ -24,12 +26,48 @@ before accepting a claim.
 
 ![Evidence remains visible through Capture, snapshot-bound analysis, comparison, and a human-owned decision](../assets/war-room-stage-flow.svg)
 
+## Find investigations by evidence label
+
+In the web app, open **Investigations** in **Investigation First** or
+**Keystone**. Label search is available only in these two views and requires
+access to the collection. Searching leaves files and labels unchanged.
+
+1. Choose **Search by evidence label** below **Collection filters**. Your
+   usual list stays in place until you choose a label.
+2. Choose a label from the list, or type one in **Evidence label** and
+   press **Enter** or choose **Search**. Use one exact label on a single
+   line (1–120 characters after trimming). Case matters. `Disk-full` and
+   `disk-full` are different.
+3. Choose **Load more** to see the next page. A count marked “so far”
+   covers only the investigations already loaded.
+4. Open a matching investigation. In **Browse evidence by label**, choose
+   the same label to see which loaded files carry it.
+
+The count beside each label covers **all pages** under your other filters.
+If three files you can see in one investigation currently carry the same
+label, that investigation counts once. The list shows up to 32 labels in
+text order. You can type an exact label even if it is missing from the
+list or counts are unavailable.
+
+Changing a filter keeps the selected label and starts again at the first
+page. To include archived investigations, choose **Include archived** or
+filter by **Archived**. An empty result means no visible match under the
+current filters. It tells you nothing about private evidence you cannot see.
+
+The “Results changed” notice means the list has restarted at the top.
+For a connection error or unexpected response, choose **Try again**.
+
+Choose **Clear label** to restore the ordinary list and return to the input.
+Choose **Close label search** or press **Escape** in the input to close it.
+The label stays out of links, saved views and browser storage. Switching
+accounts or changing private evidence access closes the search.
+
 ## Structured labels and shared evidence review
 
-Investigation First
-and Keystone share the existing evidence annotation workspace. In Investigation
-First, select evidence rows; in Keystone, select the evidence working set. A
-single label operation supports 1–64 files. Bulk notes were already shipped.
+Investigation First and Keystone share the evidence annotation workspace.
+In Investigation First, select evidence rows. In Keystone, select the evidence
+working set. A single label operation supports 1–64 files. You can also
+add a bulk note to multiple files.
 
 To find files without selecting them first, choose a **Current evidence label**
 under **Browse evidence by label**. Each exact label shows how many distinct
@@ -59,9 +97,9 @@ This portable archive version cannot carry label history. Exact portable export
 refuses a case containing durable labels; an incoming archive claiming label
 history cannot obtain exact apply authorization. The refusal preserves metadata
 instead of silently dropping it. Ordinary trusted export handoff, human
-assessments and owner-only benchmark handoff remain separate. Label search and
-facets, aliases, taxonomy, AI labeling, and portable label round-trip are future
-scope. Beacon has no compatible selected-evidence surface, and War Room uses
+assessments and owner-only benchmark handoff remain separate. Aliases,
+taxonomy, AI labeling and portable label round-trip remain outside this
+workflow. Beacon has no compatible selected-evidence surface, and War Room uses
 its direct technical-tools transport; neither gets a parallel inventory here.
 
 ## Manual intake checklist

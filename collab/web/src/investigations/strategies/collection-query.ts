@@ -1,9 +1,11 @@
-import { useEffect, useMemo, useRef } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
   selectResourceView,
+  useInvestigationLabelSearch,
   useInvestigationRuntime,
   type InvestigationCollectionQueryInput,
   type InvestigationCollectionQueryV1,
+  type InvestigationLabelSearchQueryInput,
   type ResourceView,
   type InvestigationCollectionPageV1,
 } from "../runtime/public.js";
@@ -215,5 +217,62 @@ export function useInvestigationCollectionQuery(
         }
       : () => undefined,
     nextPage,
+  };
+}
+
+/** Label selection belongs to this readable collection only, never to shell location. */
+export function useStrategyLabelSearch(
+  strategy: "investigation-first" | "keystone" | null,
+  collection: InvestigationCollectionQueryPresentation,
+) {
+  const { presentationScopeKey, identity, capabilities } = useInvestigationRuntime();
+  const { canRead, canReadPrivate } = capabilities;
+  const enabled = strategy !== null && collection.enabled;
+  const owner = JSON.stringify([strategy, presentationScopeKey, identity.id, canReadPrivate, canRead, enabled]);
+  const scopeKey = JSON.stringify([owner, canonicalCollectionBaseKey(collection.input)]);
+  type Selection = Pick<InvestigationLabelSearchQueryInput, "label"> | null;
+  const [search, setSearch] = useState<{
+    owner: string;
+    scopeKey: string;
+    selection: Selection;
+    denied: boolean;
+  }>({ owner, scopeKey, selection: null, denied: false });
+
+  const selection = search.owner === owner ? search.selection : null;
+  const query = selection === null ? null : { ...collection.input, label: selection.label };
+  const controller = useInvestigationLabelSearch({ scopeKey, enabled, canRead, query });
+  const denied = controller.status === "denied" || (search.owner === owner && search.denied);
+
+  // Reset before committing children, even on A → B → A. Filter changes keep
+  // the selected label. A server denial stays closed until authority changes.
+  if (search.scopeKey !== scopeKey || search.denied !== denied) {
+    setSearch({ owner, scopeKey, selection: denied ? null : selection, denied });
+  }
+
+  // The control remounts its editor or Clear button on filter changes. Keep
+  // that autofocus from interrupting a user typing in an ordinary filter.
+  const filtersRef = useRef<HTMLDivElement>(null);
+  const focus = useRef<{ owner: string; target: HTMLElement } | null>(null);
+  useLayoutEffect(() => {
+    const previous = focus.current;
+    focus.current = null;
+    if (previous?.owner === owner && previous.target.isConnected) previous.target.focus();
+    return () => {
+      const target = document.activeElement;
+      if (target instanceof HTMLElement && filtersRef.current?.contains(target)) {
+        focus.current = { owner, target };
+      }
+    };
+  }, [owner, scopeKey]);
+
+  function onQueryChange(next: Selection) {
+    // A retained facet, submit or clear belongs to exactly one editor.
+    setSearch(current => current === search ? { ...current, selection: next } : current);
+  }
+
+  return {
+    filtersRef,
+    control: enabled && !denied ? { scopeKey, query, controller, onQueryChange } : null,
+    selected: !denied && query?.label != null,
   };
 }
