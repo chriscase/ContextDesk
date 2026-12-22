@@ -11,9 +11,9 @@ export const meta = {
   folder: "docs/codex-handoff/goal-11-label-search/",
   packet: "docs/goals/11-CROSS-INVESTIGATION-LABEL-SEARCH.md",
   baseCommit: "9eb5c68d999f87de94a9e5afd04c432d962e3f5c",
-  updated: "2026-12-16",
+  updated: "2026-12-22",
   // One sentence at the top of the page: what happens next, and who acts.
-  ask: "Codex has opened draft PRs for W1A (#1227), W1B (#1225) and W1C (#1226). Say go and Claude reviews and merges them along with the W0 gate PRs.",
+  ask: "Waves 0 to 3 are merged. Send W4A, the browser journey, to Codex; Claude reviews the draft PR in place and then writes the Goal 11 receipt.",
 };
 
 // Badge vocabulary. Keep keys stable: stories reference them.
@@ -65,7 +65,7 @@ export const waves = [
   {
     id: "W4",
     name: "Qualify and hand off",
-    gate: "W3A and W3C merged. Prompts are written after W3 lands.",
+    gate: "W3A and W3C merged. Both are on main, so W4A is ready. W4B waits for the receipt and your selection.",
     written: false,
   },
 ];
@@ -92,6 +92,7 @@ export const ownership = [
   ["collab/web/src/styles/label-search.css (new)", "W2B"],
   ["collab/web/src/investigations/strategies/collection-query.ts (web), InvestigationFirstStrategy.tsx, KeystoneStrategy.tsx, collab/web/src/main.tsx (one stylesheet import line)", "W3A"],
   ["collab/e2e/specs/45-cross-investigation-label-search.spec.ts (new)", "W4A"],
+  ["collab/web/src/investigations/runtime/controllers/use-investigation-label-search.ts and its test, after W1D (restart notice only)", "W4A"],
   ["docs/help/war-room/war-room-evidence-review.md, docs/design/proven-methods/INVESTIGATION_LOOP.md, docs/design/WAR_ROOM_CONTINUOUS_DELIVERY_BACKLOG.md", "W3C"],
   ["docs/codex-handoff/**", "Claude"],
 ];
@@ -420,7 +421,7 @@ Do not mount the component in any strategy yet (W3A does that).`,
 
   // ---------------- W3 (mapped) ----------------
   {
-    id: "W3A", wave: "W3", lane: "ui", owner: "codex", status: "ready", issue: 1219, slug: "label-search-mount",
+    id: "W3A", wave: "W3", lane: "ui", owner: "codex", status: "merged", issue: 1219, slug: "label-search-mount",
     title: "Mount label search in Investigation First and Keystone",
     deps: ["W2A", "W2B"],
     prTitle: "Goal 11: mount evidence label search in Investigation First and Keystone",
@@ -478,7 +479,7 @@ Don't change contracts, the server, the runtime gateway or controller, or Eviden
     ],
   },
   {
-    id: "W3C", wave: "W3", lane: "qa", owner: "codex", status: "mapped", issue: 1220, slug: "label-search-docs",
+    id: "W3C", wave: "W3", lane: "qa", owner: "codex", status: "merged", issue: 1220, slug: "label-search-docs",
     title: "Help, Proven Methods and backlog for label search",
     deps: ["W2A", "W2B"],
     summary: "Update the evidence review Help page, the Investigation Loop handbook chapter and status matrix, and move successor 1 to shipped-pending-receipt in the living backlog.",
@@ -492,10 +493,83 @@ Don't change contracts, the server, the runtime gateway or controller, or Eviden
 
   // ---------------- W4 (mapped) ----------------
   {
-    id: "W4A", wave: "W4", lane: "qa", owner: "codex", status: "mapped", issue: 1222, slug: "label-search-e2e",
-    title: "Built-server Chromium journey for label search",
+    id: "W4A", wave: "W4", lane: "qa", owner: "codex", status: "ready", issue: 1222, slug: "label-search-e2e",
+    title: "Real-server Chromium journey for label search",
     deps: ["W3A"],
-    summary: "Spec 45 on the W1C narrow fixture: select, type, clear, page, open, inspect in both presentations, archived case, second account, private-read switch. Re-run specs 37, 38 and 44.",
+    prTitle: "Goal 11: browser journey for cross-investigation label search",
+    goal: "Prove the merged label search works in a real browser against the real SQLite server, in both Investigation First and Keystone: select, type, clear, page, open and inspect, with exact variants, an archived case, a second account and a private-read change. Also fix one small defect the journey exposes: the \"Results changed\" notice stays on screen after the user loads more.",
+    readFirst: [
+      "docs/goals/11-CROSS-INVESTIGATION-LABEL-SEARCH.md (CLS-01 to CLS-04 and 'Qualification and receipt', row 'Mounted UI and browser')",
+      "docs/goals/11-LABEL-SEARCH-UI.md (exact copy, states, focus order and the accessible names to query by)",
+      "collab/e2e/fixtures/label-search/narrow.json and README.md (W1C; the only source for accounts, cases A-H and expected labels)",
+      "collab/e2e/specs/44-structured-evidence-labels.spec.ts (how a spec starts its own SQLite server on a free port with local accounts, and switches presentation)",
+      "collab/e2e/specs/37-trusted-investigation-discovery.spec.ts and 38-activity-center-scope-safety.spec.ts (discovery and scope patterns; regressions to re-run)",
+      "collab/e2e/playwright.config.ts and .github/workflows/collab.yml, job collab-browser (how the suite runs today; read only)",
+      "collab/web/src/investigations/strategies/shared/EvidenceLabelSearchControl.tsx and collab/web/src/investigations/strategies/collection-query.ts (useStrategyLabelSearch)",
+      "collab/web/src/investigations/runtime/controllers/use-investigation-label-search.ts and use-investigation-label-search.test.tsx",
+      "Review note behind the notice fix, section 'Outside this docs PR': https://github.com/chriscase/ContextDesk/pull/1247#issuecomment-7896169086",
+    ],
+    owns: [
+      "collab/e2e/specs/45-cross-investigation-label-search.spec.ts (new)",
+      "collab/e2e/src/label-search-harness.ts (new, optional: server start/stop and seeding, if the spec gets too long)",
+      "collab/web/src/investigations/runtime/controllers/use-investigation-label-search.ts (the restart notice only, as described below)",
+      "collab/web/src/investigations/runtime/controllers/use-investigation-label-search.test.tsx (additions only)",
+    ],
+    spec: `Server. Start a real server per spec file, as spec 44 does: a temporary root, a free port, COLLAB_STORAGE=sqlite, COLLAB_AUTH_MODE=local, COLLAB_COOKIE_SECURE=0, COLLAB_STATIC_DIR=collab/web/dist, passwords from randomUUID. Always stop it and delete the root in finally.
+- The hosted collab-browser job builds contracts and web but not the server, so collab/server/dist does not exist there. By default start collab/server/src/index.ts from source with node --import tsx/esm and cwd collab/e2e. When CD_LABEL_SEARCH_SERVER=dist is set, start collab/server/dist/index.js instead. Same assertions either way.
+- The spec must run in the ordinary npm run e2e with no env var. Do not gate it behind test.skip, and do not add or edit a workflow, job, trigger, Playwright config or package script. CI policy is in AGENTS.md.
+- Keep it bounded: one server, seeding over HTTP, and a target under 60 seconds for the whole file. A prototype of this journey, including 109 cases, took about 18 seconds.
+
+Accounts. Give each its own group, local:<username>, in COLLAB_LOCAL_USERS and COLLAB_GROUP_ROLE_MAP: label-admin=admin, alice=contributor, bob=contributor, label-private-reader=viewer. Identity ids are local:<username>. Grant the private reader evidence:private:read with POST /api/admin/people/local%3Alabel-private-reader/grants (schemaId cd-collab.admin_people_grant_request.v1, capability, idempotencyKey) after that account has signed in once; before that the profile does not exist and the route answers 404. Revoke with DELETE on the same path (cd-collab.admin_people_revoke_request.v1).
+
+Seeding. Read narrow.json; do not copy its data into the spec. As label-admin, with header x-cd-collab-csrf: 1: POST /api/cases, /api/cases/:id/participants, /api/cases/:id/evidence, /api/cases/:id/evidence/annotations and, for H, GET then POST /api/cases/:id/lifecycle. The README beside the fixture gives filenames, privacy classes and order. The annotation body must be exactly "add: <label>" or "remove: <label>", or the server returns 400. Cases D and E cannot share createdAt over HTTP; that tie is already covered by server tests, so do not assert it here.
+For paging, add 101 more synthetic cases that only bob and the admin can open, each with one share_safe file labelled page-label. Three real pages result (50, 100, 101). Do not route-inject pages or change the limit.
+
+Journey 1, in Investigation First and again in Keystone, as alice:
+- The control is closed at first, and the ordinary list shows alice's cases.
+- Open it. The facet chips are exactly: "Disk-full, 1 investigation", "disk-full, 2 investigations", "rare-label, 1 investigation", "réseau, 1 investigation", in that order. hidden-only and removed-only are absent.
+- Choose the disk-full chip: rows are F then A, not B. The status line says "2 investigations with this label on evidence you can see" and focus is on Clear label.
+- Clear label: the ordinary list is back and focus is in the empty input. Type Disk-full and press Enter: only B. Clear, type "disk-ful" and press Enter: the no-match text. Clear, type hidden-only: the same no-match text, word for word.
+- Clear, search disk-full again and open A through its row. The URL is that case's page. On its capture page, the existing region "Browse evidence by label" with "Current evidence label" set to disk-full lists two files.
+- Escape in the input closes the control and returns focus to "Search by evidence label".
+
+Journey 2, archive and second account:
+- With disk-full results showing for alice, sign out and sign in as bob in the same tab, without page.goto between them; reach Investigations again through the primary navigation. No row, label or count from alice's search is visible at any point after bob's shell appears, and the control is closed.
+- As bob, disk-full gives only F. Tick Include archived: H then F. Untick: only F again. The label stays selected throughout.
+
+Journey 3, paging and restart, as bob with page-label:
+- "50 investigations so far…", Load more gives "100 investigations so far…", Load more gives "101 investigations…" with no Load more button. Row ids are unique and in one consistent order.
+- Search again and load the first page. Then create one more case bob can open, unlabelled, through the API. Load more now gets a real stale cursor: the list returns to 50 rows, the notice "Results changed, so the list started again from the top." shows, and there are no duplicate rows and no alert.
+- Load more once: 100 rows, and the notice is gone.
+
+Journey 4, private read:
+- label-private-reader with the grant finds E for hidden-only. Revoke the grant through the API, then tick Include archived so the search re-runs: E, its count and its open button are gone, and the no-match text shows.
+- Remove the account's role mapping with DELETE /api/authz/group-role-map and body {"group":"local:label-private-reader"}, then untick Include archived. The control and every previous result are gone from the page.
+
+Privacy, for the whole run: record every request. Label search is only ever POST /api/cases/label-search with no query string. No page URL, request URL, history.state, localStorage or sessionStorage value and no console message contains a searched label.
+
+Presentation: in each strategy with a label selected, check 390x844 with forced colors and reduced motion. The control and the document do not scroll sideways, Clear label is at least 44px tall and shows a visible focus outline when reached with the keyboard. Save one screenshot per strategy with testInfo.outputPath.
+
+The notice fix. In use-investigation-label-search.ts the restarted flag does two jobs: it limits a search to one automatic restart, and it shows the notice. loadMore passes it on, so the notice is repeated on every later page and announced again by the live region. Publish restarted as true only for the restarted first page (for example restarted: restarted && previous === null). Leave the restart limit alone: the existing test "surfaces a second cursor rejection on later continuation without looping" must pass unchanged. Add one unit test: restart, then Load more succeeds, then restarted is false and rows from both pages are present.
+The existing behaviour after a second stale cursor ("Label search returned something unexpected. Try again.") is deliberate and tested today. Do not change it, and do not assert its copy in spec 45. If you think it should change, say so in the PR body.
+
+If the journey exposes any other product defect, do not fix it and do not weaken the assertion silently. Report it under "Needs from other stories" with the exact steps, and leave the draft open for review.`,
+    acceptance: [
+      "All four journeys pass in both presentations where stated, against the real SQLite server, with no route injection, no fixed sleeps (waitForTimeout) and no test.skip.",
+      "Expected labels and memberships come from narrow.json, not from constants copied into the spec. Exact chip names and rows are asserted, not just counts.",
+      "Spec 45 runs in the plain npm run e2e, and passes with --retries=0 three times in a row. Paste the three results and durations.",
+      "It also passes once with CD_LABEL_SEARCH_SERVER=dist after npm run build -w @cd-collab/server. Paste the result; this is the built-server proof the packet asks for.",
+      "Regressions: specs 37 and 38 pass, and spec 44 passes through its own config: cd collab/e2e && CD_GOAL10_JOINED=1 npx playwright test --config evidence-labels.playwright.config.ts (after a full npm run build). Paste each result.",
+      "Notice fix: with the one-line change reverted, both the new unit test and the last step of journey 3 fail. Paste both failures. With it, every existing label-search unit test passes unchanged.",
+      "The privacy check is shown to work: temporarily searching for a string that does appear in a request URL makes it fail. Say in the PR how you checked it.",
+      "One screenshot per strategy is attached to the PR, or the PR says why none could be captured.",
+    ],
+    done: [
+      "Full gates from house rule 2 run, output pasted; any blocked check listed.",
+      "No file outside the owned list changed; git diff --stat pasted. No workflow, config or package file in it.",
+      "PR body says Related to #{{ISSUE}}. It also says: Handbook impact: none, W3C (#1247) already describes the notice as a restart at the top. This replaces the 'deferred to W3C' wording in house rule 8.",
+      "PR stays a draft. Do not add the ready-for-merge label; Claude reviews in place and merges.",
+    ],
   },
   {
     id: "CL-3", wave: "W4", lane: "claude", owner: "claude", status: "claude", issue: 1223,
@@ -558,6 +632,17 @@ export const codexBatches = [
     preface: [
       "Run W3A as one Codex task. The section below is complete on its own: the house rules, then the story.",
       "This is the only wave 3 story in this file. W3C (docs, #1220) comes later. Mobile M3 is out of scope.",
+      "Raise questions and findings in PR comments; Claude reviews the PR in place there. If main moves while you work, merge main into your branch; do not rebase.",
+    ],
+  },
+  {
+    id: "W4A-now",
+    title: "Codex wave 4: browser journey for label search (W4A)",
+    stories: ["W4A"],
+    gateLine: "Start now. Waves 1 to 3 are merged on main, including the strategy mounts (#1246) and the docs (#1247). Branch from the latest main, at or after 6f8bd1b3.",
+    preface: [
+      "Run W4A as one Codex task. The section below is complete on its own: the house rules, then the story.",
+      "This is the only story in this file. Mobile M3 (#1240) and the backlog PRs (#1234 to #1238) are separate; do not touch them.",
       "Raise questions and findings in PR comments; Claude reviews the PR in place there. If main moves while you work, merge main into your branch; do not rebase.",
     ],
   },
