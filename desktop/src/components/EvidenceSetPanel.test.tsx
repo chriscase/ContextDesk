@@ -480,8 +480,11 @@ describe("EvidenceSetPanel", () => {
     await waitFor(() =>
       expect(screen.getByTestId("evidence-occupied-preview")).toBeTruthy(),
     );
-    expect(document.activeElement).toBe(
-      screen.getByTestId("evidence-occupied-confirm"),
+    // Focus moves in an effect after the dialog renders.
+    await waitFor(() =>
+      expect(document.activeElement).toBe(
+        screen.getByTestId("evidence-occupied-confirm"),
+      ),
     );
 
     // Simulate another window editing the layout after this exact preview.
