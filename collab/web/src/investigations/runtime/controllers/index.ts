@@ -53,6 +53,11 @@ export {
   type UseNamedCoordinationParticipantOptions,
 } from "./use-named-coordination-participant.js";
 export {
+  useInvestigationLabelSearch,
+  type InvestigationLabelSearchQueryInput,
+  type UseInvestigationLabelSearchOptions,
+} from "./use-investigation-label-search.js";
+export {
   useInvestigationList,
   type InvestigationListController,
   type UseInvestigationListOptions,

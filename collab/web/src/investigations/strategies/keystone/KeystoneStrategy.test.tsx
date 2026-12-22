@@ -98,6 +98,17 @@ function mountStrategy(options: {
 afterEach(() => cleanup());
 
 describe("Keystone engineer strategy", () => {
+  it("leaves label search behind when the shell focuses a case with collection props still present", async () => {
+    const mounted = mountStrategy({ shell: { collectionQuery: DEFAULT_COLLECTION_QUERY } });
+    const open = "Search by evidence label";
+    expect(screen.getByRole("button", { name: open })).toBeTruthy();
+    mounted.rerender({ focusCaseId: RUNTIME_FIXTURE_IDS.populatedCase });
+    await screen.findByRole("heading", { name: makePopulatedCase().title });
+    expect(screen.queryByRole("group", { name: "Evidence label search" })).toBeNull();
+    mounted.rerender({ focusCaseId: null });
+    expect(screen.getByRole("button", { name: open })).toBeTruthy();
+  });
+
   it("uses the public collection page and shell-owned query state when available", async () => {
     const rows = makeCaseList().cases;
     const queryPage: InvestigationCollectionPageV1 = {
