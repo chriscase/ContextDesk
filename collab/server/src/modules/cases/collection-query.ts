@@ -208,7 +208,7 @@ function searchableValues(
   ].filter((value): value is string => typeof value === "string" && value.length > 0);
 }
 
-function admitsArchived(query: CollectionFilters): boolean {
+export function admitsArchived(query: CollectionFilters): boolean {
   return query.includeArchived || query.status.includes(ARCHIVED_STATUS);
 }
 
@@ -243,7 +243,7 @@ function hasImpact(
   return graph.impactsFor(caseId).some((row) => softwareImpactIdentityKey(row) === wanted);
 }
 
-function matchesFilters(
+export function matchesFilters(
   row: CaseRow,
   query: CollectionFilters,
   graph: InvestigationCollectionGraphSnapshot | null,
@@ -264,12 +264,12 @@ function matchesFilters(
   return true;
 }
 
-function compareRecordingOrder(left: CaseRow, right: CaseRow): number {
+export function compareRecordingOrder(left: CaseRow, right: CaseRow): number {
   const byCreated = right.createdAt.localeCompare(left.createdAt);
   return byCreated !== 0 ? byCreated : left.id.localeCompare(right.id);
 }
 
-function comesAfterCursor(row: CaseRow, createdAt: string, id: string): boolean {
+export function comesAfterCursor(row: CaseRow, createdAt: string, id: string): boolean {
   if (row.createdAt < createdAt) return true;
   if (row.createdAt > createdAt) return false;
   return row.id > id;

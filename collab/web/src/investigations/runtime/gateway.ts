@@ -45,6 +45,13 @@ import {
   type InvestigationCollectionQueryV1,
 } from "@cd-collab/contracts/investigation-collection";
 import {
+  INVESTIGATION_LABEL_SEARCH_PATH,
+  parseInvestigationLabelSearchPage,
+  parseInvestigationLabelSearchQuery,
+  type InvestigationLabelSearchPageV1,
+  type InvestigationLabelSearchQueryV1,
+} from "@cd-collab/contracts/investigation-label-search";
+import {
   INVESTIGATION_OPERATIONS_QUEUE_LIMITS,
   INVESTIGATION_OPERATIONS_QUEUE_QUERY_SCHEMA_ID,
   parseInvestigationOperationsQueuePage,
@@ -327,6 +334,14 @@ export interface InvestigationCollectionQueryGateway {
   ): Promise<GatewayResult<InvestigationCollectionPageV1>>;
 }
 
+/** Opt-in read. An ordinary collection cannot answer a label query. */
+export interface InvestigationLabelSearchGateway {
+  searchInvestigationLabels(
+    query: InvestigationLabelSearchQueryV1,
+    options: GatewayRequestOptions,
+  ): Promise<GatewayResult<InvestigationLabelSearchPageV1>>;
+}
+
 /**
  * Presentation-safe Operations Queue filters. The authenticated actor is
  * deliberately absent: the server derives `mine` from the protected session.
@@ -382,6 +397,7 @@ export interface InvestigationGateway
     Partial<InvestigationWriteGateway>,
     Partial<InvestigationAnnotationGateway>,
     Partial<InvestigationCollectionQueryGateway>,
+    Partial<InvestigationLabelSearchGateway>,
     Partial<InvestigationCoordinationGateway>,
     Partial<InvestigationOperationsQueueGateway>,
     Partial<InvestigationExternalRunJudgmentGateway>
@@ -1829,6 +1845,18 @@ export function investigationCollectionQueryGateway(
   return Object.freeze(resolved);
 }
 
+const UNSUPPORTED_LABEL_SEARCH = Object.freeze({
+  searchInvestigationLabels: async () => ({ ok: false, error: { kind: "unsupported" } } as const),
+});
+
+export function investigationLabelSearchGateway(
+  gateway: InvestigationGateway,
+): InvestigationLabelSearchGateway | typeof UNSUPPORTED_LABEL_SEARCH {
+  const search = gateway.searchInvestigationLabels;
+  if (typeof search !== "function") return UNSUPPORTED_LABEL_SEARCH;
+  return Object.freeze({ searchInvestigationLabels: search.bind(gateway) });
+}
+
 /** Resolve coordination only when both its read and action methods exist. */
 export function investigationCoordinationGateway(
   gateway: InvestigationGateway,
@@ -1894,6 +1922,7 @@ export function investigationExternalRunJudgmentGateway(
 
 export const investigationGateway: InvestigationGatewayWithWrites
   & InvestigationCollectionQueryGateway
+  & InvestigationLabelSearchGateway
   & InvestigationCoordinationGateway
   & InvestigationOperationsQueueGateway
   & InvestigationExternalRunJudgmentGateway = {
@@ -1933,6 +1962,43 @@ export const investigationGateway: InvestigationGatewayWithWrites
       signal,
       parseInvestigationCollectionPage,
       investigationCollectionPageIdentity,
+    );
+  },
+
+  async searchInvestigationLabels(input, { signal }) {
+    if (signal.aborted) return aborted();
+    let query: InvestigationLabelSearchQueryV1;
+    try {
+      query = parseInvestigationLabelSearchQuery(input);
+    } catch (cause) {
+      if (signal.aborted) return aborted();
+      return cause instanceof ContractViolation
+        ? failed({ kind: "validation", status: 400 })
+        : failed({ kind: "unexpected" });
+    }
+    const serialized = serializeMutationBody(signal, () => ({ ...query }));
+    if (!serialized.ok) return failed(serialized.error);
+    const fetched = await fetchProtected(
+      INVESTIGATION_LABEL_SEARCH_PATH,
+      {
+        method: "POST",
+        credentials: "same-origin",
+        cache: "no-store",
+        redirect: "error",
+        headers: JSON_HEADERS,
+        body: serialized.value,
+      },
+      signal,
+    );
+    if (!fetched.ok) return failed(fetched.error);
+    if (!fetched.response.ok) {
+      return failed(await classifyCollectionCursorFailure(fetched.response, signal));
+    }
+    return parseSuccessfulResponse(
+      fetched.response,
+      signal,
+      parseInvestigationLabelSearchPage,
+      (page) => page.label === query.label && page.items.length <= query.limit,
     );
   },
 
