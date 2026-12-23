@@ -19,7 +19,7 @@ Usage:
   sh scripts/ci_cache_fingerprint.sh [--os OS]
 
 Prints KEY=value lines:
-  os, shared_key, lock_sha256, rustc, rustflags, fingerprint
+  os, shared_key, lock_sha256, rustc, rustflags, dev_debug, fingerprint
 
 `shared_key` is the rust-cache shared-key family for that OS. Ubuntu keeps
 `ubuntu-workspace-tests`; macOS/Windows keep `*-workspace-tests-v2`.
@@ -74,6 +74,8 @@ if command -v rustc >/dev/null 2>&1; then
 fi
 
 RUSTFLAGS_VAL=${RUSTFLAGS-}
+# Set on the Windows and Ubuntu jobs, which save a build without debug info.
+DEV_DEBUG_VAL=${CARGO_PROFILE_DEV_DEBUG-}
 
 # Material is explicit and order-stable. rust-cache still owns the stored
 # key; this digest is recorded next to cache_state so a 113MB deps-only hit
@@ -83,6 +85,7 @@ MATERIAL=$(printf '%s\n' \
   "lock=$LOCK_SHA" \
   "rustc=$RUSTC" \
   "rustflags=$RUSTFLAGS_VAL" \
+  "dev_debug=$DEV_DEBUG_VAL" \
   "policy=cache-workspace-crates+targets+RUSTFLAGS")
 FINGERPRINT=$(printf '%s' "$MATERIAL" | hex256 | cut -c1-16)
 
@@ -92,6 +95,7 @@ FINGERPRINT=$(printf '%s' "$MATERIAL" | hex256 | cut -c1-16)
   echo "lock_sha256=$LOCK_SHA"
   echo "rustc=$RUSTC"
   echo "rustflags=$RUSTFLAGS_VAL"
+  echo "dev_debug=$DEV_DEBUG_VAL"
   echo "fingerprint=$FINGERPRINT"
 }
 
