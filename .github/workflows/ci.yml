@@ -204,6 +204,11 @@ jobs:
     name: rust cache probe (windows-latest)
     runs-on: windows-latest
     timeout-minutes: 10
+    env:
+      # Must match in all four Windows jobs: rust-cache hashes CARGO_* into the
+      # key, so a mismatch fails the warm-cache check. See
+      # docs/testing/MACOS_WINDOWS_CI_LANES.md ("What the saved build holds").
+      CARGO_PROFILE_DEV_DEBUG: "0"
     outputs:
       cache-hit: ${{ steps.rust-cache.outputs.cache-hit }}
     steps:
@@ -223,6 +228,11 @@ jobs:
     if: needs.rust-windows-cache-probe.outputs.cache-hit != 'true'
     runs-on: windows-latest
     timeout-minutes: 60
+    env:
+      # Must match in all four Windows jobs: rust-cache hashes CARGO_* into the
+      # key, so a mismatch fails the warm-cache check. See
+      # docs/testing/MACOS_WINDOWS_CI_LANES.md ("What the saved build holds").
+      CARGO_PROFILE_DEV_DEBUG: "0"
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
@@ -270,6 +280,15 @@ jobs:
           kill "$hb" 2>/dev/null || true
           wait "$hb" 2>/dev/null || true
           exit "$rc"
+      # TEMPORARY measurement, removed before review.
+      - name: "TEMP measure build before dropping programs"
+        shell: bash
+        run: python scripts/ci_measure_tmp.py "$PWD/target" "$USERPROFILE/.cargo" --raw
+      # Every program above was compiled and linked. No later job can reuse
+      # them, so keep them out of the saved build.
+      - name: drop test programs from the saved build
+        shell: bash
+        run: sh scripts/ci_drop_saved_programs.sh target
       - name: require compiled DuckDB artifacts
         shell: bash
         run: sh scripts/ci_record_cache.sh --assert-dir target
@@ -283,6 +302,31 @@ jobs:
           overwrite: true
           retention-days: 14
 
+  # TEMPORARY: measures the saved build as main makes it. Removed before review.
+  rust-windows-measure-tmp:
+    name: TEMP measure saved build (main settings)
+    runs-on: windows-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
+      - uses: Swatinem/rust-cache@v2
+        id: rust-cache
+        with:
+          shared-key: windows-latest-workspace-tests-v2
+          cache-workspace-crates: true
+          save-if: false
+      - name: build if main's copy is gone
+        if: steps.rust-cache.outputs.cache-hit != 'true'
+        run: cargo test --workspace --no-run
+      - name: measure
+        shell: bash
+        run: |
+          echo "from main's saved copy: ${{ steps.rust-cache.outputs.cache-hit }}"
+          python scripts/ci_measure_tmp.py "$PWD/target" "$USERPROFILE/.cargo"
+
   # Windows preflight is restore-only and does not replace its four native shards.
   rust-windows:
     name: rust (windows-latest)
@@ -292,6 +336,11 @@ jobs:
     if: always()
     runs-on: windows-latest
     timeout-minutes: 30
+    env:
+      # Must match in all four Windows jobs: rust-cache hashes CARGO_* into the
+      # key, so a mismatch fails the warm-cache check. See
+      # docs/testing/MACOS_WINDOWS_CI_LANES.md ("What the saved build holds").
+      CARGO_PROFILE_DEV_DEBUG: "0"
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
@@ -656,6 +705,10 @@ jobs:
     runs-on: windows-latest
     env:
       CD_SHARD_COUNT: ${{ needs.rust-shard-config.outputs.windows_count }}
+      # Must match in all four Windows jobs: rust-cache hashes CARGO_* into the
+      # key, so a mismatch fails the warm-cache check. See
+      # docs/testing/MACOS_WINDOWS_CI_LANES.md ("What the saved build holds").
+      CARGO_PROFILE_DEV_DEBUG: "0"
     timeout-minutes: 60
     strategy:
       fail-fast: false

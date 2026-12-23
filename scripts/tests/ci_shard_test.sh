@@ -16,6 +16,7 @@ CONFIG="$ROOT/scripts/ci_shard_config.sh"
 RUN="$ROOT/scripts/ci_run_shard.sh"
 AGG="$ROOT/scripts/ci_aggregate_shards.sh"
 CACHE="$ROOT/scripts/ci_record_cache.sh"
+DROP="$ROOT/scripts/ci_drop_saved_programs.sh"
 MARK_TIMEOUT="$ROOT/scripts/ci_mark_shard_timeout.sh"
 WF="$ROOT/.github/workflows/ci.yml"
 
@@ -523,6 +524,27 @@ for native in libduckdb.a duckdb.lib; do
   [ "$(jq -r '.cache_state' "$TMP/unit-$native.json")" = warm ] || fail "new layout must be warm"
 done
 
+# The saved Windows build leaves out our own linked programs, and nothing else.
+drop="$TMP/drop-target"
+mkdir -p "$drop/debug/deps" "$drop/debug/build/cd-core/aaa/out" "$drop/debug/build/cd-cli/bbb/out" \
+  "$drop/debug/build/libduckdb-sys/ccc/out" "$drop/debug/build/cd-core-abc/out"
+for f in deps/log_lab-1234.exe deps/log_lab-1234.pdb contextdesk.exe contextdesk.pdb \
+  build/cd-core/aaa/out/log-lab-aaa.exe build/cd-core/aaa/out/log_lab_aaa.pdb; do
+  echo stub >"$drop/debug/$f"
+done
+for f in deps/cd_core-1234.rlib deps/libduckdb-1234.rlib build/cd-core/aaa/out/libcd_core.rlib \
+  build/cd-cli/bbb/out/build-script-build.exe build/libduckdb-sys/ccc/out/helper.exe \
+  build/libduckdb-sys/ccc/out/duckdb.lib; do
+  echo stub >"$drop/debug/$f"
+done
+expect_ok "dropping saved programs succeeds" sh "$DROP" "$drop"
+left=$(cd "$drop/debug" && find . -type f | LC_ALL=C sort | tr '\n' ' ')
+[ "$left" = "./build/cd-cli/bbb/out/build-script-build.exe ./build/cd-core/aaa/out/libcd_core.rlib ./build/libduckdb-sys/ccc/out/duckdb.lib ./build/libduckdb-sys/ccc/out/helper.exe ./deps/cd_core-1234.rlib ./deps/libduckdb-1234.rlib " ] ||
+  fail "unexpected files after dropping saved programs: $left"
+expect_ok "a build without its programs still counts as warm" sh "$CACHE" --assert-dir "$drop"
+sh "$DROP" "$drop" | grep -q '^::warning ' || fail "removing no programs must print a warning"
+expect_fail "dropping programs rejects a missing target" sh "$DROP" "$TMP/no-such-target"
+
 mkdir -p "$TMP/unit-rlib/debug/build/duckdb/abc123/out"
 echo stub >"$TMP/unit-rlib/debug/build/duckdb/abc123/out/libduckdb-abc123.rlib"
 expect_ok "new layout DuckDB rlib qualifies" \
@@ -729,6 +751,15 @@ for preflight in ("rust-windows",):
     if not uploads or uploads[0]["with"].get("overwrite") not in (True, "true"):
         raise SystemExit(f"{preflight} cache-status upload must support failed-job reruns")
 
+# rust-cache hashes CARGO_* into its key, so one Windows job with a different
+# value would look for a build that nobody saved.
+windows_debug = {
+    name: jobs[name].get("env", {}).get("CARGO_PROFILE_DEV_DEBUG")
+    for name in ("rust-windows-cache-probe", "rust-windows-cache-warmup", "rust-windows", "rust-windows-shard")
+}
+if set(windows_debug.values()) != {"0"}:
+    raise SystemExit(f"Windows cache jobs must all build without debug info: {windows_debug}")
+
 for name, os_name in (("rust-windows-cache-probe", "windows-latest"),):
     probe = jobs[name]
     if probe.get("outputs", {}).get("cache-hit") != "${{ steps.rust-cache.outputs.cache-hit }}":
@@ -757,6 +788,9 @@ for name, os_name in (("rust-windows-cache-warmup", "windows-latest"),):
     if cache.get("env-vars"):
         raise SystemExit(f"{name} must keep rust-cache default env prefixes")
     warmup_runs = "\n".join(s.get("run") or "" for s in steps(warmup))
+    drop_at = warmup_runs.find("ci_drop_saved_programs.sh target")
+    if not (warmup_runs.find("cargo test --workspace --no-run") < drop_at < warmup_runs.find("--assert-dir target")):
+        raise SystemExit(f"{name} must drop test programs after the full compile and before the DuckDB assert")
     if "--assert-dir target" not in warmup_runs:
         raise SystemExit(f"{name} must assert compiled DuckDB artifacts before save")
     uploads = [s for s in steps(warmup) if (s.get("uses") or "").startswith("actions/upload-artifact@")]
