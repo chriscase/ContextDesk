@@ -41,15 +41,17 @@ describe("AiSetupWizard specialty inventory (#723)", () => {
     probe.mockReset();
   });
 
-  it("specialty-only single model sets pickedModel so Apply can confirm it", async () => {
+  it("requires an explicit choice even for a single specialist", async () => {
     probe.mockResolvedValue({
       ok: true,
       flavor: "ollama",
       base_url: "http://127.0.0.1:11434",
       effective_base_url: "http://127.0.0.1:11434",
-      models: [{ id: "bge-m3", kind: "embedding", source: "ollama" }],
+      models: [{ id: "acme-embed-small", kind: "embedding", source: "ollama" }],
       chat_candidates: [],
-      embed_candidates: [{ id: "bge-m3", kind: "embedding", source: "ollama" }],
+      embed_candidates: [
+        { id: "acme-embed-small", kind: "embedding", source: "ollama" },
+      ],
       notes: [],
       errors: [],
       local_ollama_reachable: true,
@@ -82,22 +84,49 @@ describe("AiSetupWizard specialty inventory (#723)", () => {
 
     await waitFor(() => expect(probe).toHaveBeenCalled());
 
-    // Select should show bge-m3 and Apply must be enabled with that id bound.
-    await waitFor(() => {
-      const select = screen.getByLabelText(/Chat model/i) as HTMLSelectElement;
-      expect(select.value).toBe("bge-m3");
+    const select = await screen.findByRole<HTMLSelectElement>("combobox", {
+      name: "Chat model",
     });
+    expect(select.value).toBe("");
+    expect(select.options[select.selectedIndex]?.textContent).toBe(
+      "Choose a model",
+    );
+    const guidance = screen.getByText(
+      /No listed model looks like a general chat model/,
+    );
+    expect(guidance.getAttribute("role")).toBe("status");
+    expect(select.getAttribute("aria-describedby")?.split(" ")).toContain(
+      guidance.id,
+    );
+    expect(screen.queryByTestId("model-role-hint")).toBeNull();
 
     const apply = screen.getByRole("button", {
       name: /Apply & Save/i,
     }) as HTMLButtonElement;
+    const applyDraft = screen.getByRole("button", {
+      name: /Apply to draft only/i,
+    }) as HTMLButtonElement;
+    expect(apply.disabled).toBe(true);
+    expect(applyDraft.disabled).toBe(true);
+    fireEvent.click(apply);
+    expect(onApplyAndSave).not.toHaveBeenCalled();
+
+    fireEvent.change(select, { target: { value: "acme-embed-small" } });
+    expect(select.value).toBe("acme-embed-small");
+    expect(guidance.isConnected).toBe(false);
+    const hint = screen.getByTestId("model-role-hint");
+    expect(hint.getAttribute("data-role")).toBe("embedding");
+    expect(select.getAttribute("aria-describedby")?.split(" ")).toContain(
+      hint.id,
+    );
+    expect(applyDraft.disabled).toBe(false);
     expect(apply.disabled).toBe(false);
     fireEvent.click(apply);
     await waitFor(() => expect(onApplyAndSave).toHaveBeenCalled());
     const payload = onApplyAndSave.mock.calls[0]?.[0] as {
       setup: { chatModel: string };
     };
-    expect(payload.setup.chatModel).toBe("bge-m3");
+    expect(payload.setup.chatModel).toBe("acme-embed-small");
   });
 
   it("keeps deceptive private tts/whisper aliases selectable by keyboard and applies the chosen id", async () => {

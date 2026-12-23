@@ -477,6 +477,19 @@ pub struct SharedTimelineSeveritySeries {
     pub counts: Vec<u64>,
 }
 
+/// Non-temporal extent of matching events without a proven wall-clock basis.
+/// Both endpoints are inclusive event sequence numbers, never timestamps.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SharedTimelineOrderSegment {
+    /// Matching events in this segment, not the numeric span between endpoints.
+    pub count: u64,
+    /// First matching event in ingest order.
+    pub first_seq: i64,
+    /// Last matching event in ingest order.
+    pub last_seq: i64,
+}
+
 /// One requested source lane projected onto the global axis.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -491,6 +504,10 @@ pub struct SharedTimelineLaneSummary {
     pub time_quality: TimeQuality,
     /// Exact events matched in this lane.
     pub total_matched: u64,
+    /// Included in the total but not in wall buckets. For an order-only axis
+    /// this describes the same events as the buckets, not additional matches.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub order_only: Option<SharedTimelineOrderSegment>,
     /// Dense counts indexed exactly like `SharedTimelineSummary.buckets`.
     pub counts: Vec<u64>,
 }
@@ -515,6 +532,10 @@ pub struct SharedTimelineSummary {
     pub bucket_count: usize,
     /// Exact events matched by the global filter.
     pub total_matched: u64,
+    /// Included in the total but not in wall buckets. For an order-only axis
+    /// this describes the same events as the buckets, not additional matches.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub order_only: Option<SharedTimelineOrderSegment>,
     /// Every axis slot, including gaps.
     pub buckets: Vec<SharedTimelineAxisBucket>,
     /// Dense total event counts for every axis slot.
@@ -1149,6 +1170,16 @@ pub fn query_timeline_summary(
     })
 }
 
+// A NULL position keeps the event off the axis. A lane must use the global
+// projection even when the lane itself contains no wall events.
+struct SharedTimelineProjection {
+    position_sql: String,
+    wall_axis: bool,
+    start: i64,
+    width: i64,
+    count: usize,
+}
+
 /// Query one bounded global timeline axis with canonical severity and source
 /// lane series.
 ///
@@ -1197,30 +1228,56 @@ pub fn query_shared_timeline_summary(
         })
         .collect::<Vec<_>>();
     let (where_sql, binds) = build_where(&q.filter)?;
-    let bounds_sql = format!(
-        "SELECT MIN(ts), MAX(ts), COUNT(*), \
-                COALESCE(SUM(CASE WHEN active_timestamp_basis IN ('{}', '{}') THEN 1 ELSE 0 END), 0) \
-         FROM events WHERE {where_sql}",
+    let wall_sql = format!(
+        "COALESCE(active_timestamp_basis IN ('{}', '{}'), FALSE)",
         ActiveTimestampBasis::ExplicitWall.as_storage_str(),
         ActiveTimestampBasis::ResolvedLocal.as_storage_str()
     );
-    let (min_ts, max_ts, total_matched, wall_matched) = corpus.with_connection(|conn| {
-        let mut stmt = conn.prepare(&bounds_sql).map_err(duck_err)?;
-        stmt.query_row(params_ref(&binds).as_slice(), |row| {
-            Ok((
-                row.get::<_, Option<i64>>(0)?,
-                row.get::<_, Option<i64>>(1)?,
-                row.get::<_, i64>(2)?,
-                row.get::<_, i64>(3)?,
-            ))
-        })
-        .map_err(duck_err)
-    })?;
+    // Preserve the existing order axis only for an entirely non-wall result.
+    // A legacy row's ts can differ from its seq, so report seq separately.
+    let bounds_sql = format!(
+        "SELECT COALESCE(MIN(ts) FILTER (WHERE is_wall), MIN(ts) FILTER (WHERE NOT is_wall)), \
+                COALESCE(MAX(ts) FILTER (WHERE is_wall), MAX(ts) FILTER (WHERE NOT is_wall)), \
+                COUNT(*), COUNT(*) FILTER (WHERE is_wall), \
+                MIN(seq) FILTER (WHERE NOT is_wall), MAX(seq) FILTER (WHERE NOT is_wall) \
+         FROM (SELECT ts, seq, {wall_sql} AS is_wall FROM events WHERE {where_sql}) AS matched"
+    );
+    let (axis_bounds, total_matched, wall_matched, order_bounds) =
+        corpus.with_connection(|conn| {
+            let mut stmt = conn.prepare(&bounds_sql).map_err(duck_err)?;
+            stmt.query_row(params_ref(&binds).as_slice(), |row| {
+                Ok((
+                    row.get::<_, Option<i64>>(0)?
+                        .zip(row.get::<_, Option<i64>>(1)?),
+                    row.get::<_, i64>(2)? as u64,
+                    row.get::<_, i64>(3)? as u64,
+                    row.get::<_, Option<i64>>(4)?
+                        .zip(row.get::<_, Option<i64>>(5)?),
+                ))
+            })
+            .map_err(duck_err)
+        })?;
 
-    let (Some(min_ts), Some(max_ts)) = (min_ts, max_ts) else {
+    let Some((min_ts, max_ts)) = axis_bounds else {
         return Ok(empty_shared_timeline(&lane_scopes));
     };
+    let order_only = order_bounds.map(|(first_seq, last_seq)| SharedTimelineOrderSegment {
+        count: total_matched - wall_matched,
+        first_seq,
+        last_seq,
+    });
     let (span_to, bucket_width, bucket_count) = shared_timeline_axis(min_ts, max_ts, max_buckets)?;
+    let axis = SharedTimelineProjection {
+        position_sql: if wall_matched > 0 {
+            format!("CASE WHEN {wall_sql} THEN ts END")
+        } else {
+            "ts".into()
+        },
+        wall_axis: wall_matched > 0,
+        start: min_ts,
+        width: bucket_width,
+        count: bucket_count,
+    };
     let buckets = (0..bucket_count)
         .map(|index| {
             let start = min_ts.saturating_add((index as i64).saturating_mul(bucket_width));
@@ -1233,7 +1290,7 @@ pub fn query_shared_timeline_summary(
         .collect::<Vec<_>>();
 
     let severity_sql = format!(
-        "SELECT CAST(FLOOR((ts - ?) / CAST(? AS DOUBLE)) AS BIGINT) AS bucket_index, \
+        "SELECT CAST(FLOOR(({position} - ?) / CAST(? AS DOUBLE)) AS BIGINT) AS bucket_index, \
          CASE \
            WHEN lower(level) IN ('fatal', 'critical', 'crit', 'severe', 'error', 'err') THEN 0 \
            WHEN lower(level) IN ('warning', 'warn') THEN 1 \
@@ -1242,9 +1299,10 @@ pub fn query_shared_timeline_summary(
            ELSE 4 \
          END AS severity_index, \
          COUNT(*) \
-         FROM events WHERE {where_sql} \
+         FROM events WHERE {where_sql} AND ({position}) IS NOT NULL \
          GROUP BY bucket_index, severity_index \
-         ORDER BY bucket_index, severity_index"
+         ORDER BY bucket_index, severity_index",
+        position = axis.position_sql
     );
     let mut severity_binds = vec![Value::BigInt(min_ts), Value::BigInt(bucket_width)];
     severity_binds.extend(binds);
@@ -1280,7 +1338,7 @@ pub fn query_shared_timeline_summary(
             severity_counts[severity.index()][index].saturating_add(count);
     }
 
-    let time_quality = quality_from_counts(total_matched.max(0) as u64, wall_matched.max(0) as u64);
+    let time_quality = quality_from_counts(total_matched, wall_matched);
     let mut lanes = Vec::with_capacity(lane_scopes.len());
     for (lane_index, scope) in lane_scopes.iter().enumerate() {
         if scope.all_sources {
@@ -1288,7 +1346,8 @@ pub fn query_shared_timeline_summary(
                 lane_index: lane_index as u8,
                 source_count: scope.source_count,
                 time_quality,
-                total_matched: total_matched.max(0) as u64,
+                total_matched,
+                order_only,
                 counts: counts.clone(),
             });
         } else {
@@ -1297,9 +1356,7 @@ pub fn query_shared_timeline_summary(
                 &q.filter,
                 &scope.sources,
                 lane_index,
-                min_ts,
-                bucket_width,
-                bucket_count,
+                &axis,
             )?);
         }
     }
@@ -1317,7 +1374,8 @@ pub fn query_shared_timeline_summary(
         span_to: Some(span_to),
         bucket_width,
         bucket_count,
-        total_matched: total_matched.max(0) as u64,
+        total_matched,
+        order_only,
         buckets,
         counts,
         severity_series,
@@ -1421,17 +1479,16 @@ fn query_shared_timeline_lane(
     global_filter: &EventQuery,
     sources: &[String],
     lane_index: usize,
-    min_ts: i64,
-    bucket_width: i64,
-    bucket_count: usize,
+    axis: &SharedTimelineProjection,
 ) -> CoreResult<SharedTimelineLaneSummary> {
-    let mut counts = vec![0_u64; bucket_count];
+    let mut counts = vec![0_u64; axis.count];
     if sources.is_empty() {
         return Ok(SharedTimelineLaneSummary {
             lane_index: lane_index as u8,
             source_count: 0,
             time_quality: TimeQuality::OrderOnly,
             total_matched: 0,
+            order_only: None,
             counts,
         });
     }
@@ -1439,25 +1496,26 @@ fn query_shared_timeline_lane(
     let mut filter = global_filter.clone();
     filter.sources = sources.to_vec();
     let (where_sql, binds) = build_where(&filter)?;
+    // The single NULL group accounts for the whole non-wall segment on a
+    // mixed axis. Use the actual seq range, not the untrusted ts of legacy rows.
     let lane_sql = format!(
-        "SELECT CAST(FLOOR((ts - ?) / CAST(? AS DOUBLE)) AS BIGINT) AS bucket_index, \
-         COUNT(*), \
-         COALESCE(SUM(CASE WHEN active_timestamp_basis IN ('{}', '{}') THEN 1 ELSE 0 END), 0) \
+        "SELECT CAST(FLOOR(({position} - ?) / CAST(? AS DOUBLE)) AS BIGINT) AS bucket_index, \
+                COUNT(*), MIN(seq), MAX(seq) \
          FROM events WHERE {where_sql} \
          GROUP BY bucket_index ORDER BY bucket_index",
-        ActiveTimestampBasis::ExplicitWall.as_storage_str(),
-        ActiveTimestampBasis::ResolvedLocal.as_storage_str()
+        position = axis.position_sql
     );
-    let mut lane_binds = vec![Value::BigInt(min_ts), Value::BigInt(bucket_width)];
+    let mut lane_binds = vec![Value::BigInt(axis.start), Value::BigInt(axis.width)];
     lane_binds.extend(binds);
     let grouped = corpus.with_connection(|conn| {
         let mut stmt = conn.prepare(&lane_sql).map_err(duck_err)?;
         let rows = stmt
             .query_map(params_ref(&lane_binds).as_slice(), |row| {
                 Ok((
-                    row.get::<_, i64>(0)?,
+                    row.get::<_, Option<i64>>(0)?,
                     row.get::<_, i64>(1)?,
                     row.get::<_, i64>(2)?,
+                    row.get::<_, i64>(3)?,
                 ))
             })
             .map_err(duck_err)?;
@@ -1469,14 +1527,26 @@ fn query_shared_timeline_lane(
     })?;
 
     let mut total_matched = 0_u64;
-    let mut wall_matched = 0_u64;
-    for (raw_index, raw_count, raw_wall_count) in grouped {
-        let index = checked_timeline_bucket(raw_index, bucket_count)?;
+    let mut order_only: Option<SharedTimelineOrderSegment> = None;
+    for (raw_index, raw_count, first_seq, last_seq) in grouped {
         let count = raw_count.max(0) as u64;
-        counts[index] = counts[index].saturating_add(count);
-        total_matched = total_matched.saturating_add(count);
-        wall_matched = wall_matched.saturating_add(raw_wall_count.max(0) as u64);
+        total_matched += count;
+        if let Some(raw_index) = raw_index {
+            let index = checked_timeline_bucket(raw_index, axis.count)?;
+            counts[index] = count;
+        }
+        if raw_index.is_none() || !axis.wall_axis {
+            let segment = order_only.get_or_insert(SharedTimelineOrderSegment {
+                count: 0,
+                first_seq,
+                last_seq,
+            });
+            segment.count += count;
+            segment.first_seq = segment.first_seq.min(first_seq);
+            segment.last_seq = segment.last_seq.max(last_seq);
+        }
     }
+    let wall_matched = total_matched - order_only.map_or(0, |segment| segment.count);
     let time_quality = quality_from_counts(total_matched, wall_matched);
 
     Ok(SharedTimelineLaneSummary {
@@ -1484,6 +1554,7 @@ fn query_shared_timeline_lane(
         source_count: sources.len(),
         time_quality,
         total_matched,
+        order_only,
         counts,
     })
 }
@@ -1496,6 +1567,7 @@ fn empty_shared_timeline(lane_scopes: &[ResolvedSharedTimelineLane]) -> SharedTi
         bucket_width: 1,
         bucket_count: 0,
         total_matched: 0,
+        order_only: None,
         buckets: Vec::new(),
         counts: Vec::new(),
         severity_series: SharedTimelineSeverity::ALL
@@ -1513,6 +1585,7 @@ fn empty_shared_timeline(lane_scopes: &[ResolvedSharedTimelineLane]) -> SharedTi
                 source_count: scope.source_count,
                 time_quality: TimeQuality::OrderOnly,
                 total_matched: 0,
+                order_only: None,
                 counts: Vec::new(),
             })
             .collect(),
@@ -3957,6 +4030,15 @@ mod tests {
         .unwrap();
 
         assert_eq!(summary.time_quality, TimeQuality::Wall);
+        assert!(summary.order_only.is_none());
+        assert!(summary.lanes.iter().all(|lane| lane.order_only.is_none()));
+        let wire = serde_json::to_value(&summary).unwrap();
+        assert!(wire.get("orderOnly").is_none());
+        assert!(wire["lanes"][0].get("orderOnly").is_none());
+        assert_eq!(
+            serde_json::from_value::<SharedTimelineSummary>(wire).unwrap(),
+            summary
+        );
         assert_eq!(summary.span_from, Some(1_700_000_000));
         assert_eq!(summary.span_to, Some(1_700_000_010));
         assert_eq!(summary.bucket_width, 2);
@@ -4218,6 +4300,127 @@ mod tests {
     }
 
     #[test]
+    fn shared_timeline_471_wall_errors_are_not_compressed_by_three_order_only_errors() {
+        let dir = tempfile::tempdir().unwrap();
+        let corpus = LogCorpus::create(&dir.path().join("cache"), "mixed-errors").unwrap();
+        corpus.with_connection(|conn| {
+            conn.execute_batch(
+                "INSERT INTO events (seq, ts, level, template_id, params, message, source, active_timestamp_basis)
+                 SELECT i, 1735986749 + i * 10, 'error', 0, '[]', 'wall', 'api.log',
+                        CASE WHEN i = 470 THEN 'resolved_local' ELSE 'explicit_wall' END
+                 FROM range(471) AS samples(i);
+                 INSERT INTO events (seq, ts, level, template_id, params, message, source, active_timestamp_basis)
+                 VALUES (17123, 17123, 'error', 0, '[]', 'first', 'plain.log', 'order_only'),
+                        (17500, 17500, 'error', 0, '[]', 'second', 'plain.log', 'order_only'),
+                        (18141, 18141, 'error', 0, '[]', 'third', 'plain.log', 'order_only'),
+                        (18142, 18142, 'info', 0, '[]', 'wrong level', 'plain.log', 'order_only'),
+                        (18143, 9, 'error', 0, '[]', 'wrong source', 'skip.log', 'explicit_wall');"
+            ).map_err(duck_err)
+        }).unwrap();
+
+        let mut query = SharedTimelineSummaryQuery {
+            filter: EventQuery {
+                sources: vec!["api.log".into(), "plain.log".into()],
+                levels: vec!["error".into()],
+                ..Default::default()
+            },
+            max_buckets: 96,
+            lanes: vec![
+                SharedTimelineLaneScope {
+                    sources: vec!["api.log".into(), "skip.log".into()],
+                    ..Default::default()
+                },
+                SharedTimelineLaneScope {
+                    sources: vec!["plain.log".into()],
+                    ..Default::default()
+                },
+                SharedTimelineLaneScope {
+                    sources: vec!["api.log".into(), "plain.log".into()],
+                    ..Default::default()
+                },
+                SharedTimelineLaneScope {
+                    all_sources: true,
+                    ..Default::default()
+                },
+            ],
+        };
+        let summary = query_shared_timeline_summary(&corpus, &query).unwrap();
+        let order = Some(SharedTimelineOrderSegment {
+            count: 3,
+            first_seq: 17_123,
+            last_seq: 18_141,
+        });
+        assert_eq!(summary.total_matched, 474);
+        assert_eq!(summary.time_quality, TimeQuality::Mixed);
+        assert_eq!(summary.span_from, Some(1_735_986_749));
+        assert_eq!(summary.span_to, Some(1_735_991_450)); // Exclusive.
+        assert_eq!(summary.order_only, order);
+        assert_eq!(summary.counts.iter().sum::<u64>(), 471);
+        assert_eq!(summary.counts.len(), 96);
+        assert!(summary.counts.iter().all(|&count| count > 0));
+        assert_eq!(summary.severity_series[0].counts, summary.counts);
+        let wall = &summary.lanes[0];
+        assert_eq!(wall.total_matched, 471);
+        assert_eq!(wall.order_only, None);
+        assert_eq!(wall.counts, summary.counts);
+        let plain = &summary.lanes[1];
+        assert_eq!(plain.time_quality, TimeQuality::OrderOnly);
+        assert_eq!(plain.total_matched, 3);
+        assert_eq!(plain.order_only, order);
+        assert_eq!(plain.counts, vec![0; 96]);
+        for lane in &summary.lanes[2..] {
+            assert_eq!(lane.time_quality, TimeQuality::Mixed);
+            assert_eq!(lane.total_matched, 474);
+            assert_eq!(lane.order_only, order);
+            assert_eq!(lane.counts, summary.counts);
+        }
+
+        // Each wall bin must be identical to the same query without the three events.
+        query.filter.wall_time_only = true;
+        let wall_only = query_shared_timeline_summary(&corpus, &query).unwrap();
+        assert_eq!(wall_only.buckets, summary.buckets);
+        assert_eq!(wall_only.severity_series, summary.severity_series);
+        assert_eq!(wall_only.lanes[1].total_matched, 0);
+        assert_eq!(wall_only.lanes[1].order_only, None);
+    }
+
+    #[test]
+    fn shared_timeline_unproven_timestamp_inside_wall_span_is_still_order_only() {
+        let dir = tempfile::tempdir().unwrap();
+        let corpus = LogCorpus::create(&dir.path().join("cache"), "legacy-mix").unwrap();
+        corpus.with_connection(|conn| {
+            conn.execute_batch(
+                "INSERT INTO events (seq, ts, level, template_id, params, message, source, active_timestamp_basis)
+                 VALUES (1, 1700000000, 'warn', 0, '[]', 'wall', 'a', 'explicit_wall'),
+                        (2, 1700000000, 'warn', 0, '[]', 'unknown', 'a', 'legacy_unknown'),
+                        (3, 1700000000, 'warn', 0, '[]', 'legacy', 'a', NULL);"
+            ).map_err(duck_err)
+        }).unwrap();
+        let summary = query_shared_timeline_summary(
+            &corpus,
+            &SharedTimelineSummaryQuery {
+                lanes: vec![SharedTimelineLaneScope {
+                    sources: vec!["a".into()],
+                    ..Default::default()
+                }],
+                ..Default::default()
+            },
+        )
+        .unwrap();
+        assert_eq!(summary.counts, vec![1]);
+        assert_eq!(
+            summary.order_only,
+            Some(SharedTimelineOrderSegment {
+                count: 2,
+                first_seq: 2,
+                last_seq: 3,
+            })
+        );
+        assert_eq!(summary.lanes[0].order_only, summary.order_only);
+        assert_eq!(summary.lanes[0].counts, summary.counts);
+    }
+
+    #[test]
     fn shared_timeline_preserves_mixed_and_order_only_time_honesty() {
         let (dir, id) = multi_source_fixture();
         let corpus = LogCorpus::open(&dir.path().join("cache"), &id).unwrap();
@@ -4251,13 +4454,22 @@ mod tests {
                     ..Default::default()
                 },
                 max_buckets: 4,
-                ..Default::default()
+                lanes: vec![SharedTimelineLaneScope {
+                    sources: vec!["plain.log".into()],
+                    ..Default::default()
+                }],
             },
         )
         .unwrap();
         assert_eq!(order_only.time_quality, TimeQuality::OrderOnly);
         assert_eq!(order_only.total_matched, 10);
         assert_eq!(order_only.counts.iter().sum::<u64>(), 10);
+        assert_eq!(order_only.lanes[0].counts, order_only.counts);
+        assert_eq!(order_only.lanes[0].order_only, order_only.order_only);
+        let segment = order_only.order_only.unwrap();
+        assert_eq!(segment.count, 10);
+        assert_eq!(Some(segment.first_seq), order_only.span_from);
+        assert_eq!(Some(segment.last_seq + 1), order_only.span_to);
     }
 
     #[test]
@@ -4384,6 +4596,8 @@ mod tests {
             .iter()
             .all(|series| series.counts.is_empty()));
         assert_eq!(empty.lanes.len(), 1);
+        assert!(empty.order_only.is_none());
+        assert!(empty.lanes[0].order_only.is_none());
         assert_eq!(empty.lanes[0].source_count, 1);
         assert!(empty.lanes[0].counts.is_empty());
         assert_eq!(empty.lanes[0].total_matched, 0);
@@ -5407,7 +5621,20 @@ mod tests {
         )
         .unwrap();
         assert_eq!(shared.total_matched, expected_visible);
-        assert_eq!(shared.counts.iter().sum::<u64>(), expected_visible);
+        let visible_order = rows
+            .events
+            .iter()
+            .filter(|row| row.time_quality != TimeQuality::Wall)
+            .count() as u64;
+        assert_eq!(
+            shared.order_only.map_or(0, |segment| segment.count),
+            visible_order
+        );
+        assert_eq!(
+            shared.counts.iter().sum::<u64>(),
+            expected_visible - visible_order
+        );
+        assert_eq!(shared.lanes[0].order_only, shared.order_only);
         assert_eq!(shared.lanes[0].total_matched, expected_visible);
 
         assert_eq!(

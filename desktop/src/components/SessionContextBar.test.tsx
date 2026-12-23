@@ -84,8 +84,9 @@ describe("SessionContextBar compact disclosure", () => {
 
     const context = screen.getByTestId("session-context-bar");
     await waitFor(() => expect(context.hasAttribute("open")).toBe(true));
+    // The pinned skill opens the bar at once; files and skill names load later.
     expect(
-      screen.getByText(
+      await screen.findByText(
         "1 attached file · Skill: Incident review · No log corpus",
       ),
     ).toBeTruthy();

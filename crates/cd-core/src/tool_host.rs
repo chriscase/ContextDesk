@@ -2639,6 +2639,24 @@ impl ToolHost {
     fn build_prepared_broad_log_triage_brief(
         job: BroadLogTriageBuildJob,
     ) -> CoreResult<BroadLogTriageBrief> {
+        Self::build_brief_with_correlation(job, |corpus, excluded, abort| {
+            crate::log_analysis::analyze_exception_episodes_with_cancel(
+                corpus,
+                excluded,
+                Some(abort.cancelled.as_ref()),
+            )
+            .map(Some)
+        })
+    }
+
+    fn build_brief_with_correlation(
+        job: BroadLogTriageBuildJob,
+        correlate: fn(
+            &crate::log_analysis::LogCorpus,
+            &[u64],
+            &BroadLogTriageAbortHandle,
+        ) -> CoreResult<Option<crate::log_analysis::ExceptionEpisodeReport>>,
+    ) -> CoreResult<BroadLogTriageBrief> {
         let BroadLogTriageBuildJob {
             corpus_id,
             corpus,
@@ -2797,12 +2815,11 @@ impl ToolHost {
         }
 
         checkpoint("exception_episodes")?;
-        let exception_report = match crate::log_analysis::analyze_exception_episodes_with_cancel(
-            &corpus,
-            &suppression.excluded_template_ids,
-            Some(abort.cancelled.as_ref()),
-        ) {
-            Ok(report) => Some(report),
+        // A skipped scan (Ok(None)) permits the legacy fallback. Keep an explicit
+        // failure distinct until every template has been rendered.
+        let correlation = correlate(&corpus, &suppression.excluded_template_ids, &abort);
+        let exception_report = match &correlation {
+            Ok(report) => report.as_ref(),
             Err(crate::error::CoreError::Cancelled) => {
                 // Cancellation mid-scan is terminal for the brief worker — never
                 // return a partially fabricated successful report.
@@ -2822,7 +2839,7 @@ impl ToolHost {
             }
         };
         abort.check()?;
-        if let Some(report) = exception_report.as_ref() {
+        if let Some(report) = exception_report {
             body.push('\n');
             body.push_str(&crate::log_analysis::format_exception_episode_brief_section(report));
         }
@@ -3042,7 +3059,7 @@ impl ToolHost {
         ));
         let mut correlation_seeds = Vec::new();
         // Prefer occurrence citations (actual children) as trusted identities.
-        if let Some(report) = exception_report.as_ref() {
+        if let Some(report) = exception_report {
             for family in report.families.iter().take(4) {
                 for occ in family.occurrences.iter().take(2) {
                     for cite in occ.citations.iter().take(4) {
@@ -3064,11 +3081,10 @@ impl ToolHost {
         }
         for hit in &selected_errors {
             let raw_pattern = corpus.template_pattern(hit.template_id);
-            let projection = exception_report.as_ref().map(|report| {
+            let projection = exception_report.map(|report| {
                 crate::log_analysis::project_template_onto_episodes(report, hit.template_id)
             });
             let observed_episode_role = exception_report
-                .as_ref()
                 .and_then(|report| broad_triage_observed_episode_role(report, hit.template_id));
             let stage_disposition = broad_triage_template_stage_disposition(
                 raw_pattern.as_deref(),
@@ -3103,33 +3119,27 @@ impl ToolHost {
             } else {
                 last_source.as_str()
             };
-            let (episode_adjusted_display, supporting_display, projection_complete) =
-                match projection.as_ref() {
-                    Some(p) if p.complete => {
-                        let supporting_only = p.supporting_only_occurrence_count.unwrap_or(0);
-                        let lead = p.lead_occurrence_count.unwrap_or(0);
-                        let supporting = supporting_only > 0 && lead == 0;
-                        let count = p.occurrence_count.unwrap_or(0);
-                        (count.to_string(), supporting.to_string(), true)
-                    }
-                    Some(_) => {
-                        let unavailable = if exception_report
-                            .as_ref()
-                            .is_some_and(|report| !report.semantic_counts_certified)
-                        {
-                            "unknown_uncertified"
-                        } else {
-                            "unknown_partial"
-                        };
-                        (unavailable.to_string(), unavailable.to_string(), false)
-                    }
-                    None => (
-                        hit.error_event_count.to_string(),
-                        "false".to_string(),
-                        false,
-                    ),
-                };
-            let _ = projection_complete;
+            let (episode_adjusted_display, supporting_display) = match projection {
+                Some(p) if p.complete => {
+                    let supporting_only = p.supporting_only_occurrence_count.unwrap_or(0);
+                    let lead = p.lead_occurrence_count.unwrap_or(0);
+                    let supporting = supporting_only > 0 && lead == 0;
+                    let count = p.occurrence_count.unwrap_or(0);
+                    (count.to_string(), supporting.to_string())
+                }
+                Some(_) => {
+                    let unavailable = if exception_report
+                        .is_some_and(|report| !report.semantic_counts_certified)
+                    {
+                        "unknown_uncertified"
+                    } else {
+                        "unknown_partial"
+                    };
+                    (unavailable.to_string(), unavailable.to_string())
+                }
+                None if correlation.is_err() => ("unavailable".into(), "unavailable".into()),
+                None => (hit.error_event_count.to_string(), "false".to_string()),
+            };
             body.push_str(&format!(
                 "- template_id={} severity={} error_event_count={} episode_adjusted_count={} supporting_stack_or_wrapper={} pattern={pattern}\n\
                    first_occurrence seq={} source={first_source} axis_value={}\n\
@@ -3265,7 +3275,7 @@ impl ToolHost {
                         ));
                     }
                 }
-                if let Some(report) = exception_report.as_ref() {
+                if let Some(report) = exception_report {
                     for (identity, role) in
                         broad_triage_correlated_lead_evidence(report, hit.template_id)
                     {
@@ -3798,7 +3808,7 @@ impl ToolHost {
             template_analysis_revision,
             suppression_lens_suspended: suppression.suppression_lens_suspended,
             deterministic_complete: true,
-            exception_episodes: exception_report,
+            exception_episodes: correlation.ok().flatten(),
             candidate_groups,
             comparison_context,
         })
@@ -10156,6 +10166,84 @@ mod tests {
             broad_triage_candidate_excerpt(&corpus, &missing_identity, fallback),
             fallback
         );
+    }
+
+    fn episode_template_fields(brief: &BroadLogTriageBrief) -> Vec<&str> {
+        brief
+            .model_text
+            .lines()
+            .filter(|line| {
+                line.starts_with("- template_id=") && line.contains(" error_event_count=")
+            })
+            .map(|line| line.split_once(" pattern=").unwrap().0)
+            .collect()
+    }
+
+    #[test]
+    fn broad_triage_correlation_failure_withholds_every_episode_projection() {
+        let (_dir, _corpus, host) = broad_triage_fixture(crate::log_analysis::TimeQuality::Wall);
+        let job = host.prepare_broad_log_triage_brief().unwrap();
+        let brief = ToolHost::build_brief_with_correlation(job, |_, _, _| {
+            Err(CoreError::Message("synthetic scan failure".into()))
+        })
+        .unwrap();
+
+        assert!(brief.exception_episodes.is_none());
+        assert_eq!(brief.model_text.matches("correlation_error:").count(), 1);
+        assert!(brief.model_text.contains("episode ranking unavailable"));
+        assert_eq!(
+            episode_template_fields(&brief),
+            [
+                "- template_id=21 severity=4 error_event_count=8 episode_adjusted_count=unavailable supporting_stack_or_wrapper=unavailable",
+                "- template_id=22 severity=4 error_event_count=1 episode_adjusted_count=unavailable supporting_stack_or_wrapper=unavailable",
+            ]
+        );
+    }
+
+    #[test]
+    fn broad_triage_correlation_success_preserves_uncertified_projection() {
+        let (_dir, _corpus, host) = broad_triage_fixture(crate::log_analysis::TimeQuality::Wall);
+        let brief = host.build_broad_log_triage_brief().unwrap();
+        assert!(brief.exception_episodes.is_some());
+        assert!(!brief.model_text.contains("correlation_error:"));
+        assert_eq!(
+            episode_template_fields(&brief),
+            [
+                "- template_id=21 severity=4 error_event_count=8 episode_adjusted_count=unknown_uncertified supporting_stack_or_wrapper=unknown_uncertified",
+                "- template_id=22 severity=4 error_event_count=1 episode_adjusted_count=unknown_uncertified supporting_stack_or_wrapper=unknown_uncertified",
+            ]
+        );
+    }
+
+    #[test]
+    fn broad_triage_correlation_skipped_preserves_legacy_fallback() {
+        let (_dir, _corpus, host) = broad_triage_fixture(crate::log_analysis::TimeQuality::Wall);
+        let job = host.prepare_broad_log_triage_brief().unwrap();
+        let brief = ToolHost::build_brief_with_correlation(job, |_, _, _| Ok(None)).unwrap();
+        assert!(!brief.model_text.contains("correlation_error:"));
+        assert_eq!(
+            episode_template_fields(&brief),
+            [
+                "- template_id=21 severity=4 error_event_count=8 episode_adjusted_count=8 supporting_stack_or_wrapper=false",
+                "- template_id=22 severity=4 error_event_count=1 episode_adjusted_count=1 supporting_stack_or_wrapper=false",
+            ]
+        );
+    }
+
+    #[test]
+    fn broad_triage_correlation_cancellation_never_returns_a_partial_brief() {
+        let (_dir, _corpus, host) = broad_triage_fixture(crate::log_analysis::TimeQuality::Wall);
+        let job = host.prepare_broad_log_triage_brief().unwrap();
+        let result =
+            ToolHost::build_brief_with_correlation(job, |_, _, _| Err(CoreError::Cancelled));
+        assert!(matches!(result, Err(CoreError::Cancelled)));
+
+        let job = host.prepare_broad_log_triage_brief().unwrap();
+        let result = ToolHost::build_brief_with_correlation(job, |_, _, abort| {
+            abort.abort();
+            Err(CoreError::Message("synthetic interrupted scan".into()))
+        });
+        assert!(matches!(result, Err(CoreError::Cancelled)));
     }
 
     #[test]
