@@ -177,6 +177,24 @@ ranking contract. A short returned list is also scored against the full
 host-fixed ideal window, so returning one relevant result cannot receive
 perfect nDCG when additional relevant results were expected.
 
+## Hermetic JSON byte stability
+
+With the same build identity, options and `open-v1` fixtures, the complete
+run record should repeat byte for byte. Two tests cover different boundaries:
+
+- `independent_hermetic_runs_have_identical_normalized_bytes` reloads the
+  suite and runs it from scratch twice, comparing all bytes returned by
+  `normalize_for_stability`.
+- `independent_eval_processes_export_identical_json_bytes` launches separate
+  `contextdesk eval run --report-format json --output …` processes in fresh
+  working and output directories. It compares the files **as written**, not
+  the stdout envelopes or reserialized values. A one-character change to
+  `CD_GIT_SHA` must change the export.
+
+The CLI checks the record against the normalized JSON before writing. Its
+field order need not match the normalizer's; each format is compared with
+itself. This claim does not extend to JSONL, live runs or judge output.
+
 ## Optional blinded Grok / reference judging
 
 Not scheduled in this milestone. Records always include:

@@ -139,7 +139,7 @@ fn eval_run_json_and_jsonl_are_stable_and_parseable() {
         true
     );
     assert_eq!(data["record"]["judge"]["status"], "not_scheduled");
-    // Second run byte-stable envelope data (digest + status).
+    // Envelope smoke check only. The export test below compares every byte.
     let json2 = cli()
         .current_dir(repo_root())
         .args(["--json", "eval", "run", "--suite"])
@@ -168,6 +168,44 @@ fn eval_run_json_and_jsonl_are_stable_and_parseable() {
     let v: Value = serde_json::from_str(line).expect("jsonl object");
     // JSONL stream envelope wraps the payload.
     assert!(v.get("schema").is_some() || v.get("data").is_some() || v.get("ok").is_some());
+}
+
+#[test]
+fn independent_eval_processes_export_identical_json_bytes() {
+    fn export(build: &str) -> Vec<u8> {
+        let work = tempfile::tempdir().unwrap();
+        let output = tempfile::tempdir().unwrap();
+        let report = output.path().join("report.json");
+        let run = cli()
+            .current_dir(work.path())
+            .env_clear()
+            .env("HOME", work.path())
+            .env("CD_GIT_SHA", build)
+            .args(["eval", "run", "--suite"])
+            .arg(open_suite())
+            .args(["--report-format", "json", "--output"])
+            .arg(&report)
+            .output()
+            .unwrap();
+        assert!(
+            run.status.success(),
+            "eval run: {}",
+            String::from_utf8_lossy(&run.stderr)
+        );
+        let bytes = std::fs::read(report).unwrap();
+        let record: Value = serde_json::from_slice(&bytes).unwrap();
+        assert_eq!(record["status"], "executed");
+        assert_eq!(record["suite_id"], "quality-eval-open-v1");
+        assert_eq!(record["quality_unit"]["build_identity"], build);
+        bytes
+    }
+
+    // Compare the actual files, not the envelope or reserialized JSON.
+    let first = export("abc1234");
+    let second = export("abc1234");
+    assert!(first == second, "independent JSON exports differ");
+    // A different build must remain visible despite identical suite and status.
+    assert!(first != export("abc1235"), "build identity was lost");
 }
 
 #[test]
