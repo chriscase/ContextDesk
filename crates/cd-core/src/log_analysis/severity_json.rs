@@ -82,6 +82,12 @@ impl<'a> Aliases<'a> {
             if other == primary {
                 continue;
             }
+            self.has_distinct_aliases = true;
+            // A null, boolean or container cannot disagree with the primary.
+            // Stay unclassified, but keep looking for a later declaration.
+            if !other.is_string() && !other.is_number() {
+                continue;
+            }
             match (number(primary), number(other)) {
                 // Only OTel number aliases can map to zero. Compare a
                 // specified number, when present, against any text.
@@ -90,8 +96,6 @@ impl<'a> Aliases<'a> {
                 (left, right) if same_band(left, right) => {}
                 _ => return Err((primary, other)),
             }
-            // Keep comparing: a later alias or a different schema can still disagree.
-            self.has_distinct_aliases = true;
         }
         Ok(Some(primary))
     }
@@ -251,7 +255,9 @@ pub(super) fn json_evidence(obj: &Map<String, Value>) -> Option<Evidence> {
         secondary()?
     };
     // Do not erase a conflict or an invalid declaration.
-    if aliases.has_distinct_aliases && result.1.severity_number.is_some() {
+    if aliases.has_distinct_aliases
+        && !matches!(result.1.provenance.as_str(), "source_conflict" | "invalid")
+    {
         return Some(missing("ambiguous"));
     }
     Some(result)
@@ -351,6 +357,37 @@ mod tests {
             json!({"level":50,"pid":1,"hostname":"fixture","time":1,"msg":"test","severity":"error"}),
         ] {
             assert_eq!(evidence(input.clone()), missing("ambiguous"), "{input}");
+        }
+    }
+
+    #[test]
+    fn a_null_boolean_or_container_cannot_contradict_an_alias() {
+        for other in [
+            json!(null),
+            json!(true),
+            json!(false),
+            json!({"level":"INFO"}),
+            json!(["INFO"]),
+        ] {
+            for input in [
+                json!({"level":"ERROR","severity":other}),
+                json!({"severityText":"ERROR","severity_text":other}),
+                json!({"severityNumber":17,"severity_number":other}),
+                json!({"level":"ERROR","severity":other,"lvl":"error"}),
+                json!({"level":17,"severity":other}),
+                json!({"level":"custom","severity":other}),
+            ] {
+                assert_eq!(evidence(input.clone()), missing("ambiguous"), "{input}");
+            }
+            let later = json!({"level":"ERROR","severity":other,"lvl":"INFO"});
+            let (level, ev) = evidence(later.clone());
+            assert_eq!(level, "unknown", "{later}");
+            assert_eq!(ev.provenance, "source_conflict", "{later}");
+            assert_eq!(ev.source_severity, Some(json!("ERROR")));
+            assert_eq!(ev.severity_text.as_deref(), Some("INFO"));
+            assert_eq!(ev.severity_number, None);
+            assert!(!ev.severity_inferred);
+            assert!(ev.is_valid());
         }
     }
 
