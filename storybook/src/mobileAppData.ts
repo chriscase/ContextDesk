@@ -27,6 +27,7 @@ export function account(origin: string, space?: Space): Account {
   }
 }
 
+export const decisionWindow = 5 * 60 * 1000
 export function sampleSession() {
   return {
     accounts: [account(work, 'Engineering'), account(home, 'Personal')],
@@ -36,7 +37,12 @@ export function sampleSession() {
     remove: undefined as string | undefined,
     blocked: undefined as
       'Device revoked' | 'Session expired' | 'Server incompatible' | 'Permission denied' | undefined,
-    workspace: emptyWorkspace(),
+    workspace: { ...emptyWorkspace(), decisionGrant: 'draft' as DecisionGrant },
+    spaces: {} as Record<string, SpaceReview>,
+    decisionDeadline: Date.now() + decisionWindow,
+    settings: defaultSettings(),
+    locked: undefined as undefined | 'Locked' | 'Cancelled unlock',
+    notification: undefined as string | undefined,
     privateText: '',
     browser: false,
     browserUsed: false,
@@ -196,7 +202,121 @@ const workspaceStudies = {
 export type WorkspacePage = keyof typeof workspaceStudies
 export const isWorkspace = (id: AppPage): id is WorkspacePage => Object.hasOwn(workspaceStudies, id)
 export const isSearch = (id: AppPage) => ['app-search', 'app-results', 'app-passage'].includes(id)
+const activityStudies = {
+  'app-activity': {
+    proposed: 'SP-4, SP-9, SP-10, SP-13 · summaries, read position, eligible requests and authorized cases',
+    states: ['Unread', 'Empty', 'Partial', 'Duplicate', 'Gap', 'Cached summary', 'Withdrawn link', ...signed],
+  },
+  'app-request': {
+    proposed: 'SP-3, SP-8, SP-10 · device and decision rights, review, receipt and outcome',
+    states: [
+      'Pending',
+      'Blocked',
+      'Changed',
+      'Expired',
+      'Cancelled confirmation',
+      'Already answered',
+      'Receipt',
+      'Unknown outcome',
+      ...signed,
+    ],
+  },
+  'app-watchers': {
+    today: 'GET /v1/watchers · workspace enablement and watcher state',
+    proposed: 'SP-4, SP-7 · approved summaries without arguments or destinations',
+    states: ['Enabled', 'Disabled', 'Empty', 'Partial', 'Cached summary', ...signed],
+  },
+  'app-watcher': {
+    today: 'GET /v1/watchers/{watcher_id} · schedule and latest state',
+    proposed: 'SP-7, SP-9 · safe status and linked activity. Run now stays on desktop.',
+    states: ['Fired', 'Never run', 'Quiet', 'Failed', 'Stale', 'Removed', 'Desktop guidance', ...signed],
+  },
+  'app-incidents': {
+    proposed: 'SP-13 · case access, frozen identity and visible excerpts',
+    states: [
+      'Frozen',
+      'None',
+      'Limited excerpts',
+      'Fingerprint mismatch',
+      'Newer snapshot',
+      'Access lost',
+      ...signed,
+    ],
+  },
+  'app-trace': {
+    proposed: 'SP-12 · permitted redacted events, original times and link reasons',
+    states: [
+      'Shared trace',
+      'No matches',
+      'Time only',
+      'Uncertain clock',
+      'Redacted',
+      'Gap',
+      'Revision changed',
+      ...signed,
+    ],
+  },
+  'app-more': {
+    today: 'Local navigation',
+    proposed: 'SP-3 · grant-limited destinations',
+    states: ['Full list', 'Restricted', 'Local settings only', ...signed],
+  },
+  'app-status': {
+    today: 'GET /health · product, version, protocol and reachability',
+    proposed: 'SP-7, SP-9, SP-12 · readiness, operational summaries, imports and coverage',
+    states: [
+      'Healthy',
+      'Unreachable',
+      'Incompatible',
+      'Degraded',
+      'Indexing',
+      'Partial import',
+      'Coverage gap',
+      ...signed,
+    ],
+  },
+  'app-notify': {
+    proposed: 'SP-3, SP-9 · per-workspace preference and checks after unlock',
+    states: ['Off', 'Permitted', 'OS denied', 'Policy limited', 'Saving', 'Failed', 'Restored', ...signed],
+  },
+  'app-settings': {
+    today: 'Local appearance and app version · GET /health for server version',
+    proposed: 'SP-3, SP-4 · lock policy and offline limits',
+    states: [
+      'System',
+      'Dark',
+      'Light',
+      'Enlarged',
+      'Locked',
+      'Cancelled unlock',
+      'Required lock',
+      'About',
+      ...signed,
+    ],
+  },
+  'app-cache': {
+    proposed: 'SP-3, SP-4 · scoped policy, summary expiry and invalidation',
+    states: [
+      'Default off',
+      'Prohibited',
+      'Empty',
+      'Available until',
+      'Expired',
+      'Cleared',
+      'Invalidated',
+      ...signed,
+    ],
+  },
+} as const
+export type ActivityPage = keyof typeof activityStudies
+export const isActivityPage = (id: AppPage): id is ActivityPage => Object.hasOwn(activityStudies, id)
 export function owningTab(page: AppPage) {
+  if (
+    ['app-activity', 'app-request', 'app-watchers', 'app-watcher', 'app-incidents', 'app-trace'].includes(
+      page,
+    )
+  )
+    return 'Activity'
   if (page === 'app-home') return 'Home'
   if (isSearch(page)) return 'Search'
   if (page === 'app-ask' || page === 'app-history') return 'Ask'
@@ -311,6 +431,7 @@ export const studies = {
     ],
   },
   ...workspaceStudies,
+  ...activityStudies,
 } as const satisfies Record<AppPage, { today?: string; proposed?: string; states: readonly string[] }>
 export type Variant = (typeof studies)[AppPage]['states'][number]
 export const isEntry = (id: AppPage) =>
@@ -325,6 +446,10 @@ export function removeAccount(session: Session, origin: string): Session {
   return {
     ...session,
     accounts,
+    spaces: Object.fromEntries(
+      Object.entries(session.spaces).filter(([, review]) => review.origin !== origin),
+    ),
+    notification: undefined,
     active: origin === session.active ? (accounts[0]?.origin ?? '') : session.active,
     remove: undefined,
     invitation: undefined,
@@ -336,7 +461,14 @@ export function asRole(session: Session, role: Role): Session {
   if (!current) return session
   const space = current.space ?? Object.keys(current.roles)[0]
   if (!space || space === 'Personal') return session
-  return updateAccount(session, { ...current, roles: { ...current.roles, [space]: role } })
+  const scope = reviewFor(session)
+  const next = updateAccount(session, { ...current, roles: { ...current.roles, [space]: role } })
+  return withReview(
+    { ...next, workspace: { ...next.workspace, decisionGrant: 'none', grant: false } },
+    {
+      cache: scope.cache === 'available' ? 'invalidated' : scope.cache,
+    },
+  )
 }
 
 // Selecting a review fixture is separate from navigating the handset. Interruptions
@@ -351,6 +483,7 @@ export function reviewSession(session: Session, page: AppPage, state: Variant): 
     return { ...removeAccount(session, session.active), blocked: state }
   }
   const seed = sampleSession()
+  if (isActivityPage(page)) return reviewActivity(session, page, state)
   if (isWorkspace(page)) {
     if (state === 'Hosted Personal' || state === 'No second index') return { ...seed, active: home }
     if (state === 'Browser') return { ...seed, accounts: [], active: '', browser: true, browserUsed: true }
@@ -359,7 +492,10 @@ export function reviewSession(session: Session, page: AppPage, state: Variant): 
     if (['Offline', 'Cached', 'Cached summary', 'Lease ended'].includes(state)) {
       // A disconnected review never carries live results, evidence or a pending turn.
       const { index, checkingReceipt, retracted } = base.workspace
-      return { ...base, workspace: { ...emptyWorkspace(), index, checkingReceipt, retracted } }
+      const cleared = { ...base, workspace: { ...emptyWorkspace(), index, checkingReceipt, retracted } }
+      if (state === 'Lease ended') return withReview(cleared, { cache: 'expired' })
+      if (state === 'Cached' || state === 'Cached summary') return withReview(cleared, { cache: 'available' })
+      return cleared
     }
     const workspace = { ...base.workspace, pending: undefined }
     if (page === 'app-search' || page === 'app-results' || page === 'app-passage') {
@@ -495,7 +631,6 @@ type Corpus = {
   question: string
   claims: [string, string]
   note: string
-  pending: number
   skill: string
   keywords: string[]
   hits: Passage[]
@@ -513,7 +648,6 @@ export function corpus(space: Space, origin: string): Corpus {
     return {
       topic: 'Garden',
       question: 'When should I water the herbs?',
-      pending: 0,
       note: 'Balcony herbs',
       skill: 'Plan a garden check',
       keywords: ['water', 'herbs', 'garden', 'balcony', 'soil'],
@@ -541,7 +675,6 @@ export function corpus(space: Space, origin: string): Corpus {
     return {
       topic: 'Equipment',
       question: 'How do I request equipment?',
-      pending: 1,
       note: 'Equipment requests',
       skill: 'Check an expense policy',
       keywords: ['expense', 'equipment', 'order', 'receipt', 'purchase', 'approval'],
@@ -572,7 +705,6 @@ export function corpus(space: Space, origin: string): Corpus {
     return {
       topic: 'Studio',
       question: 'How do I book the studio?',
-      pending: 0,
       note: 'Studio access',
       skill: 'Prepare a studio visit',
       keywords: ['studio', 'booking', 'visit', 'room', 'pass'],
@@ -599,7 +731,6 @@ export function corpus(space: Space, origin: string): Corpus {
   return {
     topic: 'Copilot',
     question: 'How do I get GitHub Copilot access?',
-    pending: 2,
     note: 'Software access',
     skill: 'Review an incident handoff',
     keywords: ['copilot', 'access', 'sso', 'seat', 'approval', 'manager', 'onboarding', 'github'],
@@ -685,9 +816,10 @@ export type WorkspaceData = {
   checkingReceipt?: boolean
   pageComplete?: boolean
   grant: boolean
+  decisionGrant: DecisionGrant
 }
 export function emptyWorkspace(): WorkspaceData {
-  return { index: 'Engineering', query: '', turns: [], grant: false }
+  return { index: 'Engineering', query: '', turns: [], grant: false, decisionGrant: 'none' }
 }
 export function selection(s: Session) {
   const current = s.accounts.find((a) => a.origin === s.active)
@@ -708,9 +840,210 @@ export function isPermittedAdmin(s: Session) {
 export type WorkspaceSheet =
   | { kind: 'passage'; hit: Passage; cited: boolean }
   | { kind: 'publish'; draft: Draft }
-  | { kind: 'activity' | 'skill' | 'private' }
+  | { kind: 'skill' | 'private' }
 export type WorkspaceProps = ConnectProps & {
   space: Space
   origin: string
   sheet: (sheet: WorkspaceSheet) => void
+}
+
+// Per-account activity lives only in the current gallery session. Changing a
+// tab or switching away and back cannot recreate a consumed request.
+export type RequestKind = 'draft' | 'shared'
+export type DecisionGrant = RequestKind | 'none'
+export type Verdict = 'Allowed once' | 'Denied'
+export type RequestRecord = {
+  phase: 'answered' | 'unknown' | 'expired' | 'changed'
+  decision?: Verdict
+  completed?: boolean
+}
+export type InboxFilter = 'All' | 'Decisions' | 'Watchers' | 'Incidents' | 'Sync' | 'Receipts'
+export type CacheState = 'off' | 'available' | 'prohibited' | 'cleared' | 'expired' | 'invalidated' | 'empty'
+export type SpaceReview = {
+  origin: string
+  readThrough?: string
+  filter: InboxFilter
+  request: RequestKind
+  requests: Partial<Record<RequestKind, RequestRecord>>
+  watcher: 'source' | 'index'
+  snapshot: '04' | '05'
+  caseAccess?: 'Access lost' | 'Limited excerpts' | 'Fingerprint mismatch' | 'None'
+  traceAccess?: 'Redacted' | 'No matches' | 'Revision changed'
+  watcherPaused?: boolean
+  watcherFilter?: string
+  notify: boolean
+  cache: CacheState
+  minutes: 30 | 60
+  cacheUntil?: number
+}
+export function defaultSettings() {
+  return { theme: 'System' as 'System' | 'Light' | 'Dark', enlarged: false, lock: true, required: false }
+}
+export function reviewFor(session: Session): SpaceReview {
+  const saved = session.spaces[selection(session)]
+  if (saved?.cacheUntil && Date.now() >= saved.cacheUntil)
+    return { ...saved, cache: 'expired', cacheUntil: undefined }
+  return (
+    saved ?? {
+      origin: session.active,
+      filter: 'All',
+      request: 'draft',
+      requests: {},
+      watcher: 'source',
+      snapshot: '04',
+      notify: false,
+      cache: 'off',
+      minutes: 30,
+    }
+  )
+}
+export function withReview(session: Session, change: Partial<SpaceReview>): Session {
+  const current = reviewFor(session)
+  const next = { ...current, ...change }
+  if (next.cache !== 'available') next.cacheUntil = undefined
+  else if (!current.cacheUntil || current.minutes !== next.minutes) {
+    // The sample was refreshed at 09:38 UTC, three minutes before the phone clock.
+    const savedAt = current.cacheUntil ? current.cacheUntil - current.minutes * 60000 : Date.now() - 3 * 60000
+    next.cacheUntil = savedAt + next.minutes * 60000
+  }
+  return { ...session, spaces: { ...session.spaces, [selection(session)]: next } }
+}
+export function hasCase(space: Space, origin: string) {
+  return space === 'Engineering' && (origin === work || origin === work + ':8443')
+}
+export function requestKinds(space: Space, origin: string): RequestKind[] {
+  if (space === 'Personal') return []
+  return hasCase(space, origin) ? ['draft', 'shared'] : space === 'Company' ? ['draft'] : []
+}
+export function pendingRequests(session: Session, space: Space, origin: string) {
+  if (Date.now() >= session.decisionDeadline) return []
+  const review = reviewFor(session)
+  return requestKinds(space, origin).filter((kind) => !review.requests[kind])
+}
+export function requestInfo(session: Session, space: Space, origin: string, kind: RequestKind) {
+  const shared = kind === 'shared',
+    team = space === 'Company'
+  const id = team ? 'DEMO-EQ-19' : shared ? 'DEMO-SH-23' : 'DEMO-DR-17'
+  return {
+    id,
+    shared,
+    kind,
+    title: team ? 'Equipment receipt' : shared ? 'Shared seat checklist' : 'Copilot seat reminder',
+    text: team
+      ? 'Keep the original equipment receipt for the monthly cutoff.'
+      : shared
+        ? 'Check the existing seat request before submitting a second one.'
+        : 'Check the Copilot seat request after manager approval.',
+    sessionId: team ? 'DESK-19' : shared ? 'DESK-23' : 'DESK-17',
+    digest: team ? 'DEMO-EQ-B2' : shared ? 'DEMO-SH-D4' : 'DEMO-DR-A7',
+    revision: shared ? 4 : 2,
+    scope: selection(session),
+    origin,
+    space,
+  }
+}
+export type RequestInfo = ReturnType<typeof requestInfo>
+export function canAnswer(session: Session, request: RequestInfo) {
+  const current = session.accounts.find((account) => account.origin === session.active)
+  return (
+    !!current &&
+    current.space === request.space &&
+    !!current.roles[request.space] &&
+    request.origin === session.active &&
+    request.scope === selection(session) &&
+    !session.blocked &&
+    !session.browser &&
+    !session.locked &&
+    request.kind === session.workspace.decisionGrant &&
+    (!request.shared || isPermittedAdmin(session)) &&
+    pendingRequests(session, request.space, request.origin).includes(request.kind)
+  )
+}
+export function hasSummary(session: Session, page: AppPage) {
+  return (
+    ['app-home', 'app-history', 'app-memory', 'app-sync', 'app-activity', 'app-watchers'].includes(page) &&
+    !session.browser &&
+    reviewFor(session).cache === 'available'
+  )
+}
+export function cacheDeadline(minutes: 30 | 60) {
+  return minutes === 30 ? '10:08 UTC' : '10:38 UTC'
+}
+export type ActivitySheet =
+  { kind: 'decision'; request: RequestInfo; verdict: Verdict } | { kind: 'clear' | 'about' | 'desktop' }
+export type ActivityProps = Omit<WorkspaceProps, 'sheet'> & {
+  present: (sheet: ActivitySheet) => void
+}
+
+function reviewActivity(session: Session, page: ActivityPage, state: Variant): Session {
+  const data = reviewFor(session)
+  const preferences = session.settings
+  const base = { ...session, locked: undefined, notification: undefined }
+  if (state === 'Offline' || state === 'Cached summary') {
+    const { checkingReceipt, retracted } = base.workspace
+    const cleared = { ...base, workspace: { ...emptyWorkspace(), checkingReceipt, retracted } }
+    return state === 'Cached summary' ? withReview(cleared, { cache: 'available' }) : cleared
+  }
+  if (page === 'app-request') {
+    // Only Reset creates a fresh copy of an answered request.
+    const previous = data.requests[data.request]
+    if (previous) return base
+    const demoDecision = data.request === 'shared' && !isPermittedAdmin(session) ? 'Denied' : 'Allowed once'
+    const record: RequestRecord | undefined =
+      state === 'Expired'
+        ? { phase: 'expired' }
+        : state === 'Changed'
+          ? { phase: 'changed' }
+          : state === 'Unknown outcome'
+            ? { phase: 'unknown', decision: demoDecision }
+            : state === 'Already answered'
+              ? { phase: 'answered', decision: 'Denied' }
+              : state === 'Receipt'
+                ? { phase: 'answered', decision: demoDecision }
+                : undefined
+    if (record) return withReview(base, { requests: { ...data.requests, [data.request]: record } })
+  }
+  if (page === 'app-settings') {
+    if (state === 'Locked' || state === 'Cancelled unlock') return { ...base, locked: state }
+    if (state === 'Required lock')
+      return { ...base, settings: { ...preferences, required: true, lock: true } }
+    if (state === 'Dark' || state === 'Light' || state === 'System')
+      return { ...base, settings: { ...preferences, theme: state } }
+    if (state === 'Enlarged') return { ...base, settings: { ...preferences, enlarged: true } }
+  }
+  if (page === 'app-notify' && state !== 'Saving' && state !== 'Failed')
+    return withReview(base, { notify: state === 'Permitted' || state === 'Restored' })
+  if (page === 'app-cache') {
+    const cache: Partial<Record<Variant, CacheState>> = {
+      'Default off': 'off',
+      Prohibited: 'prohibited',
+      Empty: 'empty',
+      'Available until': 'available',
+      Expired: 'expired',
+      Cleared: 'cleared',
+      Invalidated: 'invalidated',
+    }
+    return withReview(base, { cache: cache[state] ?? data.cache })
+  }
+  if (page === 'app-incidents') {
+    if (
+      state === 'Access lost' ||
+      state === 'Fingerprint mismatch' ||
+      state === 'Limited excerpts' ||
+      state === 'None'
+    )
+      return withReview(base, { caseAccess: state })
+    if (state === 'Frozen' || state === 'Newer snapshot') return withReview(base, { caseAccess: undefined })
+  }
+  if (page === 'app-trace') {
+    if (state === 'Redacted' || state === 'No matches' || state === 'Revision changed')
+      return withReview(base, { traceAccess: state })
+    if (state === 'Shared trace' || state === 'Time only' || state === 'Uncertain clock' || state === 'Gap')
+      return withReview(base, { traceAccess: undefined })
+  }
+  if (page === 'app-watchers' && (state === 'Disabled' || state === 'Enabled'))
+    return withReview(base, { watcherPaused: state === 'Disabled' })
+  if (page === 'app-activity')
+    return withReview(base, { filter: 'All', watcherFilter: undefined, readThrough: undefined })
+  return base
 }

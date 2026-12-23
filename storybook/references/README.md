@@ -119,6 +119,17 @@ Desktop and browser views use 1440 × 900 CSS pixels. Phone views use 390 × 844
 | [Memory](../specs/mobile-app.md#app-memory) | [Dark](dark/app-memory.webp) | [Light](light/app-memory.webp) | [E6-10](../plan/06-mobile-app.md#e6-10-review-drafts-before-making-memory-shared) |
 | [Review note](../specs/mobile-app.md#app-note) | [Dark](dark/app-note.webp) | [Light](light/app-note.webp) | [E6-10](../plan/06-mobile-app.md#e6-10-review-drafts-before-making-memory-shared) |
 | [Sync status](../specs/mobile-app.md#app-sync) | [Dark](dark/app-sync.webp) | [Light](light/app-sync.webp) | [E6-11](../plan/06-mobile-app.md#e6-11-account-for-every-completed-sync-page) |
+| [Activity](../specs/mobile-app.md#app-activity) | [Dark](dark/app-activity.webp) | [Light](light/app-activity.webp) | [E6-12](../plan/06-mobile-app.md#e6-12-read-one-workspace-inbox) |
+| [Permission request](../specs/mobile-app.md#app-request) | [Dark](dark/app-request.webp) | [Light](light/app-request.webp) | [E6-13](../plan/06-mobile-app.md#e6-13-confirm-a-single-eligible-change) |
+| [Watchers](../specs/mobile-app.md#app-watchers) | [Dark](dark/app-watchers.webp) | [Light](light/app-watchers.webp) | [E6-14](../plan/06-mobile-app.md#e6-14-follow-a-watcher-without-starting-it) |
+| [Watcher details](../specs/mobile-app.md#app-watcher) | [Dark](dark/app-watcher.webp) | [Light](light/app-watcher.webp) | [E6-14](../plan/06-mobile-app.md#e6-14-follow-a-watcher-without-starting-it) |
+| [Incident briefs](../specs/mobile-app.md#app-incidents) | [Dark](dark/app-incidents.webp) | [Light](light/app-incidents.webp) | [E6-15](../plan/06-mobile-app.md#e6-15-read-a-frozen-incident-and-check-its-evidence) |
+| [Trace evidence](../specs/mobile-app.md#app-trace) | [Dark](dark/app-trace.webp) | [Light](light/app-trace.webp) | [E6-15](../plan/06-mobile-app.md#e6-15-read-a-frozen-incident-and-check-its-evidence) |
+| [More](../specs/mobile-app.md#app-more) | [Dark](dark/app-more.webp) | [Light](light/app-more.webp) | [E6-16](../plan/06-mobile-app.md#e6-16-check-readiness-and-find-the-right-desktop-controls) |
+| [Server status](../specs/mobile-app.md#app-status) | [Dark](dark/app-status.webp) | [Light](light/app-status.webp) | [E6-16](../plan/06-mobile-app.md#e6-16-check-readiness-and-find-the-right-desktop-controls) |
+| [Notifications](../specs/mobile-app.md#app-notify) | [Dark](dark/app-notify.webp) | [Light](light/app-notify.webp) | [E6-12](../plan/06-mobile-app.md#e6-12-read-one-workspace-inbox) |
+| [App settings](../specs/mobile-app.md#app-settings) | [Dark](dark/app-settings.webp) | [Light](light/app-settings.webp) | [E6-17](../plan/06-mobile-app.md#e6-17-set-phone-preferences-and-clear-offline-summaries) |
+| [Offline cache](../specs/mobile-app.md#app-cache) | [Dark](dark/app-cache.webp) | [Light](light/app-cache.webp) | [E6-17](../plan/06-mobile-app.md#e6-17-set-phone-preferences-and-clear-offline-summaries) |
 
 ## Foundation
 

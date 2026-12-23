@@ -106,6 +106,17 @@ const screens: Record<
   'app-memory': MobileApp,
   'app-note': MobileApp,
   'app-sync': MobileApp,
+  'app-activity': MobileApp,
+  'app-request': MobileApp,
+  'app-watchers': MobileApp,
+  'app-watcher': MobileApp,
+  'app-incidents': MobileApp,
+  'app-trace': MobileApp,
+  'app-more': MobileApp,
+  'app-status': MobileApp,
+  'app-notify': MobileApp,
+  'app-settings': MobileApp,
+  'app-cache': MobileApp,
   approval: Mobile,
 }
 

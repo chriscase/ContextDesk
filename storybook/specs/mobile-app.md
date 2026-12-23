@@ -1,12 +1,12 @@
 # Mobile app screen specifications
 
-The [Mobile app chapter](../src/MobileApp.tsx) uses [synthetic session data](../src/mobileAppData.ts), [connection and account flows](../src/MobileAppConnect.tsx) and [workspace flows](../src/MobileAppWorkspace.tsx). Open an individual hash such as `#app-welcome` or follow the [screen inventory](../plan/mobile-app/SCREENS.md). [E6 stories](../plan/06-mobile-app.md) describe future implementation. [The browser checks](../tests/mobile-app.mjs) exercise only the offline gallery.
+The [Mobile app chapter](../src/MobileApp.tsx) uses [synthetic session data](../src/mobileAppData.ts), [connection and account flows](../src/MobileAppConnect.tsx), [workspace flows](../src/MobileAppWorkspace.tsx) and [activity and settings](../src/MobileAppActivity.tsx). Open an individual hash such as `#app-welcome` or follow the [screen inventory](../plan/mobile-app/SCREENS.md). [E6 stories](../plan/06-mobile-app.md) describe future implementation. [The browser checks](../tests/mobile-app.mjs) exercise only the offline gallery.
 
 **Review frame.** Reuse the [companion frame and sheet](mobile.md) with [studio tokens](../design/TOKENS.md) and [chapter styles](../src/styles/mobile-app.css). The side panel shows purpose, [Today or Proposed server requirements](../plan/mobile-app/SCOPE.md#5-server-prerequisites), screen, state, role and reset. Review settings opens the same controls in a dialog on narrow screens. A role applies only within a selected workspace. Reload resets every fixture. The reviewer can stage a trusted desktop action separately from the handset.
 
-**Handset layout.** Respect safe areas. Keep the header and navigation outside the scrolling page. Use the studio title, body, label, caption and code roles, 44 px minimum targets and 48 px primary actions. At 320, 390 and 430 px in either theme, allow long origins to wrap and controls to grow at 200% text. More opens a bottom sheet with an inert background. Close, Escape or the backdrop returns focus to More. Home, Search and Ask are live studies. Activity opens the current workspace count until the B3 inbox is available. More links to Memory, Sources, Skills, Sync and account controls.
+**Handset layout.** Respect safe areas. Keep the header and navigation outside the scrolling page. Use the studio title, body, label, caption and code roles, 44 px minimum targets and 48 px primary actions. At 320, 390 and 430 px in either theme, allow long origins to wrap and controls to grow at 200% text. Home, Search, Ask, Activity and More are the five destinations. The Activity and More tabs open their lists in a bottom sheet over an inert background. View full page expands the same route. Close, Escape or the backdrop returns focus to the invoking tab. Home links directly to full-height Activity.
 
-**Scope and recovery.** Storybook never contacts a server or device. Each signed-in native study assumes **Proposed SP-1, SP-2 and SP-3** for verified installation, one-time invitation and scoped grant. Scope the visible account to the current origin, device and workspace. Loading and offline hide protected data and offer a fresh check. Only Home, History, Memory and Sync in this batch can show an unlocked **Proposed SP-4** summary with origin, workspace, last successful update and expiry. Offline Search has no result cache. Permission loss shows Outside this scope. Expiry routes to [Sign in](#app-sign-in), revocation to [Servers and accounts](#app-accounts) and failed compatibility to [Verify host](#app-verify). Clear the affected connection before showing recovery. The browser branch remains separate. No real camera, credentials, model, network, persistent cache or native device action is involved.
+**Scope and recovery.** Storybook never contacts a server or device. Each signed-in native study assumes **Proposed SP-1, SP-2 and SP-3** for verified installation, one-time invitation and scoped grant. Scope the visible account to the current origin, device and workspace. Loading and offline hide protected data and offer a fresh check. Only Home, History, Memory, Sync, Activity and Watchers can show an unlocked **Proposed SP-4** summary with origin, workspace, last successful update and expiry. Offline Search has no result cache. Permission loss shows Outside this scope. Expiry routes to [Sign in](#app-sign-in), revocation to [Servers and accounts](#app-accounts) and failed compatibility to [Verify host](#app-verify). Clear the affected connection before showing recovery. The browser branch remains separate. No real camera, credentials, model, network, persistent cache or native device action is involved.
 
 ## app-welcome
 
@@ -115,7 +115,7 @@ The [Mobile app chapter](../src/MobileApp.tsx) uses [synthetic session data](../
 [![Engineering, recent work, two pending items and the last complete sync](../src/previews/app-home.webp)](../src/previews/app-home.webp)
 
 - **Layout** Lead with the role, account and workspace header. Put Search and Ask side by side above recent work. Follow with a separate Activity count, refresh time, cache setting and shortcuts to workspace and server selection.
-- **Interaction** Start with First visit or resume the last question or opened file. Partial data omits unavailable sources and counts. Degraded generation keeps Search usable. Activity opens a count sheet for this workspace pending the B3 inbox. Compare hosted Personal and the time-limited summary. Switching cancels pending work and clears the previous view.
+- **Interaction** Start with First visit or resume the last question or opened file. Partial data omits unavailable sources and counts. Degraded generation keeps Search usable. Activity opens [the workspace inbox](#app-activity). The count reflects outstanding decisions and the cache indicator follows [offline settings](#app-cache). Compare hosted Personal and the time-limited summary. Switching cancels pending work and clears the previous view.
 - **Production** **Today** `GET /v1/sync/membership` supplies the caller’s roles. **Proposed SP-6, SP-7, SP-9** provide permitted recent work, readiness and activity count. **Proposed SP-4** covers the unlocked summary. Sync time comes from the last completed [refresh](#app-sync).
 
 ## app-search
@@ -227,3 +227,113 @@ The [Mobile app chapter](../src/MobileApp.tsx) uses [synthetic session data](../
 - **Layout** Show the last complete refresh and continuation status first. Separate pending changes, phone-only material and cache policy. Show both retained revisions for a conflict. Leave Devices reachable from the live view.
 - **Interaction** Fetch another page, retry an interruption and check access before resuming. A failed page leaves freshness unchanged. Follow a pending publication to its receipt. Show retraction and supersession separately. A cached summary names server, workspace, last update and deadline. Lease expiry removes it.
 - **Production** **Today** `POST /v1/sync/changes_since` returns records, `has_more`, `next_cursor` and server time. Advance `(updated_at, rev, id)` only after the whole page succeeds. Keep both versions under [server-authoritative sync](../../docs/adr/0002-server-authoritative-sync.md) and resolve on desktop. **Proposed SP-3, SP-4, SP-8** cover device checks, offline invalidation and pending receipts.
+
+## app-activity
+
+**Activity** · [MobileAppActivity.tsx · Inbox](../src/MobileAppActivity.tsx) · [mobile-app.css](../src/styles/mobile-app.css) · E6-12
+
+[![Pending decisions above filtered watcher results, incident briefs and sync problems](../src/previews/app-activity.webp)](../src/previews/app-activity.webp)
+
+- **Layout** Show the workspace inbox, pending count and read state above a labeled filter. Place outstanding decisions first. Group watcher updates, permitted incident briefs, sync interruptions and receipts below them. Link to [Watchers](#app-watchers), [Notifications](#app-notify) and permitted [evidence](#app-trace).
+- **Interaction** Open from Home, the Activity tab or a checked generic alert. Mark all read without deciding a request. Reopen the list with the same filter and read position. Empty, partial and gap have different messages. A gap or partial page withholds totals and disables read advancement. Duplicate delivery produces one entry. A withdrawn link shows Outside this scope. Offline offers only a time-limited summary.
+- **Production** **Proposed SP-9** scopes delivery, deduplication by ID and revision, read position and recovery. **Proposed SP-10, SP-13** filter decisions and cases independently. **Proposed SP-4** permits freshness without a pending count or decision detail. No current chat inbox supplies this contract.
+
+## app-request
+
+**Permission request** · [MobileAppActivity.tsx · Request](../src/MobileAppActivity.tsx) · [mobile-app.css](../src/styles/mobile-app.css) · E6-13
+
+[![One private draft change with session, digest, deadline and two decision choices](../src/previews/app-request.webp)](../src/previews/app-request.webp)
+
+- **Layout** Show the actor and originating session, decision ID, exact text, audience, server, workspace, revision, digest and expiry together. Pair Deny with Allow once. The confirmation sheet repeats the target, decision and fingerprint. Keep the receipt separate from the later outcome.
+- **Interaction** Use the private draft sample or open the shared candidate in [Activity](#app-activity). Role changes clear the decision grant. The reviewer can supply the separate matching right. Cancel or Escape leaves the request pending. Recheck the five-minute deadline while the check is open. Changed, blocked, expired, already answered and offline requests cannot be decided. A lost reply offers only Check receipt. A recorded allow can then check completion and open [Memory](#app-memory). Reset the study for a new sample.
+- **Production** **Proposed SP-3, SP-10** require fresh device and decision authority, an atomic one-time response and a stable receipt. **Proposed SP-8** governs the reviewed candidate. Publication also requires admin. The sample uses eligible low-risk ContextDesk changes only. The [desktop chat authority](../../docs/adr/0003-chat-bridge-permission-authority.md) and companion agent approval stay separate. No session, external, watcher or high-risk decision is sent or queued.
+
+## app-watchers
+
+**Watchers** · [MobileAppActivity.tsx · Watchers](../src/MobileAppActivity.tsx) · [mobile-app.css](../src/styles/mobile-app.css) · E6-14
+
+[![Workspace enablement and the last permitted result for each watcher](../src/previews/app-watchers.webp)](../src/previews/app-watchers.webp)
+
+- **Layout** Show the workspace, enablement and check time above a read-only list. Each row pairs a safe name with the run time and result. Keep Refresh status and notification preferences reachable.
+- **Interaction** Compare enabled, disabled, empty, partial and cached states. Pausing leaves historical checks recognizable. Empty offers a return to Activity. Incomplete access never implies a zero count. Open a row to inspect its [details](#app-watcher).
+- **Production** **Today** `GET /v1/watchers` supplies workspace enablement and watcher state for members and admins. **Proposed SP-7** returns only permitted summaries without raw arguments or chat destinations. **Proposed SP-4** limits unlocked offline display to an approved summary and its freshness.
+
+## app-watcher
+
+**Watcher details** · [MobileAppActivity.tsx · Watcher](../src/MobileAppActivity.tsx) · [mobile-app.css](../src/styles/mobile-app.css) · E6-14
+
+[![Schedule, last check and last firing, with desktop guidance](../src/previews/app-watcher.webp)](../src/previews/app-watcher.webp)
+
+- **Layout** Separate schedule, last run, last outcome and last firing. Put refresh and related Activity together. Explain who may start a run and where.
+- **Interaction** Compare a first check, a quiet check after an earlier firing, a new match, failure, stale data and removal. Refresh updates only the observation. Follow the watcher filter in Activity. A member sees why execution is unavailable. An admin can reveal directions to Run now on desktop.
+- **Production** **Today** `GET /v1/watchers/{watcher_id}` provides definition and last-run state. **Proposed SP-7, SP-9** supply safe summaries and related updates. Both roles read only. The [scope matrix](../plan/mobile-app/SCOPE.md#2-capability-matrix) keeps the run POST on desktop because it can notify others or propose a write under [ADR 0004](../../docs/adr/0004-watchers-triggers.md).
+
+## app-incidents
+
+**Incident briefs** · [MobileAppActivity.tsx · Incidents](../src/MobileAppActivity.tsx) · [mobile-app.css](../src/styles/mobile-app.css) · E6-15
+
+[![INC-248 at frozen snapshot 04 with its identity, case visibility and trace link](../src/previews/app-incidents.webp)](../src/previews/app-incidents.webp)
+
+- **Layout** Lead with the allowed brief, severity, frozen snapshot number and fingerprint. Show case visibility before any excerpt. The reviewer links to the original [companion brief](mobile.md#alert) for the #04 reading layout.
+- **Interaction** Select INC-248 in Activity. Checking for #05 leaves #04 intact. Switch explicitly before the identity changes. A limited brief withholds evidence. No cases, mismatch and access loss show distinct recovery paths. Recheck [trace access](#app-trace) before revealing the event pair.
+- **Production** **Proposed SP-13** independently authorizes the case, snapshot, fingerprint and excerpts. **Proposed SP-12** revalidates evidence visibility. Neither workspace role confers War Room access. Creation and case changes stay outside this reader.
+
+## app-trace
+
+**Trace evidence** · [MobileAppActivity.tsx · Trace](../src/MobileAppActivity.tsx) · [mobile-app.css](../src/styles/mobile-app.css) · E6-15
+
+[![Two redacted trace events with original UTC times and the reason for the link](../src/previews/app-trace.webp)](../src/previews/app-trace.webp)
+
+- **Layout** Identify the frozen selection, corpus revision and original clock basis. Explain the link before listing permitted events by ID, UTC timestamp and source. Keep text sufficient to read without a chart.
+- **Interaction** Read the payments pool peak at 14:32:02.104 and checkout 504 at 14:32:02.481 for `8fa21d`. The 377 ms interval establishes order only. Compare timing alone, uncertain clocks, hidden events, a page gap, no matches and a changed revision. Return to the frozen selection to recheck it.
+- **Production** **Proposed SP-12** supplies per-event access, redaction, stable IDs, timestamp precision, uncertainty and link reasons for one corpus revision. A case link also needs **Proposed SP-13**. Never infer causality, download raw logs or preserve evidence offline.
+
+## app-more
+
+**More** · [MobileAppActivity.tsx · More](../src/MobileAppActivity.tsx) · [mobile-app.css](../src/styles/mobile-app.css) · E6-16
+
+[![Workspace tools, connection controls and local preferences in separate groups](../src/previews/app-more.webp)](../src/previews/app-more.webp)
+
+- **Layout** Group Memory, Sources, Skills, Sync, Workspace access and switching first. Follow with Servers and accounts, Devices and Server status. Keep Notifications and App settings under This phone. End with Sign out.
+- **Interaction** Open the tab sheet or its full page. Use the existing workspace and account routes. Compare a restricted grant with local settings only. Close the sheet to return to the invoking tab or follow a destination.
+- **Production** **Today** the menu is local navigation. `GET /v1/sync/membership` supplies roles for a selected workspace. **Proposed SP-3** controls methods available on this device. Reauthorize each destination independently. The browser-only path has no native tabs.
+
+## app-status
+
+**Server status** · [MobileAppActivity.tsx · Status](../src/MobileAppActivity.tsx) · [mobile-app.css](../src/styles/mobile-app.css) · E6-16
+
+[![Public server version and separate provider, source, import and coverage status](../src/previews/app-status.webp)](../src/previews/app-status.webp)
+
+- **Layout** Separate server origin, version, protocol and last check from workspace readiness. Distinguish model generation, source indexing, import progress and quality coverage. Keep setup on desktop.
+- **Interaction** Compare healthy, unreachable and incompatible checks. Degraded generation retains keyword search. Indexing, partial imports and a coverage gap lead to targeted follow-up through source status, watchers, permitted trace evidence or desktop directions. Neither role can edit server configuration.
+- **Production** **Today** public `GET /health` supplies product, version, `cd.v1` and health. The check time is local. **Proposed SP-7, SP-9** cover authorized operational summaries. **Proposed SP-12** covers import progress and coverage for the same revision as the evidence. No provider inventory or credentials reach the handset.
+
+## app-notify
+
+**Notifications** · [MobileAppActivity.tsx · Notifications](../src/MobileAppActivity.tsx) · [mobile-app.css](../src/styles/mobile-app.css) · E6-12
+
+[![Optional generic alerts and a lock-screen preview without workspace information](../src/previews/app-notify.webp)](../src/previews/app-notify.webp)
+
+- **Layout** Show the active workspace beside one device preference. Keep the generic preview separate from confirmed delivery and the link to foreground Activity.
+- **Interaction** Start off. Save or cancel a preference, check a failure or restored choice, and compare OS denial with policy restrictions. The foreground inbox remains usable. Preview a permitted alert. Cancel unlock to keep all titles and counts hidden, then unlock to recheck the destination. Changing workspace selects its own preference.
+- **Production** **Proposed SP-9** provides per-workspace preferences and opaque references. **Proposed SP-3** checks the bound installation, account, grant, membership and destination after local unlock. Permission and delivery are simulated. A notification never carries a decision action.
+
+## app-settings
+
+**App settings** · [MobileAppActivity.tsx · Settings](../src/MobileAppActivity.tsx) · [mobile-app.css](../src/styles/mobile-app.css) · E6-17
+
+[![Phone appearance choices, enlarged-text sample, local lock and links to account controls](../src/previews/app-settings.webp)](../src/previews/app-settings.webp)
+
+- **Layout** Keep Follow system, Light and Dark together. Place a live text preview beneath Larger text. Separate lock policy from offline storage, server and device links and the About sheet.
+- **Interaction** Follow the gallery appearance as the simulated system or override this phone only. Preview 125% text in addition to browser scaling. Turn optional lock on or off. Lock now covers protected routes even after a hash change. Cancel unlock keeps the cover. Required lock cannot be weakened. About separates the sample app build from server product, version and protocol.
+- **Production** **Today** appearance, text scaling and the preview build are local. `GET /health` supplies server identity and version. **Proposed SP-3, SP-4** bind minimum protection and offline access to the grant and host policy. The device check is a simulation with no native calls.
+
+## app-cache
+
+**Offline cache** · [MobileAppActivity.tsx · Cache](../src/MobileAppActivity.tsx) · [mobile-app.css](../src/styles/mobile-app.css) · E6-17
+
+[![Per-workspace opt-in, offline time limit and explicit removal of approved summaries](../src/previews/app-cache.webp)](../src/previews/app-cache.webp)
+
+- **Layout** Name the workspace and host above opt-in, policy, time limit and last successful update. Display Available until on every usable summary. Show the exclusions and clear action together.
+- **Interaction** Compare default off, prohibited, empty, available, expired, cleared and invalidated. Limit the sample to 30 minutes or one hour from the 09:38 UTC update. Cancel or confirm removal for this workspace. Clearing turns off offline reading. Expiry and a role change remove the copy. Keep private notes and server content separate.
+- **Production** **Proposed SP-3, SP-4** enforce eligible scopes, local unlock, host-defined maximum duration, invalidation and retractions. Only approved summaries can survive disconnection. Keep evidence, raw logs, pending decisions and private notes out. The gallery holds only in-memory sample state and simulates time from 09:41 UTC.

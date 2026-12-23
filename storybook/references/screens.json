@@ -740,6 +740,116 @@
     "light": "light/app-sync.webp"
   },
   {
+    "route": "app-activity",
+    "title": "Activity",
+    "chapter": "Mobile app",
+    "exercise": "Check pending requests, then filter events and update your read position.",
+    "width": 390,
+    "height": 844,
+    "dark": "dark/app-activity.webp",
+    "light": "light/app-activity.webp"
+  },
+  {
+    "route": "app-request",
+    "title": "Permission request",
+    "chapter": "Mobile app",
+    "exercise": "Compare the exact change and expiry, then check a one-time decision.",
+    "width": 390,
+    "height": 844,
+    "dark": "dark/app-request.webp",
+    "light": "light/app-request.webp"
+  },
+  {
+    "route": "app-watchers",
+    "title": "Watchers",
+    "chapter": "Mobile app",
+    "exercise": "Inspect watcher results and a missing or disabled subscription.",
+    "width": 390,
+    "height": 844,
+    "dark": "dark/app-watchers.webp",
+    "light": "light/app-watchers.webp"
+  },
+  {
+    "route": "app-watcher",
+    "title": "Watcher details",
+    "chapter": "Mobile app",
+    "exercise": "Compare the latest check with the last firing. Refresh without running.",
+    "width": 390,
+    "height": 844,
+    "dark": "dark/app-watcher.webp",
+    "light": "light/app-watcher.webp"
+  },
+  {
+    "route": "app-incidents",
+    "title": "Incident briefs",
+    "chapter": "Mobile app",
+    "exercise": "Inspect a frozen case and try a snapshot mismatch before switching.",
+    "width": 390,
+    "height": 844,
+    "dark": "dark/app-incidents.webp",
+    "light": "light/app-incidents.webp"
+  },
+  {
+    "route": "app-trace",
+    "title": "Trace evidence",
+    "chapter": "Mobile app",
+    "exercise": "Compare two records and decide what the 377 ms interval establishes.",
+    "width": 390,
+    "height": 844,
+    "dark": "dark/app-trace.webp",
+    "light": "light/app-trace.webp"
+  },
+  {
+    "route": "app-more",
+    "title": "More",
+    "chapter": "Mobile app",
+    "exercise": "Check which workspace, account and device settings are available.",
+    "width": 390,
+    "height": 844,
+    "dark": "dark/app-more.webp",
+    "light": "light/app-more.webp"
+  },
+  {
+    "route": "app-status",
+    "title": "Server status",
+    "chapter": "Mobile app",
+    "exercise": "Separate connectivity from provider, source and import readiness.",
+    "width": 390,
+    "height": 844,
+    "dark": "dark/app-status.webp",
+    "light": "light/app-status.webp"
+  },
+  {
+    "route": "app-notify",
+    "title": "Notifications",
+    "chapter": "Mobile app",
+    "exercise": "Choose a workspace preference and preview an alert before unlocking.",
+    "width": 390,
+    "height": 844,
+    "dark": "dark/app-notify.webp",
+    "light": "light/app-notify.webp"
+  },
+  {
+    "route": "app-settings",
+    "title": "App settings",
+    "chapter": "Mobile app",
+    "exercise": "Preview appearance, lock the phone and inspect the app and server versions.",
+    "width": 390,
+    "height": 844,
+    "dark": "dark/app-settings.webp",
+    "light": "light/app-settings.webp"
+  },
+  {
+    "route": "app-cache",
+    "title": "Offline cache",
+    "chapter": "Mobile app",
+    "exercise": "Enable a time-limited summary, inspect its deadline and clear it.",
+    "width": 390,
+    "height": 844,
+    "dark": "dark/app-cache.webp",
+    "light": "light/app-cache.webp"
+  },
+  {
     "route": "foundations",
     "title": "Design language",
     "chapter": "Foundation",

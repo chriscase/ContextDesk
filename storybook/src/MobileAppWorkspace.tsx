@@ -38,6 +38,9 @@ import {
 import { Heading, Line, Message, Origin, Outcome } from './MobileAppConnect'
 import {
   availableIndexes,
+  cacheDeadline,
+  pendingRequests,
+  reviewFor,
   corpus,
   isPermittedAdmin,
   matchIndex,
@@ -94,7 +97,8 @@ function reopenThread({ update, open }: View, turns: Turn[], degraded: boolean) 
   open('app-ask', degraded ? 'Retrieval only' : turns.length > 1 ? 'Follow-up' : 'Cited')
 }
 function Home(view: View) {
-  const { state, space, open, sheet, current, sample, data, update } = view
+  const { state, space, open, session, origin, current, sample, data, update } = view
+  const cache = reviewFor(session)
   const first = state === 'First visit',
     partial = state === 'Partial data',
     degraded = state === 'Degraded'
@@ -188,20 +192,25 @@ function Home(view: View) {
       {partial ? (
         <Message warn>Recent sources and activity did not load. Their counts are unavailable.</Message>
       ) : (
-        <button
-          className="mw-activity ma-option"
-          onClick={() => sheet({ kind: 'activity' })}
-          aria-haspopup="dialog"
-        >
-          <Line icon={Activity} title="Activity" detail={pendingLabel(sample.pending)}>
+        <button className="mw-activity ma-option" onClick={() => open('app-activity')}>
+          <Line
+            icon={Activity}
+            title="Activity"
+            detail={pendingLabel(pendingRequests(session, space, origin).length)}
+          >
             <ChevronRight />
           </Line>
         </button>
       )}
       <button className="ma-link mw-status" onClick={() => open('app-sync')}>
         <RefreshCcw />
-        {partial ? 'Refresh incomplete' : data.pageComplete ? 'Last sync 09:42 UTC' : 'Last sync 09:38 UTC'} ·
-        Cache off
+        {partial ? 'Refresh incomplete' : data.pageComplete ? 'Last sync 09:42 UTC' : 'Last sync 09:38 UTC'}
+        {' · '}
+        {cache.cache === 'available'
+          ? 'Available until ' + cacheDeadline(cache.minutes)
+          : cache.cache === 'empty'
+            ? 'Cache empty'
+            : 'Cache off'}
       </button>
       <div className="mw-pair">
         <button className="ma-link" onClick={() => open('app-spaces')}>
@@ -215,8 +224,11 @@ function Home(view: View) {
   )
 }
 
-function Cache({ page, state, space, origin, open, sample, data }: View) {
-  const expired = state === 'Lease ended'
+export function SavedSummary({ page, state, space, origin, open, session }: WorkspaceProps) {
+  const data = session.workspace
+  const sample = corpus(space, origin)
+  const cache = reviewFor(session)
+  const expired = state === 'Lease ended' || cache.cache !== 'available'
   return (
     <>
       <Heading label="Offline · Summary" title={expired ? 'Access ended' : 'Saved summary'}>
@@ -234,29 +246,41 @@ function Cache({ page, state, space, origin, open, sample, data }: View) {
               title="Unlocked on this phone"
               detail="Last successful update · 09:38 UTC"
             />
-            <Line icon={Clock3} title="Available until" detail="11:30 UTC · same day" />
+            <Line
+              icon={Clock3}
+              title="Available until"
+              detail={cacheDeadline(cache.minutes) + ' · same day'}
+            />
           </div>
           <Message icon={CloudOff}>
             Only this approved summary is available. Reconnect to open evidence or make changes.
           </Message>
           <div className="mw-surface">
             <h3>
-              {page === 'app-memory'
-                ? 'Saved memory'
-                : page === 'app-sync'
-                  ? 'Last completed page'
-                  : page === 'app-history'
-                    ? 'Recent question'
-                    : 'Recent work'}
+              {page === 'app-watchers'
+                ? 'Last watcher update'
+                : page === 'app-activity'
+                  ? 'Last activity update'
+                  : page === 'app-memory'
+                    ? 'Saved memory'
+                    : page === 'app-sync'
+                      ? 'Last completed page'
+                      : page === 'app-history'
+                        ? 'Recent question'
+                        : 'Recent work'}
             </h3>
             <p>
-              {page === 'app-memory'
-                ? data.retracted
-                  ? 'A saved note was withdrawn. No text is available.'
-                  : sample.note
-                : page === 'app-sync'
-                  ? 'Refresh completed at 09:38 UTC. New changes are unknown.'
-                  : sample.question}
+              {page === 'app-watchers'
+                ? 'Scheduled check completed. Current results need a fresh connection.'
+                : page === 'app-activity'
+                  ? 'Last update received. Reconnect to see new events and requests.'
+                  : page === 'app-memory'
+                    ? data.retracted
+                      ? 'A saved note was withdrawn. No text is available.'
+                      : sample.note
+                    : page === 'app-sync'
+                      ? 'Refresh completed at 09:38 UTC. New changes are unknown.'
+                      : sample.question}
             </p>
           </div>
         </>
@@ -1504,7 +1528,8 @@ function Note(view: View) {
   )
 }
 
-function Sync({ data, update, space, open, show, state }: View) {
+function Sync({ data, update, space, open, show, state, session }: View) {
+  const cache = reviewFor(session)
   const paused = state === 'Interrupted',
     busy = state === 'Reconnecting',
     more = state === 'More pages'
@@ -1564,7 +1589,17 @@ function Sync({ data, update, space, open, show, state }: View) {
           detail={data.checkingReceipt ? 'One publication awaiting a receipt' : 'No queued writes'}
         />
         <Line icon={Smartphone} title="Stays on this phone" detail="Private notes and unsubmitted edits" />
-        <Line icon={LockKeyhole} title="Offline cache off" detail="No evidence or pending decisions stored" />
+        <Line
+          icon={LockKeyhole}
+          title={
+            cache.cache === 'available'
+              ? 'Available until ' + cacheDeadline(cache.minutes)
+              : cache.cache === 'empty'
+                ? 'Offline cache empty'
+                : 'Offline cache off'
+          }
+          detail="No evidence or pending decisions stored"
+        />
       </div>
       {!conflict && (
         <button
@@ -1645,17 +1680,6 @@ export function WorkspaceDetail({
   if (detail.kind === 'passage')
     return <PassageView view={view} hit={detail.hit} cited={detail.cited} inSheet />
   if (detail.kind === 'private') return <PrivateNote view={view} close={close} />
-  if (detail.kind === 'activity')
-    return (
-      <div className="ma-stack">
-        <h3 id="mp-caption">Activity</h3>
-        <Line icon={Activity} title={space} detail={pendingLabel(sample.pending)} />
-        <p>Open the desktop inbox to review individual items.</p>
-        <button className="ma-link" onClick={close}>
-          Done
-        </button>
-      </div>
-    )
   if (detail.kind === 'skill')
     return (
       <div className="ma-stack">
@@ -1722,7 +1746,6 @@ export function Workspace(props: WorkspaceProps) {
       </Outcome>
     )
   if (state === 'Offline') return <Offline {...view} />
-  if (state === 'Cached' || state === 'Cached summary' || state === 'Lease ended') return <Cache {...view} />
   switch (page) {
     case 'app-home':
       return <Home {...view} />

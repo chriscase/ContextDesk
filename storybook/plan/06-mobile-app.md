@@ -1,6 +1,6 @@
 # Connect to a ContextDesk server and work from your phone
 
-These stories cover the Mobile app studies in batches 1 and 2. They share the companion’s handset conventions and the proposed device-grant contract. The phone talks to one verified ContextDesk installation at a time. All interactions in Storybook use local samples. See the route inventory in `plan/mobile-app/SCREENS.md` and the server prerequisites in `plan/mobile-app/SCOPE.md`.
+These stories cover the Mobile app studies in all three batches. They share the companion’s handset conventions and the proposed device-grant contract. The phone talks to one verified ContextDesk installation at a time. All interactions in Storybook use local samples. See the route inventory in `plan/mobile-app/SCREENS.md` and the server prerequisites in `plan/mobile-app/SCOPE.md`.
 
 ## E6-01 Verify the intended server
 - **Story** As an invited user, I want to compare the server address and identity with the owner’s display before sharing an invitation.
@@ -133,3 +133,75 @@ These stories cover the Mobile app studies in batches 1 and 2. They share the co
 - **Acceptance** 1. An interrupted page keeps the previous completion time until a successful retry. 2. A conflict retains both revisions for desktop review and an unresolved publication links to its receipt. 3. Offline summaries show origin, workspace, freshness and expiry. Expiry removes the summary.
 - **Verify** Compare continuation, interrupted refresh, conflict and expired lease states in `tests/mobile-app.mjs`.
 - **Rollout** Keep the phone read-only for sync. Leave cache off by default and require a verified, time-limited summary before offline display.
+
+## E6-12 Read one workspace inbox
+- **Story** As a workspace member, I want to find pending decisions first and return to the latest update I have read.
+- **Screens** #app-activity #app-notify
+- **Fit** Extend
+- **Owner** ContextDesk activity service and mobile client
+- **Depends** E6-04, E6-06, E6-11
+- **Today** The companion inbox in `specs/mobile.md` shows scoped events. The server route table in `crates/cd-server/src/main.rs` lacks a mobile activity feed.
+- **Change** Use SP-9 for authorized updates, read positions and optional generic notifications per workspace. Resolve origin, device grant, membership and the item again after unlock. Limit offline reading to SP-4 summaries.
+- **Acceptance** 1. Filter and read position follow the selected account and workspace. Duplicate events appear once. 2. Incomplete pages cannot advance the cursor or imply zero pending items. 3. Locked alerts have no titles, counts or actions. Denied alerts leave foreground Activity available.
+- **Verify** Filter the inbox, mark it read, simulate a gap, cancel an unlock and follow an alert in `tests/mobile-app.mjs`.
+- **Rollout** Begin with foreground reads. Enable generic alerts only after explicit opt-in and policy checks.
+
+## E6-13 Confirm a single eligible change
+- **Story** As a designated reviewer, I want to inspect one exact request, decide once and see whether the permitted change completed.
+- **Screens** #app-request
+- **Fit** New
+- **Owner** ContextDesk permissions, memory and mobile client
+- **Depends** E6-10, E6-12
+- **Today** The chat bridge leaves decision authority with the paired desktop under `docs/adr/0003-chat-bridge-permission-authority.md`. Existing session and chat routes cannot authorize a mobile decision.
+- **Change** Require an explicit SP-3 device grant and an eligible SP-10 request. Bind actor, session, workspace, revision, digest and deadline to the confirmed change. Require admin and SP-8 review for shared publication.
+- **Acceptance** 1. Cancel leaves the request pending. Offline, changed, expired and consumed requests cannot be answered. 2. Confirming either choice records one receipt and removes the pending item across navigation. 3. A lost reply allows reconciliation by ID. An allow receipt alone cannot establish completion.
+- **Verify** Exercise the simulated device check, expiry while confirming, role changes and receipt reconciliation in `tests/mobile-app.mjs`.
+- **Rollout** Start with eligible low-risk ContextDesk decisions. Keep external requests, session tools and watcher proposals on desktop.
+
+## E6-14 Follow a watcher without starting it
+- **Story** As an operator, I want to distinguish a scheduled check from its last firing and find related events.
+- **Screens** #app-watchers #app-watcher
+- **Fit** Extend
+- **Owner** ContextDesk watchers and mobile client
+- **Depends** E6-12
+- **Today** The watcher list and detail GETs in `crates/cd-server/src/main.rs` include schedule and latest state. A run may notify others or propose a change under `docs/adr/0004-watchers-triggers.md`.
+- **Change** Show permitted SP-7 summaries, last run, last firing and SP-9 activity. Distinguish disabled, quiet, failed and missing results.
+- **Acceptance** 1. A status refresh never starts a run or changes its timestamps. 2. Member and admin both read. Only an admin gets directions to Run now on desktop. 3. Raw arguments and notification destinations stay hidden.
+- **Verify** Compare the member and admin paths, refresh the status and return to filtered activity in `tests/mobile-app.mjs`.
+- **Rollout** Expose read-only status first. Keep all watcher execution and configuration on desktop.
+
+## E6-15 Read a frozen incident and check its evidence
+- **Story** As an authorized case reader, I want to verify the snapshot and the reason two events are linked.
+- **Screens** #app-incidents #app-trace
+- **Fit** Extend
+- **Owner** War Room, ContextDesk evidence and mobile client
+- **Depends** E6-12
+- **Today** The sample in `specs/mobile.md#alert` shows checkout latency at snapshot 04. Workspace membership alone supplies no case access.
+- **Change** Verify SP-13 case access and frozen identity separately from SP-12 evidence rights. Show redacted events, original times, clock uncertainty and the evidence behind each link.
+- **Acceptance** 1. A newer snapshot requires explicit selection. A mismatched fingerprint hides the evidence. 2. Limited access, gaps and a changed revision cannot reveal unavailable records. 3. The 377 ms interval supports ordering only when clocks are reliable.
+- **Verify** Follow INC-248 into the two trace records, compare uncertainty and inspect the snapshot switch in `tests/mobile-app.mjs`.
+- **Rollout** Require both access checks before enabling evidence links. Keep the brief read-only.
+
+## E6-16 Check readiness and find the right desktop controls
+- **Story** As a phone user, I want to tell whether a search or answer is available and where to resolve a setup problem.
+- **Screens** #app-more #app-status
+- **Fit** Extend
+- **Owner** ContextDesk operations and mobile client
+- **Depends** E6-04, E6-09
+- **Today** Public `GET /health` in `crates/cd-server/src/main.rs` exposes product, version and protocol. It cannot establish workspace readiness.
+- **Change** Group permitted destinations in More. Separate public reachability from SP-7 provider and source readiness, SP-9 updates and SP-12 import progress and quality.
+- **Acceptance** 1. Loss of compatibility hides workspace status. 2. Unavailable generation leaves keyword search usable. Partial imports and gaps are visible. 3. Configuration and connector access remain on desktop for either role.
+- **Verify** Navigate from More to degraded and partial status, then inspect the desktop directions in `tests/mobile-app.mjs`.
+- **Rollout** Surface public compatibility first and gate operational summaries on scoped access.
+
+## E6-17 Set phone preferences and clear offline summaries
+- **Story** As a phone user, I want readable text, a local lock and a clear limit on what the phone can retain.
+- **Screens** #app-settings #app-cache
+- **Fit** New
+- **Owner** ContextDesk mobile client and device policy
+- **Depends** E6-05, E6-11
+- **Today** The gallery provides theme and typography tokens in `design/tokens.json`. The current phone sample in `mobile/README.md` lacks native device policy.
+- **Change** Apply appearance and text size to this phone. Honor SP-3 lock policy and SP-4 summary limits per account and workspace. Show app and server versions separately.
+- **Acceptance** 1. Cancelling unlock retains a generic cover and required lock cannot be disabled. 2. Offline reading starts off. Every approved summary shows its origin, workspace, freshness and deadline. 3. Clearing, expiry and loss of authority remove the copy without deleting private notes or server content.
+- **Verify** Switch the handset theme, enlarge text, test the lock, opt in, expire and clear a summary in `tests/mobile-app.mjs`.
+- **Rollout** Keep appearance local and start with no offline copies. Require policy support and secure local storage before allowing summary retention outside the mock.
