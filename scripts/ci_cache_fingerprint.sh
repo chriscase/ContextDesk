@@ -74,7 +74,7 @@ if command -v rustc >/dev/null 2>&1; then
 fi
 
 RUSTFLAGS_VAL=${RUSTFLAGS-}
-# Set only on the Windows jobs, which save a build without debug info.
+# Set on the Windows and Ubuntu jobs, which save a build without debug info.
 DEV_DEBUG_VAL=${CARGO_PROFILE_DEV_DEBUG-}
 
 # Material is explicit and order-stable. rust-cache still owns the stored

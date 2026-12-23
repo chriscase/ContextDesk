@@ -524,7 +524,7 @@ for native in libduckdb.a duckdb.lib; do
   [ "$(jq -r '.cache_state' "$TMP/unit-$native.json")" = warm ] || fail "new layout must be warm"
 done
 
-# The saved Windows build leaves out our own linked programs, and nothing else.
+# The saved builds leave out our own linked programs, and nothing else.
 drop="$TMP/drop-target"
 mkdir -p "$drop/debug/deps" "$drop/debug/build/cd-core/aaa/out" "$drop/debug/build/cd-cli/bbb/out" \
   "$drop/debug/build/libduckdb-sys/ccc/out" "$drop/debug/build/cd-core-abc/out"
@@ -542,6 +542,22 @@ left=$(cd "$drop/debug" && find . -type f | LC_ALL=C sort | tr '\n' ' ')
 [ "$left" = "./build/cd-cli/bbb/out/build-script-build.exe ./build/cd-core/aaa/out/libcd_core.rlib ./build/libduckdb-sys/ccc/out/duckdb.lib ./build/libduckdb-sys/ccc/out/helper.exe ./deps/cd_core-1234.rlib ./deps/libduckdb-1234.rlib " ] ||
   fail "unexpected files after dropping saved programs: $left"
 expect_ok "a build without its programs still counts as warm" sh "$CACHE" --assert-dir "$drop"
+# Linux programs have no extension, so the executable bit identifies them.
+unix="$TMP/drop-unix"
+mkdir -p "$unix/debug/deps" "$unix/debug/build/cd-core/aaa/out" "$unix/debug/build/libduckdb-sys/ccc/out"
+for f in deps/log_lab-1234 contextdesk build/cd-core/aaa/out/log_lab-aaa \
+  build/cd-core/aaa/out/build-script-build build/cd-core/aaa/out/libmacros.so \
+  build/libduckdb-sys/ccc/out/helper; do
+  echo stub >"$unix/debug/$f"
+  chmod +x "$unix/debug/$f"
+done
+for f in deps/libduckdb-1234.rlib deps/notes build/cd-core/aaa/out/libcd_core.rlib; do
+  echo stub >"$unix/debug/$f"
+done
+expect_ok "dropping saved Linux programs succeeds" sh "$DROP" "$unix"
+left=$(cd "$unix/debug" && find . -type f | LC_ALL=C sort | tr '\n' ' ')
+[ "$left" = "./build/cd-core/aaa/out/build-script-build ./build/cd-core/aaa/out/libcd_core.rlib ./build/cd-core/aaa/out/libmacros.so ./build/libduckdb-sys/ccc/out/helper ./deps/libduckdb-1234.rlib ./deps/notes " ] ||
+  fail "unexpected files after dropping saved Linux programs: $left"
 sh "$DROP" "$drop" | grep -q '^::warning ' || fail "removing no programs must print a warning"
 expect_fail "dropping programs rejects a missing target" sh "$DROP" "$TMP/no-such-target"
 
@@ -735,6 +751,9 @@ if "cargo test --workspace --no-run" not in ubuntu_runs:
     raise SystemExit("ubuntu rust job must compile tests with --no-run")
 if "--assert-dir target" not in ubuntu_runs:
     raise SystemExit("ubuntu rust job must assert compiled DuckDB artifacts after --no-run")
+drop_at = ubuntu_runs.find("ci_drop_saved_programs.sh target")
+if drop_at < ubuntu_runs.rfind("cargo ") or "--assert-dir target" not in ubuntu_runs[drop_at:]:
+    raise SystemExit("ubuntu rust job must drop test programs after its last cargo command, then recheck DuckDB")
 # A bare `cargo test --workspace` (no --no-run) would reintroduce the monolith.
 for block in ubuntu_runs.splitlines():
     stripped = block.strip()
@@ -751,14 +770,17 @@ for preflight in ("rust-windows",):
     if not uploads or uploads[0]["with"].get("overwrite") not in (True, "true"):
         raise SystemExit(f"{preflight} cache-status upload must support failed-job reruns")
 
-# rust-cache hashes CARGO_* into its key, so one Windows job with a different
-# value would look for a build that nobody saved.
-windows_debug = {
+# rust-cache hashes CARGO_* into its key, so one job with a different value
+# would look for a build that nobody saved.
+debug_settings = {
     name: jobs[name].get("env", {}).get("CARGO_PROFILE_DEV_DEBUG")
-    for name in ("rust-windows-cache-probe", "rust-windows-cache-warmup", "rust-windows", "rust-windows-shard")
+    for name in (
+        "rust-ubuntu", "rust-ubuntu-shard",
+        "rust-windows-cache-probe", "rust-windows-cache-warmup", "rust-windows", "rust-windows-shard",
+    )
 }
-if set(windows_debug.values()) != {"0"}:
-    raise SystemExit(f"Windows cache jobs must all build without debug info: {windows_debug}")
+if set(debug_settings.values()) != {"0"}:
+    raise SystemExit(f"jobs that share a saved build must all build without debug info: {debug_settings}")
 
 for name, os_name in (("rust-windows-cache-probe", "windows-latest"),):
     probe = jobs[name]

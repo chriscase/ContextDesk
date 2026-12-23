@@ -207,7 +207,7 @@ jobs:
     env:
       # Must match in all four Windows jobs: rust-cache hashes CARGO_* into the
       # key, so a mismatch fails the warm-cache check. See
-      # docs/testing/MACOS_WINDOWS_CI_LANES.md ("What the saved build holds").
+      # docs/testing/MACOS_WINDOWS_CI_LANES.md ("What the saved builds hold").
       CARGO_PROFILE_DEV_DEBUG: "0"
     outputs:
       cache-hit: ${{ steps.rust-cache.outputs.cache-hit }}
@@ -231,7 +231,7 @@ jobs:
     env:
       # Must match in all four Windows jobs: rust-cache hashes CARGO_* into the
       # key, so a mismatch fails the warm-cache check. See
-      # docs/testing/MACOS_WINDOWS_CI_LANES.md ("What the saved build holds").
+      # docs/testing/MACOS_WINDOWS_CI_LANES.md ("What the saved builds hold").
       CARGO_PROFILE_DEV_DEBUG: "0"
     steps:
       - uses: actions/checkout@v4
@@ -310,7 +310,7 @@ jobs:
     env:
       # Must match in all four Windows jobs: rust-cache hashes CARGO_* into the
       # key, so a mismatch fails the warm-cache check. See
-      # docs/testing/MACOS_WINDOWS_CI_LANES.md ("What the saved build holds").
+      # docs/testing/MACOS_WINDOWS_CI_LANES.md ("What the saved builds hold").
       CARGO_PROFILE_DEV_DEBUG: "0"
     steps:
       - uses: actions/checkout@v4
@@ -375,6 +375,11 @@ jobs:
     if: needs.ci-path-filter.outputs.run_ubuntu == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 75
+    env:
+      # Must match in rust-ubuntu and rust-ubuntu-shard: rust-cache hashes
+      # CARGO_* into the key, so a mismatch leaves every shard cold. See
+      # docs/testing/MACOS_WINDOWS_CI_LANES.md ("What the saved builds hold").
+      CARGO_PROFILE_DEV_DEBUG: "0"
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
@@ -465,6 +470,15 @@ jobs:
         run: cargo build -p cd-core --examples
       - name: server smoke
         run: cargo run -p cd-server -- --print-branding
+      # TEMPORARY measurement, removed before review.
+      - name: TEMP measure build before dropping programs
+        run: python3 scripts/ci_measure_tmp.py "$PWD/target" "$HOME/.cargo" --raw
+      # Everything above was compiled, linked and checked. No shard can reuse
+      # the linked programs, so keep them out of the saved build.
+      - name: drop test programs from the saved build
+        run: |
+          sh scripts/ci_drop_saved_programs.sh target
+          sh scripts/ci_record_cache.sh --assert-dir target
       - name: upload cache status
         if: always()
         uses: actions/upload-artifact@v4
@@ -474,6 +488,27 @@ jobs:
           if-no-files-found: error
           overwrite: true
           retention-days: 14
+
+  # TEMPORARY: measures the saved build as main makes it. Removed before review.
+  rust-ubuntu-measure-tmp:
+    name: TEMP measure saved Ubuntu build (main settings)
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
+      - run: sudo apt-get update && sudo apt-get install -y libdbus-1-dev pkg-config
+      - run: sudo rm -rf /opt/hostedtoolcache/CodeQL /usr/local/lib/android /usr/share/dotnet /usr/local/.ghcup /opt/ghc
+      # The same builds, in the same order, as the job that saves the cache.
+      - run: |
+          cargo clippy --workspace --all-targets -- -D warnings || true
+          cargo test --workspace --no-run
+          cargo build -p cd-core --examples
+          cargo run -p cd-server -- --print-branding
+          df -h .
+      - run: python3 scripts/ci_measure_tmp.py "$PWD/target" "$HOME/.cargo"
 
   rust-ubuntu-shard:
     name: rust tests (ubuntu shard ${{ matrix.shard }})
@@ -485,6 +520,10 @@ jobs:
     runs-on: ubuntu-latest
     env:
       CD_SHARD_COUNT: ${{ needs.rust-shard-config.outputs.ubuntu_count }}
+      # Must match in rust-ubuntu and rust-ubuntu-shard: rust-cache hashes
+      # CARGO_* into the key, so a mismatch leaves every shard cold. See
+      # docs/testing/MACOS_WINDOWS_CI_LANES.md ("What the saved builds hold").
+      CARGO_PROFILE_DEV_DEBUG: "0"
     # Tests only, after the warmup job has compiled. 50 minutes is enough for
     # the known 525s integration target plus `cd-core/lib` splits, and is
     # below the ~86-96 minute hosted-runner-loss window from runs
@@ -678,7 +717,7 @@ jobs:
       CD_SHARD_COUNT: ${{ needs.rust-shard-config.outputs.windows_count }}
       # Must match in all four Windows jobs: rust-cache hashes CARGO_* into the
       # key, so a mismatch fails the warm-cache check. See
-      # docs/testing/MACOS_WINDOWS_CI_LANES.md ("What the saved build holds").
+      # docs/testing/MACOS_WINDOWS_CI_LANES.md ("What the saved builds hold").
       CARGO_PROFILE_DEV_DEBUG: "0"
     timeout-minutes: 60
     strategy:

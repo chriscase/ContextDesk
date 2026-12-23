@@ -1,8 +1,9 @@
 #!/usr/bin/env sh
 # Remove linked workspace test programs from a compiled target tree before CI
-# saves it, so the saved Windows build holds only what later jobs can reuse.
+# saves it, so the saved Windows and Ubuntu builds hold only what later jobs can
+# reuse.
 #
-# The Windows cache writer runs `cargo test --workspace --no-run`. That links
+# Each cache writer runs `cargo test --workspace --no-run`. That links
 # more than 160 programs, and nearly every one contains its own copy of DuckDB.
 # The jobs that restore the cache compile one package at a time (`cargo test
 # -p`), run clippy, or build examples. Cargo gives those builds different unit
@@ -24,8 +25,8 @@ usage() {
 Usage:
   sh scripts/ci_drop_saved_programs.sh TARGET_DIR
 
-Removes *.exe and *.pdb files that belong to workspace packages from
-TARGET_DIR/debug. Prints how many programs were removed.
+Removes linked programs (and Windows *.pdb debug files) that belong to
+workspace packages from TARGET_DIR/debug. Prints how many were removed.
 EOF
 }
 
@@ -47,13 +48,20 @@ PROFILE_DIR=$1/debug
 
 removed=0
 
-drop_program() {
-  exe=$1
-  [ -f "$exe" ] || return 0
-  case ${exe##*/} in
-    build-script-* | build_script_*) return 0 ;;
+# A linked program is *.exe on Windows. On Linux it is an executable file whose
+# name has no extension, which leaves out shared libraries (*.so).
+is_program() {
+  [ -f "$1" ] || return 1
+  case ${1##*/} in
+    build-script-* | build_script_*) return 1 ;;
+    *.exe) return 0 ;;
+    *.*) return 1 ;;
   esac
-  rm -f "$exe" "${exe%.exe}.pdb"
+  [ -x "$1" ]
+}
+
+drop_program() {
+  rm -f "$1" "${1%.exe}.pdb"
   removed=$((removed + 1))
 }
 
@@ -62,27 +70,22 @@ PACKAGES=$(cargo metadata --no-deps --format-version 1 --manifest-path "$ROOT/Ca
   jq -r '.packages[].name' | tr -d '\015')
 [ -n "$PACKAGES" ] || die "cargo metadata returned no workspace packages"
 
-# Cargo 1.100 and later: debug/build/<package>/<unit>/out/<program>.exe
+# Cargo 1.100 and later: debug/build/<package>/<unit>/out/<program>
 for package in $PACKAGES; do
-  for exe in "$PROFILE_DIR/build/$package"/*/out/*.exe; do
-    [ -f "$exe" ] || continue
-    before=$removed
-    drop_program "$exe"
+  for file in "$PROFILE_DIR/build/$package"/*/out/*; do
+    is_program "$file" || continue
+    drop_program "$file"
     # The unit directory belongs to this one program, and rustc spells the
-    # debug file with underscores where the program name has hyphens.
-    [ "$removed" -eq "$before" ] || rm -f "${exe%/*}"/*.pdb
+    # Windows debug file with underscores where the program name has hyphens.
+    rm -f "${file%/*}"/*.pdb
   done
 done
 
-# Earlier Cargo: debug/deps/<program>-<hash>.exe. Only final workspace
-# programs are linked there; build scripts live under debug/build.
-for exe in "$PROFILE_DIR"/deps/*.exe; do
-  drop_program "$exe"
-done
-
-# Final programs that Cargo also links into the profile directory itself.
-for exe in "$PROFILE_DIR"/*.exe; do
-  drop_program "$exe"
+# Earlier Cargo links final workspace programs in debug/deps; build scripts
+# live under debug/build. Both layouts also link some into debug itself.
+for file in "$PROFILE_DIR"/deps/* "$PROFILE_DIR"/*; do
+  is_program "$file" || continue
+  drop_program "$file"
 done
 
 if [ "$removed" -eq 0 ]; then
