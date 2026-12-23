@@ -1,3 +1,39 @@
+/* Keep the gallery review strip operable when a phone study is opened from a tour. */
+.sb-review.ma-review-bar {
+  gap: var(--studio-space-1);
+}
+.ma-review-bar :is(button, select) {
+  min-width: var(--studio-target-touch);
+  min-height: var(--studio-target-touch);
+}
+.ma-review-bar :focus-visible {
+  outline: var(--studio-focus-width) solid var(--accent);
+  outline-offset: calc(-1 * var(--studio-focus-offset));
+}
+.sb-review.ma-review-bar label svg {
+  top: 50%;
+  transform: translateY(-50%);
+}
+@media (max-width: 840px) {
+  .sb-review.ma-review-bar,
+  .sb-review.ma-review-bar .row {
+    gap: 0;
+  }
+  .ma-review-bar > .row:first-of-type {
+    flex: 1;
+    min-width: 0;
+  }
+  .ma-review-bar label {
+    flex: 1;
+    min-width: 0;
+  }
+  .sb-review.ma-review-bar select {
+    width: 100%;
+    max-width: none;
+    padding-inline: var(--studio-space-1) var(--studio-space-5);
+  }
+}
+
 /* The shared mp-* frame owns the handset dimensions, safe area and breakpoint.
    All new roles come from the gallery theme and the studio scale in MobileApp. */
 .ma-stage {
@@ -95,6 +131,12 @@
 }
 .ma-review-controls {
   container-type: inline-size;
+}
+.ma-review-controls select {
+  text-overflow: ellipsis;
+}
+.ma-review-value {
+  display: none;
 }
 .ma-review-fields {
   display: grid;
@@ -480,6 +522,10 @@
   .ma-review-fields {
     grid-template-columns: minmax(0, 1fr);
   }
+  .ma-review-value {
+    display: block;
+    overflow-wrap: anywhere;
+  }
 }
 @media (prefers-reduced-motion: reduce) {
   .ma-stage {
@@ -716,17 +762,17 @@
   padding-block-end: var(--studio-space-3);
   border-bottom: thin solid var(--line);
 }
-.ma-stage .mx-group .mx-row .ma-line {
+.ma-stage .mx-group .mw-row .ma-line {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) auto;
   gap: var(--studio-space-2) var(--studio-space-3);
 }
-.ma-stage .mx-row .ma-line .ma-badge {
+.ma-stage .mx-group .mw-row .ma-line .ma-badge {
   grid-area: 2 / 2;
   justify-self: start;
   margin: 0;
 }
-.ma-stage .mx-row .ma-line .lucide-chevron-right {
+.ma-stage .mx-group .mw-row .ma-line .lucide-chevron-right {
   grid-area: 1 / 3;
 }
 .ma-stage .mx-trace {
@@ -807,7 +853,7 @@
   display: none;
 }
 @container (max-width:18rem) {
-  .ma-stage .mx-group .mx-row .ma-line {
+  .ma-stage .mx-group .mw-row .ma-line {
     gap: var(--studio-space-1);
   }
   .ma-stage .mx-choices button {

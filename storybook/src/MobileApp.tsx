@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent } from 'react'
+import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
 import {
   Activity,
   ArrowLeft,
@@ -17,7 +17,7 @@ import {
   Wifi,
   X,
 } from 'lucide-react'
-import tokens from '../design/tokens.json'
+import { mobileAppStyle, handsetStyle } from './mobileAppStyle'
 import { brand } from './brand'
 import type { ScreenProps } from './model'
 import { stories } from './stories'
@@ -25,7 +25,7 @@ import { Mark, Modal } from './ui'
 import { PhoneSheet } from './Mobile'
 import { Connect, DeviceDetail, Origin, Outcome } from './MobileAppConnect'
 import { Workspace, WorkspaceDetail, SavedSummary } from './MobileAppWorkspace'
-import { ActivityScreens, ActivityDetail, LockScreen, handsetStyle } from './MobileAppActivity'
+import { ActivityScreens, ActivityDetail, LockScreen } from './MobileAppActivity'
 import {
   asRole,
   hasCase,
@@ -54,22 +54,6 @@ import {
   type Role,
 } from './mobileAppData'
 import './styles/mobile-app.css'
-
-// Share the studio scale without importing production styles into the gallery.
-// Relative type follows the gallery root's body size and browser text scaling.
-const style = Object.fromEntries([
-  ...tokens.space.map((n, i) => ['--studio-space-' + (i + 1), n + 'px']),
-  ...Object.entries(tokens.radius).map(([name, n]) => ['--studio-radius-' + name, n + 'px']),
-  ...Object.entries(tokens.type).map(([name, t]) => [
-    '--studio-type-' + name,
-    t.weight + ' ' + t.size / tokens.type.body.size + 'rem/' + t.lineHeight + ' var(--' + t.family + ')',
-  ]),
-  ['--studio-target-touch', tokens.target.touch + 'px'],
-  ['--studio-focus-width', tokens.focus.width + 'px'],
-  ['--studio-focus-offset', tokens.focus.offset + 'px'],
-  ['--studio-motion', tokens.motion.duration + 'ms'],
-  ['--studio-on-primary', tokens.base.dark['on-primary']],
-]) as CSSProperties
 
 const tabs = [
   ['Home', House],
@@ -182,6 +166,17 @@ export function MobileApp({ page: route, go }: ScreenProps) {
       ? session.settings.theme
       : state
 
+  // The shared handset sheet also covers the surrounding gallery controls.
+  useEffect(() => {
+    if (!sheetOpen) return
+    const bar = content.current?.closest('[data-page]')?.querySelector<HTMLElement>('.sb-review')
+    if (!bar) return
+    bar.inert = true
+    return () => {
+      bar.inert = false
+    }
+  }, [sheetOpen])
+
   // A summary disappears at its lease boundary even on a stationary screen.
   // Re-evaluate counts when the synthetic five-minute decision window ends.
   const scope = reviewFor(session)
@@ -216,7 +211,7 @@ export function MobileApp({ page: route, go }: ScreenProps) {
           ?.querySelector<HTMLButtonElement>('[data-tab="' + owningTab(restoreTab.current.target) + '"]')
           ?.focus()
         restoreTab.current = undefined
-      } else if (!sheetOpen && !document.activeElement?.closest('.ma-review-controls'))
+      } else if (!sheetOpen && !document.activeElement?.closest('.ma-review-controls, .sb-review'))
         content.current.focus({ preventScroll: true })
     }
   }, [page, surface, space, session.active, browser, trayOpen])
@@ -394,6 +389,9 @@ export function MobileApp({ page: route, go }: ScreenProps) {
           ))}
         </select>
       </label>
+      <p className="ma-review-value" aria-hidden="true">
+        {stories[page].name} · {state}
+      </p>
       <p>{stories[page].tryIt}</p>
       <div className="ma-review-fields">
         <label>
@@ -578,7 +576,7 @@ export function MobileApp({ page: route, go }: ScreenProps) {
     </div>
   )
   return (
-    <main className="mp-stage ma-stage" style={style}>
+    <main className="mp-stage ma-stage" style={mobileAppStyle}>
       <aside className="mp-review" aria-label="Mobile app reviewer" inert={sheetOpen}>
         <nav>
           <button onClick={leave}>

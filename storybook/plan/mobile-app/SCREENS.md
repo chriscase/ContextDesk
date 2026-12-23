@@ -238,7 +238,7 @@ Place **Mobile app** immediately after **Mobile** and before **Foundation** in [
 
 ### Guided reviews
 
-Use these ordered steps for the [catalog tours](../../src/Catalog.tsx), following the [guided review format](../../README.md#five-guided-reviews). Keep Previous and Next in the review bar separate from the phone’s own controls. The steps select fixtures and confer no permission.
+Use these ordered steps for the [catalog tours](../../src/Catalog.tsx), following the [guided review format](../../README.md#guided-reviews). Keep Previous and Next in the review bar separate from the phone’s own controls. The steps select fixtures and confer no permission.
 
 | Start in the gallery | What to try | Decision to evaluate |
 | --- | --- | --- |

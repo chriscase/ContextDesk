@@ -33,9 +33,8 @@ import {
   Trash2,
   WifiOff,
   Workflow,
-  type LucideIcon,
 } from 'lucide-react'
-import { Heading, Line, Message, Origin, Outcome } from './MobileAppConnect'
+import { Heading, Line, Message, Origin, Outcome, Row } from './MobileAppConnect'
 import {
   availableIndexes,
   cacheDeadline,
@@ -68,29 +67,6 @@ const sourceIcons = { Confluence: BookOpen, GitHub: GitBranch }
 const sources: Source[] = ['Confluence', 'GitHub']
 const pendingLabel = (count: number) => (count === 1 ? '1 pending item' : (count || 'No') + ' pending items')
 const format = (hit: Passage) => hit.file + ' · lines ' + hit.lines
-
-function Row({
-  icon,
-  title,
-  detail,
-  run,
-  badge,
-}: {
-  icon: LucideIcon
-  title: string
-  detail: string
-  run: () => void
-  badge?: string
-}) {
-  return (
-    <button className="ma-menu mw-row" onClick={run}>
-      <Line icon={icon} title={title} detail={detail}>
-        {badge && <span className="ma-badge">{badge}</span>}
-        <ChevronRight />
-      </Line>
-    </button>
-  )
-}
 
 function reopenThread({ update, open }: View, turns: Turn[], degraded: boolean) {
   update({ turns, prompt: undefined, evidence: undefined })

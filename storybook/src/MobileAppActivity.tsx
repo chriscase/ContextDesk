@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type CSSProperties } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import {
   Activity,
   AlertTriangle,
@@ -38,8 +38,7 @@ import {
   type LucideIcon,
 } from 'lucide-react'
 import { brand } from './brand'
-import tokens from '../design/tokens.json'
-import { Heading, Line, Message, Origin, Outcome } from './MobileAppConnect'
+import { Heading, Line, Message, Origin, Outcome, Row, type MenuItem } from './MobileAppConnect'
 import {
   cacheDeadline,
   canAnswer,
@@ -72,30 +71,14 @@ function context(props: ActivityProps) {
   return { ...props, review, admin, incident, update, kinds }
 }
 type View = ReturnType<typeof context>
-type Link = { icon: LucideIcon; title: string; detail?: string; run: () => void; tag?: string }
-function Row({ icon, title, detail, run, tag }: Link) {
-  return (
-    <button
-      className="ma-menu mw-row mx-row"
-      aria-label={title}
-      aria-description={[detail, tag].filter(Boolean).join(' ') || undefined}
-      onClick={run}
-    >
-      <Line icon={icon} title={title} detail={detail}>
-        {tag && <span className="ma-badge">{tag}</span>}
-        <ChevronRight />
-      </Line>
-    </button>
-  )
-}
-function Group({ title, items }: { title: string; items: Link[] }) {
+function Group({ title, items }: { title: string; items: MenuItem[] }) {
   if (!items.length) return null
   return (
     <section className="mx-group">
       <h3>{title}</h3>
       <div className="ma-card">
         {items.map((item) => (
-          <Row key={item.title} {...item} />
+          <Row key={item.title} {...item} describeDetail />
         ))}
       </div>
     </section>
@@ -114,27 +97,6 @@ function Unavailable({ open }: View) {
   )
 }
 
-// Follow the gallery's simulated system appearance by default. Explicit choices
-// change only the handset, including its sheets and native controls.
-export function handsetStyle({ settings }: Session): CSSProperties {
-  const theme = settings.theme === 'Dark' ? 'dark' : settings.theme === 'Light' ? 'light' : undefined
-  const palette = theme ? Object.entries(tokens.base[theme]).map(([key, value]) => ['--' + key, value]) : []
-  const type = settings.enlarged
-    ? Object.entries(tokens.type).map(([key, t]) => [
-        '--studio-type-' + key,
-        t.weight +
-          ' ' +
-          (t.size / tokens.type.body.size) * 1.25 +
-          'rem/' +
-          t.lineHeight +
-          ' var(--' +
-          t.family +
-          ')',
-      ])
-    : []
-  return { ...Object.fromEntries([...palette, ...type]), colorScheme: theme }
-}
-
 function useExpired(deadline: number) {
   const [expired, setExpired] = useState(() => Date.now() >= deadline)
   useEffect(() => {
@@ -146,7 +108,7 @@ function useExpired(deadline: number) {
   }, [deadline])
   return expired
 }
-function watcherLink({ update, open }: View, watcher: SpaceReview['watcher']): Link {
+function watcherLink({ update, open }: View, watcher: SpaceReview['watcher']): MenuItem {
   const index = watcher === 'index'
   return {
     icon: index ? Layers3 : Radio,
@@ -161,7 +123,7 @@ function watcherLink({ update, open }: View, watcher: SpaceReview['watcher']): L
 function inbox(view: View) {
   const { session, review, space, origin, update, open, kinds, incident } = view
   const pending = pendingRequests(session, space, origin)
-  const entries: { key: string; group: InboxFilter; link: Link }[] = []
+  const entries: { key: string; group: InboxFilter; link: MenuItem }[] = []
   for (const kind of kinds) {
     const request = requestInfo(session, space, origin, kind)
     const receipt = review.requests[kind]
@@ -182,7 +144,7 @@ function inbox(view: View) {
           : unknown
             ? 'Check receipt · Reply lost'
             : receipt?.decision + ' · Decision recorded',
-        tag: live ? 'By 09:46' : undefined,
+        badge: live ? 'By 09:46' : undefined,
         run: () => {
           update({ request: kind })
           open('app-request', live ? 'Pending' : unknown ? 'Unknown outcome' : 'Receipt')
@@ -777,6 +739,7 @@ function Incidents(view: View) {
             <small>14:32 UTC · Frozen evidence</small>
           </div>
           <Row
+            describeDetail
             icon={Network}
             title="Trace 8fa21d"
             detail="Check access to both events"
@@ -981,7 +944,7 @@ function Status({ state, open, show, present, origin, review, incident, save, se
 function More({ state, open }: View) {
   const local = state === 'Local settings only',
     restricted = state === 'Restricted'
-  function link(icon: LucideIcon, title: string, page: AppPage): Link {
+  function link(icon: LucideIcon, title: string, page: AppPage): MenuItem {
     return { icon, title, run: () => open(page) }
   }
   return (
@@ -1121,7 +1084,7 @@ function Notifications(view: View) {
   }
   return (
     <>
-      <Heading label="This phone" title="Notifications">
+      <Heading label="Notifications" title="Activity alerts">
         {space} · Only on this server
       </Heading>
       <Toggle

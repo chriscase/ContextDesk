@@ -147,6 +147,7 @@ const workspaceStudies = {
     ],
   },
   'app-history': {
+    today: 'POST /v1/research · one invocation only',
     proposed: 'SP-4, SP-6 · approved summaries and ordered turns',
     states: ['Recent', 'None', 'Cached summary', 'Degraded turn', 'Withdrawn thread', ...signed],
   },
@@ -155,6 +156,7 @@ const workspaceStudies = {
     states: ['Current', 'Empty', 'Indexing', 'Partial', 'Stale', 'Disconnected', ...signed],
   },
   'app-source': {
+    today: 'POST /v1/search · unfiltered keyword search only',
     proposed: 'SP-7, SP-5 · source coverage and scoped search',
     states: ['Ready', 'Limited', 'Outdated', 'Failed check', 'Filter unavailable', ...signed],
   },
@@ -232,7 +234,7 @@ const activityStudies = {
     states: ['Fired', 'Never run', 'Quiet', 'Failed', 'Stale', 'Removed', 'Desktop guidance', ...signed],
   },
   'app-incidents': {
-    proposed: 'SP-13 · case access, frozen identity and visible excerpts',
+    proposed: 'SP-13, SP-12 · frozen case access and independent evidence checks',
     states: [
       'Frozen',
       'None',
@@ -244,7 +246,7 @@ const activityStudies = {
     ],
   },
   'app-trace': {
-    proposed: 'SP-12 · permitted redacted events, original times and link reasons',
+    proposed: 'SP-12, SP-13 · redacted events and link reasons, separate case permission for brief links',
     states: [
       'Shared trace',
       'No matches',
@@ -257,7 +259,7 @@ const activityStudies = {
     ],
   },
   'app-more': {
-    today: 'Local navigation',
+    today: 'Local navigation · ' + membership,
     proposed: 'SP-3 · grant-limited destinations',
     states: ['Full list', 'Restricted', 'Local settings only', ...signed],
   },
@@ -281,7 +283,7 @@ const activityStudies = {
   },
   'app-settings': {
     today: 'Local appearance and app version · GET /health for server version',
-    proposed: 'SP-3, SP-4 · lock policy and offline limits',
+    proposed: 'SP-1, SP-3, SP-4 · installation identity, lock policy and offline limits',
     states: [
       'System',
       'Dark',
@@ -361,6 +363,7 @@ export const studies = {
     ],
   },
   'app-sign-in': {
+    today: 'Bearer access stays on the host. No native exchange.',
     proposed: 'SP-1, SP-2, SP-3 · trusted confirmation and device grant',
     states: [
       'Invitation',

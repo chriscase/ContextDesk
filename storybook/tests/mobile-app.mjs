@@ -61,6 +61,51 @@ async function choose(state) {
   await dialog.waitFor({ state: 'hidden' })
 }
 
+// The chapter, exported plan, route specs and reviewer must describe the same work.
+const spec = await readFile('specs/mobile-app.md', 'utf8')
+const prerequisites = (text) => new Set(text.match(/SP-\d+/g))
+async function handoff(items) {
+  const readme = await readFile('README.md', 'utf8')
+  const index = readme.split('\n').find((line) => line.startsWith('| Mobile app |'))
+  assert.deepEqual(index.match(/app-[a-z-]+/g), routes)
+  const scope = await readFile('plan/mobile-app/SCOPE.md', 'utf8')
+  const ids = new Set([...scope.matchAll(/^\| \*\*(SP-\d+)\*\*/gm)].map(([, id]) => id))
+  const screens = JSON.parse(await readFile('references/screens.json', 'utf8'))
+  assert.deepEqual(
+    screens.filter((s) => s.chapter === 'Mobile app').map((s) => s.route),
+    routes,
+  )
+  assert.deepEqual(
+    [...spec.matchAll(/^## (app-[a-z-]+)$/gm)].map(([, id]) => id),
+    routes,
+  )
+  for (const { id, data } of items) {
+    assert.match(data.Today, /[\w-]+\/[\w./-]+\.(md|mjs|ts|tsx|rs|json)/, id)
+    assert.match(data.Change, /SP-\d+/, id)
+    for (const ref of prerequisites(data.Change + ' ' + data.Rollout)) assert.ok(ids.has(ref), id + ' ' + ref)
+  }
+  for (const id of routes) {
+    const section = spec.split('## ' + id + '\n')[1].split('\n## ')[0]
+    const stories = items.filter((item) => item.screens.includes(id)).map((item) => item.id)
+    assert.deepEqual(section.match(/E6-\d+/g), stories, id)
+    assert.match(
+      section,
+      /- \*\*Layout\*\* .+\n- \*\*Interaction\*\* .+\n- \*\*Production\*\* \*\*(Today|Proposed)/,
+      id,
+    )
+    for (const ref of prerequisites(section)) assert.ok(ids.has(ref), id + ' ' + ref)
+  }
+  console.log(
+    'Verified',
+    routes.length,
+    'Mobile app routes,',
+    items.length,
+    'E6 stories and',
+    ids.size,
+    'server prerequisites.',
+  )
+}
+
 async function entry() {
   // Exercise the actual single-file download, including chapter navigation.
   await page.goto(pathToFileURL('dist/index.html').href)
@@ -118,12 +163,120 @@ async function entry() {
     ids,
   )
   assert.deepEqual(new Set(items.flatMap(({ screens }) => screens)), new Set(routes))
+  await handoff(items)
   await page.locator('[data-id="E6-01"]').click()
+  const [story] = await Promise.all([page.waitForEvent('download'), button('Story .md', page).click()])
+  const markdown = await readFile(await story.path(), 'utf8')
+  assert.match(markdown, /Tracking issue: not created yet/)
+  assert.match(markdown, /#app-verify/)
   await page.locator('[data-target="app-verify"]').click()
   await screen('app-verify')
   assert.match(await panel.innerText(), /GET \/health/)
   assert.match(await panel.innerText(), /SP-1/)
   console.log('Verified offline file launch, Mobile app catalog, E6 links and complete JSON export.')
+}
+
+async function guidedReviews() {
+  await page.setViewportSize({ width: 320, height: 844 })
+  await page.goto(pathToFileURL('dist/index.html').href + '#catalog/Mobile%20app')
+  // A same-file hash change preserves the preceding study's grant. Start a fresh review.
+  await page.reload()
+  await button('Open Mobile app', page.getByRole('main')).click()
+  await screen('app-welcome')
+  await click('Stories')
+  await screen('catalog')
+  const bar = page.getByRole('navigation', { name: 'Storybook review' })
+  const jump = bar.getByRole('combobox', { name: 'Jump to screen' })
+  const next = button('Next screen', bar)
+  const inventory = await readFile('plan/mobile-app/SCREENS.md', 'utf8')
+  async function start(name) {
+    const row = inventory.split('\n').find((line) => line.startsWith('| ' + name + ' |'))
+    const steps = row.match(/app-[a-z-]+/g)
+    await button(name, page).press('Enter')
+    await screen(steps[0])
+    assert.deepEqual(
+      await jump.locator('option').evaluateAll((options) => options.map((o) => o.value)),
+      steps,
+    )
+    return steps
+  }
+
+  const steps = await start('Join and verify an answer')
+  await page.evaluate(() => {
+    const root = document.documentElement
+    root.style.fontSize = 2 * parseFloat(getComputedStyle(root).fontSize) + 'px'
+  })
+  const targets = await bar.locator('button,select').evaluateAll((controls) =>
+    controls.map((control) => {
+      const box = control.getBoundingClientRect()
+      return (
+        !!control.ariaLabel && box.width >= 44 && box.height >= 44 && box.x >= 0 && box.right <= innerWidth
+      )
+    }),
+  )
+  assert.equal(targets.length, 6)
+  assert.ok(targets.every(Boolean))
+  await next.press('Enter')
+  await screen(steps[1])
+  assert(await next.evaluate((el) => el === document.activeElement))
+  await page.keyboard.press('ArrowLeft')
+  await screen(steps[0])
+  for (const id of steps.slice(1)) {
+    await next.press('Enter')
+    await screen(id)
+    assert.equal(await jump.inputValue(), id)
+    if (id === 'app-verify') {
+      await choose('Fingerprint changed')
+      await visible('Server identity changed')
+      assert.equal(await button('Confirm server').count(), 0)
+      await choose('Match')
+    }
+  }
+  await button(/^Citation 2/).press('Enter')
+  await dialog.getByText('Developer onboarding.md', { exact: true }).waitFor()
+  // The gallery strip stays visible behind the sheet, with no keyboard or pointer access.
+  assert(await bar.evaluate((nav) => nav.inert))
+  await page.keyboard.press('ArrowLeft')
+  await screen('app-ask')
+  await page.keyboard.press('Escape')
+  await dialog.waitFor({ state: 'hidden' })
+  assert(!(await bar.evaluate((nav) => nav.inert)))
+  await page.waitForFunction(() => document.activeElement?.ariaLabel?.startsWith('Citation 2'))
+  await choose('Missing citation')
+  await visible('Evidence is missing')
+  await button('End review', bar).press('Enter')
+  await screen('catalog')
+
+  await start('Review a shared note once')
+  await next.press('Enter')
+  await screen('app-activity')
+  await click('Shared seat checklist')
+  await screen('app-request')
+  await cannotDecide()
+  await choose('Offline')
+  await cannotDecide()
+  await choose('Pending')
+  await reviewControl('Role', 'Admin')
+  await cannotDecide()
+  await reviewControl('Decision grant', 'shared')
+  await choose('Unknown outcome')
+  await cannotDecide()
+  await click('Check receipt')
+  await visible('DEMO-SH-23-01')
+  await visible('change has not been confirmed')
+  await click('Check outcome')
+  await visible('Publication confirmed')
+  await click('View memory')
+  await screen('app-memory')
+  await button(/^Shared seat checklist.*Saved workspace note/).click()
+  await screen('app-note')
+  await visible('Saved memory')
+  await button('End review', bar).press('Enter')
+  await screen('catalog')
+  assert.equal(new URL(page.url()).protocol, 'file:')
+  console.log(
+    'Verified both offline Mobile app tours, keyboard navigation, citation focus and shared note outcome.',
+  )
 }
 
 async function connect(manual) {
@@ -1102,6 +1255,12 @@ async function reviewStates() {
   let count = 0
   for (const id of routes) {
     await navigate(id)
+    const production = spec
+      .split('## ' + id + '\n')[1]
+      .split('\n## ')[0]
+      .split('- **Production** ')[1]
+    const calls = await panel.locator('.ma-methods').innerText()
+    assert.deepEqual(prerequisites(calls), prerequisites(production), id + ' reviewer calls')
     const states = await statePicker(panel).locator('option').allTextContents()
     assert.equal(new Set(states).size, states.length)
     for (const state of states) {
@@ -1178,6 +1337,16 @@ async function checkLayout(width) {
           return errors
         })
         assert.deepEqual(problems, [], [id, width, theme, scale].join(' '))
+        if (id === 'app-add-server' && scale === 2) {
+          await choose('HTTP refused')
+          const input = phone.getByLabel('HTTPS address')
+          assert.match(await input.getAttribute('aria-describedby'), /ma-address-error/)
+          await phone
+            .locator('#ma-address-error')
+            .getByText(/Plain HTTP/)
+            .waitFor()
+          assert(await input.evaluate((el) => el.scrollWidth <= el.clientWidth + 1))
+        }
       }
     }
   }
@@ -1190,6 +1359,7 @@ try {
   )
   await entry()
   await offlineActivityEntry()
+  await guidedReviews()
   await page.clock.install()
   for (const width of widths) {
     await page.setViewportSize({ width, height: 844 })

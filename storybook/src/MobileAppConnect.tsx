@@ -61,16 +61,18 @@ export function Heading({ label, title, children }: { label: string; title: stri
 }
 
 export function Message({
+  id,
   icon: Icon = Info,
   children,
   warn = false,
 }: {
+  id?: string
   icon?: LucideIcon
   children: ReactNode
   warn?: boolean
 }) {
   return (
-    <div role="status" className={warn ? 'ma-note ma-warn' : 'ma-note'}>
+    <div id={id} role="status" className={warn ? 'ma-note ma-warn' : 'ma-note'}>
       <Icon />
       <span>{children}</span>
     </div>
@@ -114,6 +116,39 @@ export function Line({
       </span>
       {children}
     </div>
+  )
+}
+
+export type MenuItem = {
+  icon: LucideIcon
+  title: string
+  detail?: string
+  run: () => void
+  badge?: string
+}
+
+// Workspace lists distinguish similar titles by including the detail in the
+// name. In the inbox the title identifies the event and the detail can change.
+export function Row({
+  icon,
+  title,
+  detail,
+  run,
+  badge,
+  describeDetail,
+}: MenuItem & { describeDetail?: boolean }) {
+  return (
+    <button
+      className="ma-menu mw-row"
+      aria-label={describeDetail ? title : undefined}
+      aria-description={describeDetail ? [detail, badge].filter(Boolean).join(' ') || undefined : undefined}
+      onClick={run}
+    >
+      <Line icon={icon} title={title} detail={detail}>
+        {badge && <span className="ma-badge">{badge}</span>}
+        <ChevronRight />
+      </Line>
+    </button>
   )
 }
 
@@ -226,7 +261,7 @@ function Welcome({ open, show, state, session, save }: ConnectProps) {
 
 const invalidAddresses: Partial<Record<Variant, string>> = {
   Malformed: 'desk.example.com',
-  'HTTP refused': 'http://desk.example.com',
+  'HTTP refused': 'http://desk.test',
   'Loopback refused': 'https://localhost',
 }
 
@@ -294,15 +329,21 @@ function AddServer({ session, state, save, open, show, cancel }: ConnectProps) {
               placeholder={nextHost}
               value={input}
               aria-invalid={!!error}
-              aria-describedby="ma-address-help"
+              aria-describedby={error ? 'ma-address-error ma-address-help' : 'ma-address-help'}
               onChange={(e) => {
                 setInput(e.target.value)
                 setError('')
               }}
             />
           </label>
-          <small id="ma-address-help">Use {nextHost} for this example.</small>
-          {error && <Message warn>{error}</Message>}
+          <small id="ma-address-help">
+            Use <Origin value={nextHost} /> for this example.
+          </small>
+          {error && (
+            <Message id="ma-address-error" warn>
+              {error}
+            </Message>
+          )}
           <button className="ma-primary" disabled={!input.trim()}>
             Check server
             <ArrowRight />
