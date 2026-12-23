@@ -280,10 +280,6 @@ jobs:
           kill "$hb" 2>/dev/null || true
           wait "$hb" 2>/dev/null || true
           exit "$rc"
-      # TEMPORARY measurement, removed before review.
-      - name: "TEMP measure build before dropping programs"
-        shell: bash
-        run: python scripts/ci_measure_tmp.py "$PWD/target" "$USERPROFILE/.cargo" --raw
       # Every program above was compiled and linked. No later job can reuse
       # them, so keep them out of the saved build.
       - name: drop test programs from the saved build
@@ -301,31 +297,6 @@ jobs:
           if-no-files-found: error
           overwrite: true
           retention-days: 14
-
-  # TEMPORARY: measures the saved build as main makes it. Removed before review.
-  rust-windows-measure-tmp:
-    name: TEMP measure saved build (main settings)
-    runs-on: windows-latest
-    timeout-minutes: 90
-    steps:
-      - uses: actions/checkout@v4
-      - uses: dtolnay/rust-toolchain@stable
-        with:
-          components: clippy
-      - uses: Swatinem/rust-cache@v2
-        id: rust-cache
-        with:
-          shared-key: windows-latest-workspace-tests-v2
-          cache-workspace-crates: true
-          save-if: false
-      - name: build if main's copy is gone
-        if: steps.rust-cache.outputs.cache-hit != 'true'
-        run: cargo test --workspace --no-run
-      - name: measure
-        shell: bash
-        run: |
-          echo "from main's saved copy: ${{ steps.rust-cache.outputs.cache-hit }}"
-          python scripts/ci_measure_tmp.py "$PWD/target" "$USERPROFILE/.cargo"
 
   # Windows preflight is restore-only and does not replace its four native shards.
   rust-windows:
