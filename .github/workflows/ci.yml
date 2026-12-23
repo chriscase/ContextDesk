@@ -465,19 +465,25 @@ jobs:
     runs-on: ubuntu-latest
     env:
       CD_SHARD_COUNT: ${{ needs.rust-shard-config.outputs.ubuntu_count }}
-    # Tests only, after the warmup job has compiled. 50 minutes is enough for
-    # the known 525s integration target plus `cd-core/lib` splits, and is
-    # below the ~86-96 minute hosted-runner-loss window from runs
-    # 31828397526 / 31835229724. A step timeout (below) leaves the runner
-    # alive so always() diagnostics can upload.
+      CD_SHARD_INDEX: ${{ matrix.shard }}
     timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
         shard: ${{ fromJSON(needs.rust-shard-config.outputs.ubuntu_matrix) }}
     steps:
+      - name: reserve time for shard results
+        run: echo "CD_SHARD_DEADLINE=$(( $(date +%s) + 53 * 60 ))" >> "$GITHUB_ENV"
       - uses: actions/checkout@v4
+        timeout-minutes: 5
       - uses: dtolnay/rust-toolchain@stable
+        timeout-minutes: 5
+      - name: shard plan (deterministic, exhaustive)
+        timeout-minutes: 2
+        run: |
+          mkdir -p ci-shards
+          sh scripts/ci_shard_plan.sh shard "$CD_SHARD_INDEX" --os ubuntu --shards "$CD_SHARD_COUNT" > ci-shards/assigned-units.txt
+          sh scripts/ci_shard_plan.sh verify --os ubuntu --shards "$CD_SHARD_COUNT"
       - name: Linux keyring deps
         # Keep mandatory dependency setup bounded so a mirror outage cannot
         # hide the actual shard result behind the job timeout.
@@ -486,11 +492,13 @@ jobs:
           sudo apt-get -o Acquire::Retries=2 -o Acquire::http::Timeout=20 -o Acquire::https::Timeout=20 update
           sudo apt-get -o Acquire::Retries=2 -o Acquire::http::Timeout=20 -o Acquire::https::Timeout=20 install -y libdbus-1-dev pkg-config
       - name: Free disk space (bundled DuckDB build is large, #358)
+        timeout-minutes: 3
         run: |
           sudo rm -rf /opt/hostedtoolcache/CodeQL /usr/local/lib/android /usr/share/dotnet /usr/local/.ghcup /opt/ghc
           df -h /
       - uses: Swatinem/rust-cache@v2
         id: rust-cache
+        timeout-minutes: 15
         with:
           shared-key: ubuntu-workspace-tests
           cache-workspace-crates: true
@@ -500,6 +508,7 @@ jobs:
           lookup-only: false
           save-if: false
       - name: record cache restore
+        timeout-minutes: 2
         run: |
           mkdir -p ci-shards
           # restore-dir keeps cache_state honest: lookup-only reports a hit
@@ -517,35 +526,121 @@ jobs:
             --restore-dir target \
             --fingerprint "$fp"
           echo "CD_CACHE_STATE=$(jq -r .cache_state ci-shards/cache-status.json)" >> "$GITHUB_ENV"
-      - name: shard plan (deterministic, exhaustive)
-        run: sh scripts/ci_shard_plan.sh verify --os ubuntu --shards "$CD_SHARD_COUNT"
+      - name: record shard checkpoint
+        timeout-minutes: 1
+        run: |
+          jq -Rn --argjson shard "$CD_SHARD_INDEX" --argjson shards "$CD_SHARD_COUNT" \
+            --arg cache "${CD_CACHE_STATE:-unknown}" \
+            '{shard: $shard, shards: $shards, cache_state: $cache,
+              units: [inputs | select(length > 0)], last_completed_command: null}' \
+            < ci-shards/assigned-units.txt > checkpoint.json
+      - name: upload shard checkpoint
+        # Keep the plan and cache evidence off-runner before starting Cargo.
+        uses: actions/upload-artifact@v4
+        timeout-minutes: 2
+        continue-on-error: true
+        with:
+          name: rust-ubuntu-shard-${{ matrix.shard }}-checkpoint
+          path: checkpoint.json
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 14
       - name: run shard ${{ matrix.shard }}
-        # Keep an explicit deadline below the step timeout. GNU timeout sends
-        # TERM to ci_run_shard.sh, which writes its in-flight snapshot, then
-        # leaves a grace window for the marker, diagnostics, and upload.
-        # The outer step timeout remains a final safety net; it is not raised.
+        id: run-shard
+        # Both the 45-minute run limit and the job-relative deadline leave
+        # time for TERM, result finalization, and the upload after slow setup.
         timeout-minutes: 50
         env:
           RUST_TEST_THREADS: "1"
           CARGO_BUILD_JOBS: "2"
         run: |
-          set +e
-          timeout --signal=TERM --kill-after=60s 45m \
-            stdbuf -oL -eL sh scripts/ci_run_shard.sh \
-              --shard "${{ matrix.shard }}" \
-              --shards "$CD_SHARD_COUNT" \
-              --out ci-shards
-          rc=$?
-          set -e
-          if [ "$rc" -eq 124 ] || [ "$rc" -eq 137 ]; then
+          remaining=$(( CD_SHARD_DEADLINE - $(date +%s) ))
+          budget=$(( remaining < 45 * 60 ? remaining : 45 * 60 ))
+          mark_timeout() {
             sh scripts/ci_mark_shard_timeout.sh \
               --dir ci-shards \
-              --shard "${{ matrix.shard }}" \
+              --shard "$CD_SHARD_INDEX" \
               --shards "$CD_SHARD_COUNT" \
-              --reason step-deadline
+              --reason "$1"
             exit 1
-          fi
+          }
+          if [ "$budget" -le 0 ]; then mark_timeout job-budget-before-tests; fi
+          rc=0
+          timeout --signal=TERM --kill-after=60s "${budget}s" \
+            stdbuf -oL -eL sh scripts/ci_run_shard.sh \
+              --shard "$CD_SHARD_INDEX" \
+              --shards "$CD_SHARD_COUNT" \
+              --out ci-shards || rc=$?
+          if [ "$rc" -eq 124 ] || [ "$rc" -eq 137 ]; then mark_timeout step-deadline; fi
           exit "$rc"
+      - name: finalize shard result
+        if: always()
+        timeout-minutes: 1
+        env:
+          JOB_STATUS: ${{ job.status }}
+          RUN_OUTCOME: ${{ steps.run-shard.outcome }}
+        run: |
+          dir="ci-shards/shard-$CD_SHARD_INDEX"
+          mkdir -p "$dir"
+          status="$dir/status.json"
+          plan=ci-shards/assigned-units.txt
+          [ -f "$plan" ] || plan=/dev/null
+          units=$(jq -Rsc 'split("\n") | map(select(length > 0))' "$plan")
+          existing=$(jq -ce 'objects' "$status" 2>/dev/null) || existing='{}'
+          progress="$dir/progress.jsonl"
+          [ -f "$progress" ] || progress=/dev/null
+          # A killed writer can leave a partial final line. Keep earlier records.
+          events=$(jq -Rc 'fromjson? | objects' "$progress" | jq -sc .)
+          last=$(jq -r 'map(select(.event == "finish")) | last | .unit // empty' <<< "$events")
+          last_command=
+          case "$last" in
+            build:*)
+              package=${last#build:}
+              # Use the same selector order and omit doc units, as the runner does.
+              flags=$(while IFS= read -r unit; do
+                case "$unit" in "$package/"*) sh scripts/ci_shard_plan.sh compile-args "$unit" ;; esac
+              done < "$plan" | cut -d ' ' -f 3- | sed '/^--doc$/d' | LC_ALL=C sort -u | paste -sd ' ' -)
+              last_command="cargo test -p $package $flags --no-run"
+              ;;
+            ?*) last_command="cargo test $(sh scripts/ci_shard_plan.sh args "$last")" ;;
+          esac
+          fallback=incomplete
+          if [ "$JOB_STATUS" = cancelled ] || [ "$RUN_OUTCOME" = cancelled ]; then
+            fallback=cancelled
+          elif [ -z "$RUN_OUTCOME" ] || [ "$RUN_OUTCOME" = skipped ]; then
+            fallback=not-started
+          fi
+          jq -n --argjson existing "$existing" --argjson events "$events" --argjson units "$units" \
+            --argjson shard "$CD_SHARD_INDEX" --argjson shards "$CD_SHARD_COUNT" \
+            --arg cache "${CD_CACHE_STATE:-unknown}" --arg fallback "$fallback" --arg command "$last_command" '
+            ($events | last) as $latest
+            | ($events | map(select(.event == "finish" and .phase == "test"))) as $finished
+            | if $existing.status == "pass" or $existing.status == "fail" then $existing
+              else $existing + {
+                shard: $shard, shards: $shards, units: $units, units_total: ($units | length),
+                status: (if $existing.status == "timeout" then "timeout" else $fallback end),
+                cache_state: $cache, seconds: ($existing.seconds // 0),
+                units_finished: ($finished | length),
+                tests_passed: ($finished | map(.tests_passed // 0) | add // 0),
+                tests_failed: ($finished | map(.tests_failed // 0) | add // 0),
+                tests_ignored: ($finished | map(.tests_ignored // 0) | add // 0),
+                failed_units: ($finished | map(select(.status == "fail" or .status == "timeout") | .unit)),
+                in_flight: (if $latest.event == "start" then $latest.unit
+                            elif $latest == null then $existing.in_flight else null end)
+              } end
+            | .last_completed_command = (if $command == "" then null else $command end)
+          ' > "$status.tmp"
+          mv "$status.tmp" "$status"
+      - name: upload shard results
+        if: always()
+        uses: actions/upload-artifact@v4
+        timeout-minutes: 3
+        with:
+          name: rust-ubuntu-shard-${{ matrix.shard }}
+          path: ci-shards/
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 14
       - name: shard diagnostic summary
         if: always()
         run: |
@@ -555,15 +650,6 @@ jobs:
             echo
           fi
           sh scripts/ci_run_shard.sh --summary ci-shards || true
-      - name: upload shard results
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: rust-ubuntu-shard-${{ matrix.shard }}
-          path: ci-shards/
-          if-no-files-found: error
-          overwrite: true
-          retention-days: 14
 
   rust-ubuntu-tests:
     name: rust tests (ubuntu aggregate)
