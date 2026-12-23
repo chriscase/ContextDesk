@@ -93,6 +93,44 @@ Desktop and browser views use 1440 × 900 CSS pixels. Phone views use 390 × 844
 | [Capture](../specs/mobile.md#capture) | [Dark](dark/capture.webp) | [Light](light/capture.webp) | [E5-09](../plan/05-mobile.md#e5-09-capture-and-review-a-note) |
 | [Assign a task](../specs/mobile.md#assign) | [Dark](dark/assign.webp) | [Light](light/assign.webp) | [E5-10](../plan/05-mobile.md#e5-10-delegate-a-bounded-task) |
 
+## Mobile app
+
+| Screen | Dark | Light | Stories |
+| --- | --- | --- | --- |
+| [Welcome](../specs/mobile-app.md#app-welcome) | [Dark](dark/app-welcome.webp) | [Light](light/app-welcome.webp) | [E6-01](../plan/06-mobile-app.md#e6-01-verify-the-intended-server) · [E6-03](../plan/06-mobile-app.md#e6-03-keep-browser-search-separate) |
+| [Add server](../specs/mobile-app.md#app-add-server) | [Dark](dark/app-add-server.webp) | [Light](light/app-add-server.webp) | [E6-01](../plan/06-mobile-app.md#e6-01-verify-the-intended-server) |
+| [Verify host](../specs/mobile-app.md#app-verify) | [Dark](dark/app-verify.webp) | [Light](light/app-verify.webp) | [E6-01](../plan/06-mobile-app.md#e6-01-verify-the-intended-server) · [E6-02](../plan/06-mobile-app.md#e6-02-exchange-one-invitation-for-limited-access) |
+| [Sign in](../specs/mobile-app.md#app-sign-in) | [Dark](dark/app-sign-in.webp) | [Light](light/app-sign-in.webp) | [E6-02](../plan/06-mobile-app.md#e6-02-exchange-one-invitation-for-limited-access) · [E6-05](../plan/06-mobile-app.md#e6-05-confirm-sign-out-and-recover-a-lost-device) |
+| [Browser search access](../specs/mobile-app.md#app-browser) | [Dark](dark/app-browser.webp) | [Light](light/app-browser.webp) | [E6-03](../plan/06-mobile-app.md#e6-03-keep-browser-search-separate) |
+| [Choose workspace](../specs/mobile-app.md#app-spaces) | [Dark](dark/app-spaces.webp) | [Light](light/app-spaces.webp) | [E6-02](../plan/06-mobile-app.md#e6-02-exchange-one-invitation-for-limited-access) · [E6-04](../plan/06-mobile-app.md#e6-04-select-the-right-account-and-workspace) |
+| [Servers and accounts](../specs/mobile-app.md#app-accounts) | [Dark](dark/app-accounts.webp) | [Light](light/app-accounts.webp) | [E6-04](../plan/06-mobile-app.md#e6-04-select-the-right-account-and-workspace) · [E6-05](../plan/06-mobile-app.md#e6-05-confirm-sign-out-and-recover-a-lost-device) |
+| [Devices](../specs/mobile-app.md#app-devices) | [Dark](dark/app-devices.webp) | [Light](light/app-devices.webp) | [E6-05](../plan/06-mobile-app.md#e6-05-confirm-sign-out-and-recover-a-lost-device) |
+| [Workspace access](../specs/mobile-app.md#app-access) | [Dark](dark/app-access.webp) | [Light](light/app-access.webp) | [E6-04](../plan/06-mobile-app.md#e6-04-select-the-right-account-and-workspace) |
+| [Sign out](../specs/mobile-app.md#app-sign-out) | [Dark](dark/app-sign-out.webp) | [Light](light/app-sign-out.webp) | [E6-05](../plan/06-mobile-app.md#e6-05-confirm-sign-out-and-recover-a-lost-device) |
+| [Home](../specs/mobile-app.md#app-home) | [Dark](dark/app-home.webp) | [Light](light/app-home.webp) | [E6-06](../plan/06-mobile-app.md#e6-06-resume-work-in-the-selected-workspace) |
+| [Search](../specs/mobile-app.md#app-search) | [Dark](dark/app-search.webp) | [Light](light/app-search.webp) | [E6-07](../plan/06-mobile-app.md#e6-07-find-a-passage-and-check-the-original) |
+| [Search results](../specs/mobile-app.md#app-results) | [Dark](dark/app-results.webp) | [Light](light/app-results.webp) | [E6-07](../plan/06-mobile-app.md#e6-07-find-a-passage-and-check-the-original) |
+| [Source passage](../specs/mobile-app.md#app-passage) | [Dark](dark/app-passage.webp) | [Light](light/app-passage.webp) | [E6-07](../plan/06-mobile-app.md#e6-07-find-a-passage-and-check-the-original) |
+| [Ask](../specs/mobile-app.md#app-ask) | [Dark](dark/app-ask.webp) | [Light](light/app-ask.webp) | [E6-08](../plan/06-mobile-app.md#e6-08-check-an-answer-against-numbered-evidence) |
+| [History](../specs/mobile-app.md#app-history) | [Dark](dark/app-history.webp) | [Light](light/app-history.webp) | [E6-08](../plan/06-mobile-app.md#e6-08-check-an-answer-against-numbered-evidence) |
+| [Sources](../specs/mobile-app.md#app-sources) | [Dark](dark/app-sources.webp) | [Light](light/app-sources.webp) | [E6-09](../plan/06-mobile-app.md#e6-09-understand-which-sources-and-skills-are-available) |
+| [Source details](../specs/mobile-app.md#app-source) | [Dark](dark/app-source.webp) | [Light](light/app-source.webp) | [E6-09](../plan/06-mobile-app.md#e6-09-understand-which-sources-and-skills-are-available) |
+| [Skills](../specs/mobile-app.md#app-skills) | [Dark](dark/app-skills.webp) | [Light](light/app-skills.webp) | [E6-09](../plan/06-mobile-app.md#e6-09-understand-which-sources-and-skills-are-available) |
+| [Memory](../specs/mobile-app.md#app-memory) | [Dark](dark/app-memory.webp) | [Light](light/app-memory.webp) | [E6-10](../plan/06-mobile-app.md#e6-10-review-drafts-before-making-memory-shared) |
+| [Review note](../specs/mobile-app.md#app-note) | [Dark](dark/app-note.webp) | [Light](light/app-note.webp) | [E6-10](../plan/06-mobile-app.md#e6-10-review-drafts-before-making-memory-shared) |
+| [Sync status](../specs/mobile-app.md#app-sync) | [Dark](dark/app-sync.webp) | [Light](light/app-sync.webp) | [E6-11](../plan/06-mobile-app.md#e6-11-account-for-every-completed-sync-page) |
+| [Activity](../specs/mobile-app.md#app-activity) | [Dark](dark/app-activity.webp) | [Light](light/app-activity.webp) | [E6-12](../plan/06-mobile-app.md#e6-12-read-one-workspace-inbox) |
+| [Permission request](../specs/mobile-app.md#app-request) | [Dark](dark/app-request.webp) | [Light](light/app-request.webp) | [E6-13](../plan/06-mobile-app.md#e6-13-confirm-a-single-eligible-change) |
+| [Watchers](../specs/mobile-app.md#app-watchers) | [Dark](dark/app-watchers.webp) | [Light](light/app-watchers.webp) | [E6-14](../plan/06-mobile-app.md#e6-14-follow-a-watcher-without-starting-it) |
+| [Watcher details](../specs/mobile-app.md#app-watcher) | [Dark](dark/app-watcher.webp) | [Light](light/app-watcher.webp) | [E6-14](../plan/06-mobile-app.md#e6-14-follow-a-watcher-without-starting-it) |
+| [Incident briefs](../specs/mobile-app.md#app-incidents) | [Dark](dark/app-incidents.webp) | [Light](light/app-incidents.webp) | [E6-15](../plan/06-mobile-app.md#e6-15-read-a-frozen-incident-and-check-its-evidence) |
+| [Trace evidence](../specs/mobile-app.md#app-trace) | [Dark](dark/app-trace.webp) | [Light](light/app-trace.webp) | [E6-15](../plan/06-mobile-app.md#e6-15-read-a-frozen-incident-and-check-its-evidence) |
+| [More](../specs/mobile-app.md#app-more) | [Dark](dark/app-more.webp) | [Light](light/app-more.webp) | [E6-16](../plan/06-mobile-app.md#e6-16-check-readiness-and-find-the-right-desktop-controls) |
+| [Server status](../specs/mobile-app.md#app-status) | [Dark](dark/app-status.webp) | [Light](light/app-status.webp) | [E6-16](../plan/06-mobile-app.md#e6-16-check-readiness-and-find-the-right-desktop-controls) |
+| [Notifications](../specs/mobile-app.md#app-notify) | [Dark](dark/app-notify.webp) | [Light](light/app-notify.webp) | [E6-12](../plan/06-mobile-app.md#e6-12-read-one-workspace-inbox) |
+| [App settings](../specs/mobile-app.md#app-settings) | [Dark](dark/app-settings.webp) | [Light](light/app-settings.webp) | [E6-17](../plan/06-mobile-app.md#e6-17-set-phone-preferences-and-clear-offline-summaries) |
+| [Offline cache](../specs/mobile-app.md#app-cache) | [Dark](dark/app-cache.webp) | [Light](light/app-cache.webp) | [E6-17](../plan/06-mobile-app.md#e6-17-set-phone-preferences-and-clear-offline-summaries) |
+
 ## Foundation
 
 | Screen | Dark | Light | Stories |

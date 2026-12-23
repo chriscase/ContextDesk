@@ -2,9 +2,9 @@
 
 **Start with one local question and one persistent agent.** A new user should be able to open ContextDesk without an account, ask how to request GitHub Copilot, inspect the source and choose whether to remember it. A GrokPtah user should be able to schedule a private daily brief without installing ContextDesk. Each workflow needs to remain useful if the other application is absent.
 
-The five GitHub epics track the work. Each linked story is an implementation proposal. The source survey covers [ContextDesk at 9c8ce82](https://github.com/chriscase/ContextDesk/tree/9c8ce8250fadd020123da1874cb7e9e46eb8e1be) and [GrokPtah at ab444e9](https://github.com/chriscase/GrokPtah/tree/ab444e960fd215aff654161fcf3a1168666cc07d). A story tagged **Extend** has relevant code to build on. **New** requires a missing capability. Neither tag indicates how much work is complete. Proposed acceptance tests describe the future products. The Storybook tests exercise synthetic examples.
+Five GitHub epics track the first 65 stories. The [Mobile app](06-mobile-app.md) adds 17 proposals for a ContextDesk-only client. Each linked story is an implementation proposal. The source survey covers [ContextDesk at 9c8ce82](https://github.com/chriscase/ContextDesk/tree/9c8ce8250fadd020123da1874cb7e9e46eb8e1be) and [GrokPtah at ab444e9](https://github.com/chriscase/GrokPtah/tree/ab444e960fd215aff654161fcf3a1168666cc07d). A story tagged **Extend** has relevant code to build on. **New** requires a missing capability. Neither tag indicates how much work is complete. Proposed acceptance tests describe the future products. The Storybook tests exercise synthetic examples.
 
-## Five epics
+## Six epics
 
 | Epic | Stories | Extend | New | Review question |
 | --- | ---: | ---: | ---: | --- |
@@ -13,9 +13,12 @@ The five GitHub epics track the work. Each linked story is an implementation pro
 | [E3 · Spaces, web and setup](03-spaces.md) | 15 | 8 | 7 | Can a user choose local, private or shared access and predict who sees each change? |
 | [E4 · GrokPtah](04-grokptah.md) | 15 | 13 | 2 | Can a long-running agent work within a budget, stop safely and explain what happened? |
 | [E5 · One mobile companion](05-mobile.md) | 12 | 5 | 7 | Can a phone connect to either host, verify an action and reconcile its receipt? |
-| **Total** | **65** | **46** | **19** | |
+| [E6 · Mobile app](06-mobile-app.md) | 17 | 12 | 5 | Can a member verify a server, trace a claim to an authorized passage and tell what a decision actually changed? |
+| **Total** | **82** | **58** | **24** | |
 
 Open the [Storybook](../README.md) at `#plan`. Select any row to get a shareable fragment such as `#plan/E4-12`. Filter by epic, change type or text. The screen links open real interactive studies. **Stories** in the review strip returns the related work, also addressable as `#plan/screen-builder`. Download a story as Markdown or export the complete graph as JSON. Downloads stay local.
+
+Use the **Mobile app** filter or open `#plan/E6-01` to start the [connection and workspace plan](mobile-app/SCREENS.md). The [JSON export](../src/Plan.tsx) retains five tracking groups. The E5 group includes E6 subgroup metadata and the 17 items with `epic` set to `E6`. Each story keeps its own ID and dependencies.
 
 ### GitHub tracking
 
@@ -24,6 +27,7 @@ Open the [Storybook](../README.md) at `#plan`. Select any row to get a shareable
 - [E3 · Hosted Spaces and setup](https://github.com/chriscase/ContextDesk/issues/1231)
 - [E4 · Agent operations and builder](https://github.com/chriscase/GrokPtah/issues/633)
 - [E5 · Mobile companion](https://github.com/chriscase/ContextDesk/issues/1232)
+- [E6 · Mobile app](06-mobile-app.md) has no tracking issue. See the [server prerequisites](mobile-app/SCOPE.md#5-server-prerequisites) before planning native work.
 
 Before scheduling work, match each story to the current issue tracker and release branch. Use the [closed sync epic](https://github.com/chriscase/ContextDesk/issues/287) for historical context. Reuse active work in [shared clients](https://github.com/chriscase/ContextDesk/issues/826), [GrokPtah agent platform](https://github.com/chriscase/GrokPtah/issues/301) and [GrokPtah desktop](https://github.com/chriscase/GrokPtah/issues/308). Story IDs are local planning references. No external issues are created by the gallery.
 
@@ -40,6 +44,8 @@ Build each stage behind a reversible switch. Follow the explicit prerequisites i
 | 5 · Optional handoff and phone reads | E4-15 integrates with E2-15. E5-01 through E5-08 can begin independently with sample adapters. For live reads require E3-05 through E3-08 on a ContextDesk host or E4-02 and E4-04 on a GrokPtah host, plus E5-02 and E5-03 on each paired host. | Pair only one product. Verify zero traffic to the other. A reviewed evidence transfer arrives as a proposal with source attribution. Disconnect and reconnect while following a run. |
 | 6 · Phone changes | E5-09 through E5-12. Require the host permission gate in E2-04 and E3-10 for note changes, or E4-06, E4-07 and E4-10 for agent actions. | Revoke a phone, replay a receipt, change the proposed command, expire a request and disconnect during confirmation. No stale action executes. A lost response can be reconciled by request ID. |
 
+The [Mobile app stories](06-mobile-app.md) have a separate rollout path. E6-03 can build on the existing single-operator browser gateway. Native reads require a verified installation, an owner invitation and scoped grants (SP-1 through SP-3). Check the prerequisites in each story before adding cached summaries, verified citations or one-time decisions. The companion keeps its own product grants.
+
 ## Decisions that protect existing installations
 
 - **Retain Tauri.** The desktop owns local files, native credentials and offline interaction. The browser uses authorized server operations. Share UI primitives and typed contracts where practical. Offer a desktop handoff for local-only capabilities. Keep the existing War Room a separate collaboration service with its own membership and case history.
@@ -53,4 +59,4 @@ Build each stage behind a reversible switch. Follow the explicit prerequisites i
 
 Start with the user outcome and source references. Verify current behavior, then turn each numbered criterion into an observable test. Record a baseline and changed screenshot, a failure case, the relevant host test and a short rollback exercise. Keep issuer identity, source permissions and side effects under host enforcement. A passing UI fixture alone cannot establish any of those properties.
 
-The five numbered Markdown files are the source for the interactive plan. Keep the ten existing fields on single lines, use registered screen fragments and refer to earlier dependencies by ID. The browser suite checks the exported graph for duplicate IDs, missing or forward dependencies, and orphan screens. The `Verify` field names proposed production tests.
+The six numbered Markdown files are the source for the interactive plan. Keep the ten existing fields on single lines, use registered screen fragments and refer to earlier dependencies by ID. The browser suite checks the exported graph for duplicate IDs, missing or forward dependencies, and orphan screens. The `Verify` field names proposed production tests.

@@ -19,6 +19,17 @@ import { Mark } from './ui'
 import type { Page, ScreenProps } from './model'
 import './styles/plan.css'
 
+// Keep the five tracking groups in the portable JSON. E6 has its own gallery
+// tab and story IDs, but shares Mobile's tracking group. Preserve both headers.
+function exportGroups() {
+  const { items, ...app } = epics.find((epic) => epic.id === 'E6')!
+  return epics.flatMap((epic) => {
+    if (epic.id === app.id) return []
+    if (epic.id !== 'E5') return [epic]
+    return [{ ...epic, subgroups: [app], items: [...epic.items, ...items] }]
+  })
+}
+
 function download(file: string, data: string, mime: string) {
   const anchor = document.createElement('a')
   anchor.download = file
@@ -202,7 +213,11 @@ export function Plan({ light, toggleTheme, open, go }: ScreenProps & Review) {
           <button
             className="btn"
             onClick={() =>
-              download('implementation-plan.json', JSON.stringify(epics, null, 2), 'application/json')
+              download(
+                'implementation-plan.json',
+                JSON.stringify(exportGroups(), null, 2),
+                'application/json',
+              )
             }
           >
             <Download />

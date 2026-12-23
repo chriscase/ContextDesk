@@ -27,7 +27,9 @@ try {
     }
     for (const screen of screens) {
       const { route, chapter } = screen
-      const size = chapter === 'Mobile' ? { width: 390, height: 844 } : { width: 1440, height: 900 }
+      const size = ['Mobile', 'Mobile app'].includes(chapter)
+        ? { width: 390, height: 844 }
+        : { width: 1440, height: 900 }
       await page.setViewportSize(size)
       await navigate(route)
       await page.locator('[data-theme="' + theme + '"]').waitFor()

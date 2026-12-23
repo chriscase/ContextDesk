@@ -520,6 +520,336 @@
     "light": "light/assign.webp"
   },
   {
+    "route": "app-welcome",
+    "title": "Welcome",
+    "chapter": "Mobile app",
+    "exercise": "Add a server or start a private browser search.",
+    "width": 390,
+    "height": 844,
+    "dark": "dark/app-welcome.webp",
+    "light": "light/app-welcome.webp"
+  },
+  {
+    "route": "app-add-server",
+    "title": "Add server",
+    "chapter": "Mobile app",
+    "exercise": "Scan a sample invitation or enter an HTTPS address.",
+    "width": 390,
+    "height": 844,
+    "dark": "dark/app-add-server.webp",
+    "light": "light/app-add-server.webp"
+  },
+  {
+    "route": "app-verify",
+    "title": "Verify host",
+    "chapter": "Mobile app",
+    "exercise": "Check the fingerprint and try a changed server identity.",
+    "width": 390,
+    "height": 844,
+    "dark": "dark/app-verify.webp",
+    "light": "light/app-verify.webp"
+  },
+  {
+    "route": "app-sign-in",
+    "title": "Sign in",
+    "chapter": "Mobile app",
+    "exercise": "Review the invitation and wait for approval on a trusted host.",
+    "width": 390,
+    "height": 844,
+    "dark": "dark/app-sign-in.webp",
+    "light": "light/app-sign-in.webp"
+  },
+  {
+    "route": "app-browser",
+    "title": "Browser search access",
+    "chapter": "Mobile app",
+    "exercise": "Try a one-use code and end the shared browser session.",
+    "width": 390,
+    "height": 844,
+    "dark": "dark/app-browser.webp",
+    "light": "light/app-browser.webp"
+  },
+  {
+    "route": "app-spaces",
+    "title": "Choose workspace",
+    "chapter": "Mobile app",
+    "exercise": "Compare roles and open the right workspace.",
+    "width": 390,
+    "height": 844,
+    "dark": "dark/app-spaces.webp",
+    "light": "light/app-spaces.webp"
+  },
+  {
+    "route": "app-accounts",
+    "title": "Servers and accounts",
+    "chapter": "Mobile app",
+    "exercise": "Switch between work and personal servers without carrying data across.",
+    "width": 390,
+    "height": 844,
+    "dark": "dark/app-accounts.webp",
+    "light": "light/app-accounts.webp"
+  },
+  {
+    "route": "app-devices",
+    "title": "Devices",
+    "chapter": "Mobile app",
+    "exercise": "Inspect a lost device and check the trusted desktop’s receipt.",
+    "width": 390,
+    "height": 844,
+    "dark": "dark/app-devices.webp",
+    "light": "light/app-devices.webp"
+  },
+  {
+    "route": "app-access",
+    "title": "Workspace access",
+    "chapter": "Mobile app",
+    "exercise": "Compare the member view with the permitted admin roster.",
+    "width": 390,
+    "height": 844,
+    "dark": "dark/app-access.webp",
+    "light": "light/app-access.webp"
+  },
+  {
+    "route": "app-sign-out",
+    "title": "Sign out",
+    "chapter": "Mobile app",
+    "exercise": "Remove one account and check whether the server confirmed sign-out.",
+    "width": 390,
+    "height": 844,
+    "dark": "dark/app-sign-out.webp",
+    "light": "light/app-sign-out.webp"
+  },
+  {
+    "route": "app-home",
+    "title": "Home",
+    "chapter": "Mobile app",
+    "exercise": "Resume recent work or check what is available offline.",
+    "width": 390,
+    "height": 844,
+    "dark": "dark/app-home.webp",
+    "light": "light/app-home.webp"
+  },
+  {
+    "route": "app-search",
+    "title": "Search",
+    "chapter": "Mobile app",
+    "exercise": "Compare two allowed indexes or filter a single workspace.",
+    "width": 390,
+    "height": 844,
+    "dark": "dark/app-search.webp",
+    "light": "light/app-search.webp"
+  },
+  {
+    "route": "app-results",
+    "title": "Search results",
+    "chapter": "Mobile app",
+    "exercise": "Check scores by workspace and open a matching passage.",
+    "width": 390,
+    "height": 844,
+    "dark": "dark/app-results.webp",
+    "light": "light/app-results.webp"
+  },
+  {
+    "route": "app-passage",
+    "title": "Source passage",
+    "chapter": "Mobile app",
+    "exercise": "Inspect a passage and test a withdrawn or changed source.",
+    "width": 390,
+    "height": 844,
+    "dark": "dark/app-passage.webp",
+    "light": "light/app-passage.webp"
+  },
+  {
+    "route": "app-ask",
+    "title": "Ask",
+    "chapter": "Mobile app",
+    "exercise": "Ask about Copilot, then open the second citation.",
+    "width": 390,
+    "height": 844,
+    "dark": "dark/app-ask.webp",
+    "light": "light/app-ask.webp"
+  },
+  {
+    "route": "app-history",
+    "title": "History",
+    "chapter": "Mobile app",
+    "exercise": "Reopen a scoped thread and check its ordered turns.",
+    "width": 390,
+    "height": 844,
+    "dark": "dark/app-history.webp",
+    "light": "light/app-history.webp"
+  },
+  {
+    "route": "app-sources",
+    "title": "Sources",
+    "chapter": "Mobile app",
+    "exercise": "Compare source freshness and incomplete indexing.",
+    "width": 390,
+    "height": 844,
+    "dark": "dark/app-sources.webp",
+    "light": "light/app-sources.webp"
+  },
+  {
+    "route": "app-source",
+    "title": "Source details",
+    "chapter": "Mobile app",
+    "exercise": "Inspect exclusions and search within the allowed source.",
+    "width": 390,
+    "height": 844,
+    "dark": "dark/app-source.webp",
+    "light": "light/app-source.webp"
+  },
+  {
+    "route": "app-skills",
+    "title": "Skills",
+    "chapter": "Mobile app",
+    "exercise": "Read an available playbook and inspect its version.",
+    "width": 390,
+    "height": 844,
+    "dark": "dark/app-skills.webp",
+    "light": "light/app-skills.webp"
+  },
+  {
+    "route": "app-memory",
+    "title": "Memory",
+    "chapter": "Mobile app",
+    "exercise": "Separate saved notes, proposals and device-only text.",
+    "width": 390,
+    "height": 844,
+    "dark": "dark/app-memory.webp",
+    "light": "light/app-memory.webp"
+  },
+  {
+    "route": "app-note",
+    "title": "Review note",
+    "chapter": "Mobile app",
+    "exercise": "Check the audience and compare member and permitted admin actions.",
+    "width": 390,
+    "height": 844,
+    "dark": "dark/app-note.webp",
+    "light": "light/app-note.webp"
+  },
+  {
+    "route": "app-sync",
+    "title": "Sync status",
+    "chapter": "Mobile app",
+    "exercise": "Check the last complete refresh and a superseded version.",
+    "width": 390,
+    "height": 844,
+    "dark": "dark/app-sync.webp",
+    "light": "light/app-sync.webp"
+  },
+  {
+    "route": "app-activity",
+    "title": "Activity",
+    "chapter": "Mobile app",
+    "exercise": "Check pending requests, then filter events and update your read position.",
+    "width": 390,
+    "height": 844,
+    "dark": "dark/app-activity.webp",
+    "light": "light/app-activity.webp"
+  },
+  {
+    "route": "app-request",
+    "title": "Permission request",
+    "chapter": "Mobile app",
+    "exercise": "Compare the exact change and expiry, then check a one-time decision.",
+    "width": 390,
+    "height": 844,
+    "dark": "dark/app-request.webp",
+    "light": "light/app-request.webp"
+  },
+  {
+    "route": "app-watchers",
+    "title": "Watchers",
+    "chapter": "Mobile app",
+    "exercise": "Inspect watcher results and a missing or disabled subscription.",
+    "width": 390,
+    "height": 844,
+    "dark": "dark/app-watchers.webp",
+    "light": "light/app-watchers.webp"
+  },
+  {
+    "route": "app-watcher",
+    "title": "Watcher details",
+    "chapter": "Mobile app",
+    "exercise": "Compare the latest check with the last firing. Refresh without running.",
+    "width": 390,
+    "height": 844,
+    "dark": "dark/app-watcher.webp",
+    "light": "light/app-watcher.webp"
+  },
+  {
+    "route": "app-incidents",
+    "title": "Incident briefs",
+    "chapter": "Mobile app",
+    "exercise": "Inspect a frozen case and try a snapshot mismatch before switching.",
+    "width": 390,
+    "height": 844,
+    "dark": "dark/app-incidents.webp",
+    "light": "light/app-incidents.webp"
+  },
+  {
+    "route": "app-trace",
+    "title": "Trace evidence",
+    "chapter": "Mobile app",
+    "exercise": "Compare two records and decide what the 377 ms interval establishes.",
+    "width": 390,
+    "height": 844,
+    "dark": "dark/app-trace.webp",
+    "light": "light/app-trace.webp"
+  },
+  {
+    "route": "app-more",
+    "title": "More",
+    "chapter": "Mobile app",
+    "exercise": "Check which workspace, account and device settings are available.",
+    "width": 390,
+    "height": 844,
+    "dark": "dark/app-more.webp",
+    "light": "light/app-more.webp"
+  },
+  {
+    "route": "app-status",
+    "title": "Server status",
+    "chapter": "Mobile app",
+    "exercise": "Separate connectivity from provider, source and import readiness.",
+    "width": 390,
+    "height": 844,
+    "dark": "dark/app-status.webp",
+    "light": "light/app-status.webp"
+  },
+  {
+    "route": "app-notify",
+    "title": "Notifications",
+    "chapter": "Mobile app",
+    "exercise": "Choose a workspace preference and preview an alert before unlocking.",
+    "width": 390,
+    "height": 844,
+    "dark": "dark/app-notify.webp",
+    "light": "light/app-notify.webp"
+  },
+  {
+    "route": "app-settings",
+    "title": "App settings",
+    "chapter": "Mobile app",
+    "exercise": "Preview appearance, lock the phone and inspect the app and server versions.",
+    "width": 390,
+    "height": 844,
+    "dark": "dark/app-settings.webp",
+    "light": "light/app-settings.webp"
+  },
+  {
+    "route": "app-cache",
+    "title": "Offline cache",
+    "chapter": "Mobile app",
+    "exercise": "Enable a time-limited summary, inspect its deadline and clear it.",
+    "width": 390,
+    "height": 844,
+    "dark": "dark/app-cache.webp",
+    "light": "light/app-cache.webp"
+  },
+  {
     "route": "foundations",
     "title": "Design language",
     "chapter": "Foundation",

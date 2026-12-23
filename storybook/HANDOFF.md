@@ -9,6 +9,7 @@ Use the [screen index](references/README.md) to find a visual target. It links t
 | Setup, private and shared Spaces | [First launch](specs/contextdesk.md#setup) · [Space selection](specs/contextdesk.md#spaces) · [Browser](specs/contextdesk.md#web) | [E3 · #1231](https://github.com/chriscase/ContextDesk/issues/1231) · [Stories](plan/03-spaces.md) |
 | Independent agent workspace | [Command Center](specs/grokptah.md#command) · [Builder](specs/grokptah.md#builder) | [E4 · GrokPtah #633](https://github.com/chriscase/GrokPtah/issues/633) · [Stories](plan/04-grokptah.md) |
 | Mobile companion | [Phone home](specs/mobile.md#mobile) · [Pairing](specs/mobile.md#pair) · [Decisions](specs/mobile.md#approval) | [E5 · #1232](https://github.com/chriscase/ContextDesk/issues/1232) · [Stories](plan/05-mobile.md) |
+| Mobile app | [Verify host](specs/mobile-app.md#app-verify) · [Cited answer](specs/mobile-app.md#app-ask) · [Decision](specs/mobile-app.md#app-request) · [All 33 screens](references/README.md#mobile-app) | [E6 · 17 stories](plan/06-mobile-app.md) · [Server prerequisites](plan/mobile-app/SCOPE.md#5-server-prerequisites) · [Review paths](plan/mobile-app/SCREENS.md#guided-reviews) · No tracking issue |
 
 ## From a story to a patch
 

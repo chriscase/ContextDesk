@@ -9,7 +9,7 @@ const read = (file) => readFileSync(resolve(root, file), 'utf8')
 const screens = JSON.parse(read('references/screens.json'))
 const chapters = new Set(screens.map(({ chapter }) => chapter))
 const seen = new Set()
-const epics = ['01-foundations', '02-contextdesk', '03-spaces', '04-grokptah', '05-mobile']
+const epics = ['01-foundations', '02-contextdesk', '03-spaces', '04-grokptah', '05-mobile', '06-mobile-app']
 const items = []
 for (const epic of epics) {
   const file = 'plan/' + epic + '.md'
@@ -27,7 +27,13 @@ for (const epic of epics) {
   }
 }
 const specFor = (chapter) =>
-  chapter === 'GrokPtah' ? 'grokptah' : chapter === 'Mobile' ? 'mobile' : 'contextdesk'
+  chapter === 'GrokPtah'
+    ? 'grokptah'
+    : chapter === 'Mobile'
+      ? 'mobile'
+      : chapter === 'Mobile app'
+        ? 'mobile-app'
+        : 'contextdesk'
 const lines = [
   '# Design references',
   '',
@@ -42,7 +48,13 @@ for (const chapter of chapters) {
   const spec = specFor(chapter)
   const doc = read('specs/' + spec + '.md')
   for (const { route, title, dark, light, width, height } of screens.filter((s) => s.chapter === chapter)) {
-    assert.match(route, /^[a-z]+$/)
+    if (chapter === 'Mobile app') {
+      assert.match(route, /^app-[a-z]+(?:-[a-z]+)*$/)
+      assert.ok(route.length <= 16, 'Mobile app route too long ' + route)
+      assert.deepEqual([width, height], [390, 844])
+    } else {
+      assert.match(route, /^[a-z]+$/)
+    }
     assert.ok(!seen.has(route), 'Duplicate ' + route)
     seen.add(route)
     assert.ok(doc.split('\n').includes('## ' + route), 'Missing spec for ' + route)

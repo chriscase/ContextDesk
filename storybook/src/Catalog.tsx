@@ -20,6 +20,7 @@ import {
   Radio,
   Search,
   Smartphone,
+  TabletSmartphone,
   Sun,
   X,
 } from 'lucide-react'
@@ -28,6 +29,7 @@ import type { Page, ScreenProps } from './model'
 import { chapters, pages, stories } from './stories'
 import { PtahMark } from './PtahMark'
 import { Mark } from './ui'
+import { guideTarget, mobileAppStyle } from './mobileAppStyle'
 import './styles/catalog.css'
 
 const thumbnails = import.meta.glob('./previews/*.webp', {
@@ -36,13 +38,46 @@ const thumbnails = import.meta.glob('./previews/*.webp', {
   import: 'default',
 }) as Record<string, string>
 const chaptersWithAll = ['All screens', ...chapters]
-const icons = [Grid2X2, Compass, Database, Layers3, Activity, Radio, Bot, Smartphone, Palette]
-const tours: { name: string; steps: Page[] }[] = [
+const icons = [
+  Grid2X2,
+  Compass,
+  Database,
+  Layers3,
+  Activity,
+  Radio,
+  Bot,
+  Smartphone,
+  TabletSmartphone,
+  Palette,
+]
+type Tour = { name: string; steps: Page[] }
+const tours: Tour[] = [
   { name: 'Build your first agent', steps: ['command', 'builder', 'agents', 'routines'] },
   { name: 'Connect your spaces', steps: ['setup', 'server', 'join', 'spaces', 'scope', 'sync', 'web'] },
   { name: 'From question to memory', steps: ['home', 'ask', 'memory', 'archive'] },
   { name: 'Investigate a timeout', steps: ['import', 'logs', 'map', 'war', 'review', 'build'] },
   { name: 'Review a remote run', steps: ['service', 'pair', 'mobile', 'assign', 'watch', 'approval', 'run'] },
+]
+const mobileTours: Tour[] = [
+  {
+    name: 'Join and verify an answer',
+    steps: [
+      'app-welcome',
+      'app-add-server',
+      'app-verify',
+      'app-sign-in',
+      'app-spaces',
+      'app-home',
+      'app-search',
+      'app-results',
+      'app-passage',
+      'app-ask',
+    ],
+  },
+  {
+    name: 'Review a shared note once',
+    steps: ['app-home', 'app-activity', 'app-request', 'app-memory', 'app-note'],
+  },
 ]
 type CatalogProps = {
   light: boolean
@@ -56,7 +91,10 @@ type CatalogProps = {
 
 export function Catalog({ light, toggleTheme, open, chapter, setChapter, query, setQuery }: CatalogProps) {
   const ptah = chapter === 'GrokPtah'
-  const launch = () => open(ptah ? 'command' : 'home', [])
+  const mobile = chapter === 'Mobile app'
+  const reviews = mobile ? [...mobileTours, ...tours] : [...tours, ...mobileTours]
+  const launch = () => open(ptah ? 'command' : mobile ? 'app-welcome' : 'home', [])
+  const launchLabel = ptah ? 'Open GrokPtah' : mobile ? 'Open Mobile app' : 'Open workspace'
   const input = useRef<HTMLInputElement>(null)
   const section = (title: string) =>
     pages.filter((id) => title === 'All screens' || stories[id].chapter === title)
@@ -100,6 +138,7 @@ export function Catalog({ light, toggleTheme, open, chapter, setChapter, query, 
             return (
               <button
                 key={name}
+                style={name === 'Mobile app' ? guideTarget : undefined}
                 onClick={() => select(name)}
                 aria-current={chapter === name ? 'page' : undefined}
               >
@@ -112,16 +151,20 @@ export function Catalog({ light, toggleTheme, open, chapter, setChapter, query, 
         </nav>
         <div className="sb-guides">
           <p className="eyebrow">Guided reviews</p>
-          {tours.map(({ name, steps }) => (
-            <button key={name} onClick={() => open(steps[0], steps)}>
+          {reviews.map(({ name, steps }) => (
+            <button
+              key={name}
+              style={steps[0].startsWith('app-') ? guideTarget : undefined}
+              onClick={() => open(steps[0], steps)}
+            >
               <Play size={14} />
               {name}
             </button>
           ))}
         </div>
-        <button className="btn sb-open" onClick={launch}>
+        <button className="btn sb-open" style={mobile ? guideTarget : undefined} onClick={launch}>
           <ArrowLeft />
-          {ptah ? 'Open GrokPtah' : 'Open workspace'}
+          {launchLabel}
         </button>
       </aside>
       <main>
@@ -138,8 +181,8 @@ export function Catalog({ light, toggleTheme, open, chapter, setChapter, query, 
               <ListTodo />
               Implementation plan
             </button>
-            <button className="btn primary" onClick={launch}>
-              {ptah ? 'Open GrokPtah' : 'Open workspace'} <ArrowUpRight />
+            <button className="btn primary" style={mobile ? guideTarget : undefined} onClick={launch}>
+              {launchLabel} <ArrowUpRight />
             </button>
           </div>
         </header>
@@ -203,13 +246,14 @@ export function Catalog({ light, toggleTheme, open, chapter, setChapter, query, 
 }
 
 export function ReviewBar({ page, go, tour, close }: ScreenProps & { tour: Page[]; close: () => void }) {
+  const mobileApp = stories[page].chapter === 'Mobile app'
   const index = tour.indexOf(page)
   const move = (step: number) => go(tour[index + step] ?? 'catalog')
   useEffect(() => {
     const arrow = (e: KeyboardEvent) => {
       if (
         !(e.target instanceof HTMLElement) ||
-        e.target.closest('input,textarea,select,dialog,[contenteditable]') ||
+        e.target.closest('input,textarea,select,dialog,[contenteditable],.ma-stage [role="dialog"]') ||
         e.altKey ||
         e.ctrlKey ||
         e.metaKey
@@ -222,8 +266,12 @@ export function ReviewBar({ page, go, tour, close }: ScreenProps & { tour: Page[
     return () => window.removeEventListener('keydown', arrow)
   })
   return (
-    <nav className="sb-review between" aria-label="Storybook review">
-      <button onClick={() => go('catalog')}>
+    <nav
+      className={mobileApp ? 'sb-review between ma-review-bar' : 'sb-review between'}
+      style={mobileApp ? mobileAppStyle : undefined}
+      aria-label="Storybook review"
+    >
+      <button aria-label={mobileApp ? 'Storybook' : undefined} onClick={() => go('catalog')}>
         <BookOpen size={17} />
         <span>Storybook</span>
       </button>
@@ -241,7 +289,11 @@ export function ReviewBar({ page, go, tour, close }: ScreenProps & { tour: Page[
           </select>
           <ChevronsUpDown size={13} />
         </label>
-        <button className="icon-btn" onClick={() => move(1)} aria-label="Next screen">
+        <button
+          className="icon-btn"
+          onClick={() => move(1)}
+          aria-label={mobileApp && index === tour.length - 1 ? 'End review' : 'Next screen'}
+        >
           {index === tour.length - 1 ? <X /> : <ChevronRight size={18} />}
         </button>
       </div>

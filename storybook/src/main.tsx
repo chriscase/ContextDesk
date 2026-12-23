@@ -27,6 +27,7 @@ import { Team } from './Team'
 import { Incident } from './Incident'
 import { Agents, useApproval } from './Agents'
 import { Mobile } from './Mobile'
+import { MobileApp } from './MobileApp'
 import { Catalog, ReviewBar } from './Catalog'
 
 const screens: Record<
@@ -83,6 +84,39 @@ const screens: Record<
   answer: Mobile,
   alert: Mobile,
   watch: Mobile,
+  'app-welcome': MobileApp,
+  'app-add-server': MobileApp,
+  'app-verify': MobileApp,
+  'app-sign-in': MobileApp,
+  'app-browser': MobileApp,
+  'app-spaces': MobileApp,
+  'app-accounts': MobileApp,
+  'app-devices': MobileApp,
+  'app-access': MobileApp,
+  'app-sign-out': MobileApp,
+  'app-home': MobileApp,
+  'app-search': MobileApp,
+  'app-results': MobileApp,
+  'app-passage': MobileApp,
+  'app-ask': MobileApp,
+  'app-history': MobileApp,
+  'app-sources': MobileApp,
+  'app-source': MobileApp,
+  'app-skills': MobileApp,
+  'app-memory': MobileApp,
+  'app-note': MobileApp,
+  'app-sync': MobileApp,
+  'app-activity': MobileApp,
+  'app-request': MobileApp,
+  'app-watchers': MobileApp,
+  'app-watcher': MobileApp,
+  'app-incidents': MobileApp,
+  'app-trace': MobileApp,
+  'app-more': MobileApp,
+  'app-status': MobileApp,
+  'app-notify': MobileApp,
+  'app-settings': MobileApp,
+  'app-cache': MobileApp,
   approval: Mobile,
 }
 
@@ -184,7 +218,8 @@ function App() {
         <PtahShell {...screenProps} {...theme}>
           {screen}
         </PtahShell>
-      ) : stories[page].chapter === 'Mobile' || ['setup', 'server', 'join', 'foundations'].includes(page) ? (
+      ) : ['Mobile', 'Mobile app'].includes(stories[page].chapter) ||
+        ['setup', 'server', 'join', 'foundations'].includes(page) ? (
         screen
       ) : (
         <Shell
