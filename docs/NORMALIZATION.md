@@ -305,7 +305,14 @@ confidence. Unmapped source tokens do not acquire a guessed canonical number.
 The optional additive v1 attribute `contextdesk.severity_evidence` preserves
 `severityNumber`, `severityText`, `sourceSeverity`, `severityInferred` and
 `provenance`. Existing v1 consumers can continue using the compact `severity`
-object. `legacy_normalized`, `absent`, `invalid` and `ambiguous` project to v1 `absent`.
-Ambiguous source observations are retained only in the attribute, without a
-high-confidence claim or a guessed canonical number. Invalid typed
-stored evidence fails export rather than being repaired from private originals.
+object. For `legacy_normalized`, `absent`, `invalid`, `ambiguous` and
+`source_conflict`, the compact severity has provenance `absent` and low
+confidence. It carries neither a raw value nor a canonical number.
+
+For example, OTel number `17` means error and conflicts with `Info`. Only
+`contextdesk.severity_evidence` retains the declared severity values as
+structured evidence, with `sourceSeverity` set to the integer `17`,
+`severityText` set to `Info`, `provenance` set to `source_conflict` and
+`severityInferred` set to `false`. Ambiguous observations also stay in the
+attribute when available. Invalid stored evidence fails export. The exporter
+never reconstructs severity from retained originals.

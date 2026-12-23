@@ -339,7 +339,14 @@ with the validated stored number, original text, JSON-typed source scalar,
 inference flag and provenance. This preserves distinctions which v1's compact
 severity projection cannot express, including legacy-normalized and ambiguous
 source evidence. It does not add a v1 severity provenance enum or change reader
-version requirements. Legacy/absent/invalid/ambiguous evidence has no raw or canonical
-severity in the projection. Ambiguous source observation and its exact
-`ambiguous` state remain in the attribute without an interpretation claim. Export never reparses
-canonical/original text to reconstruct these fields.
+version requirements.
+
+For `legacy_normalized`, `absent`, `invalid`, `ambiguous` and `source_conflict`,
+the compact `severity` object has `provenance: "absent"` and
+`confidence: "low"`. It omits `raw` and `canonical`. Only the attribute
+retains any declared severity values from ambiguous or conflicting evidence
+and the exact stored provenance. For `source_conflict`, `severityNumber` is
+`null` and `severityInferred` is `false`. The primary scalar keeps its JSON
+type in `sourceSeverity`. A retained text label keeps its original spelling
+in `severityText`. Export never reparses the original record to reconstruct
+these fields.

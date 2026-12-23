@@ -59,6 +59,11 @@ impl LogSeverityEvidence {
             "source_declared" | "schema_mapped" => {
                 self.source_severity.is_some() && !self.severity_inferred
             }
+            "source_conflict" => {
+                self.source_severity.is_some()
+                    && self.severity_number.is_none()
+                    && !self.severity_inferred
+            }
             "ambiguous" => {
                 !self.severity_inferred
                     && self.severity_number.is_none()

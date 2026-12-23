@@ -93,3 +93,77 @@ fn typed_severity_survives_ingest_package_import_reopen_and_level_filters() {
         source_bytes
     );
 }
+
+#[test]
+fn pre_evidence_event_does_not_invent_a_source_from_its_stored_level() {
+    let event: cd_core::log_analysis::LogEvent = serde_json::from_value(json!({
+        "seq": 0, "ts": 0, "level": "error", "template_id": 1, "params": [],
+        "message": "synthetic legacy event", "source": "fixture.jsonl"
+    }))
+    .expect("deserialize old row");
+    assert_eq!(event.level, "error");
+    assert_eq!(event.severity.provenance, "legacy_normalized");
+    assert_eq!(event.severity, Default::default());
+}
+
+#[test]
+fn conflicts_survive_package_reopen_and_filter_like_absent_severity() {
+    let temp = tempfile::tempdir().expect("fixture directory");
+    let source = temp.path().join("conflicts.jsonl");
+    let rows = [
+        json!({"time":1700000000000_i64,"severityNumber":17,"severityText":"Info","message":"a"}),
+        json!({"time":1700000001000_i64,"level":"WARN","lvl":"Error","message":"b"}),
+        json!({"time":1700000002000_i64,"severityNumber":9,"level":"ERROR","message":"c"}),
+        json!({"time":1700000003000_i64,"message":"no severity"}),
+        json!({"time":1700000004000_i64,"level":"ERROR","severity":"error","message":"fatal error"}),
+        json!({"time":1700000005000_i64,"level":"WARN","severity":"warning","message":"fatal error"}),
+        json!({"time":1700000006000_i64,"severityNumber":0,"level":"ERROR","message":"fatal error"}),
+    ];
+    let lines = rows.map(|row| row.to_string()).join("\n");
+    std::fs::write(&source, format!("{lines}\n")).expect("write source");
+    let cache = temp.path().join("source-cache");
+    let report = ingest_path(&cache, &source, "conflicts", None, "none").expect("ingest");
+    let corpus = LogCorpus::open(&cache, &report.corpus_id).expect("open corpus");
+    let before = events(&corpus, vec![]);
+    assert_eq!(before.len(), 7);
+    let expected = [
+        (json!(17), "Info"),
+        (json!("WARN"), "Error"),
+        (json!(9), "ERROR"),
+    ];
+    for (event, (primary, text)) in before.iter().zip(expected) {
+        assert_eq!(event.severity.provenance, "source_conflict");
+        assert_eq!(event.severity.source_severity, Some(primary));
+        assert_eq!(event.severity.severity_text.as_deref(), Some(text));
+        assert_eq!(event.severity.severity_number, None);
+        assert!(!event.severity.severity_inferred);
+    }
+    assert_eq!(before[3].severity.provenance, "absent");
+    for event in &before[4..] {
+        assert_eq!(event.level, "unknown");
+        assert_eq!(event.severity.provenance, "ambiguous");
+        assert_eq!(event.severity.severity_number, None);
+        assert_eq!(event.severity.source_severity, None);
+        assert_eq!(event.severity.severity_text, None);
+        assert!(!event.severity.severity_inferred);
+        assert!(event.severity.is_valid());
+    }
+    drop(corpus);
+
+    let package = temp.path().join("conflicts.cdlog.zip");
+    export_corpus_zip(&cache, &report.corpus_id, &package).expect("export");
+    let destination = temp.path().join("import-cache");
+    let imported = import_corpus_zip_path(&destination, &package).expect("import");
+    let open = || LogCorpus::open(&destination, &imported.corpus_id).expect("open import");
+    drop(open());
+    let reopened = open();
+    let known = vec!["info".into(), "warn".into(), "error".into(), "fatal".into()];
+    assert!(events(&reopened, known).is_empty());
+    let unknown = events(&reopened, vec!["unknown".into()]);
+    assert_eq!(unknown.len(), before.len());
+    for (prior, after) in before.iter().zip(unknown) {
+        assert_eq!(after.seq, prior.seq);
+        assert_eq!(after.level, "unknown");
+        assert_eq!(after.severity, prior.severity);
+    }
+}
