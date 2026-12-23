@@ -2,7 +2,7 @@
 //! generic `level` field. Scale references: OTel logs data model, MongoDB log
 //! message schema, Pino default levels, and Microsoft's Winmeta event levels.
 
-use super::severity::{declared, missing};
+use super::severity::{declared, missing, text_level};
 use super::LogSeverityEvidence;
 use serde_json::{Map, Value};
 
@@ -24,7 +24,7 @@ fn text(value: &Value) -> Evidence {
     let Some(s) = value.as_str() else {
         return declared(value, "unknown", None, "ambiguous");
     };
-    super::severity::text_level(s)
+    text_level(s)
 }
 
 // Keep the schema-primary scalar (OTel number, or the first alias in key
@@ -47,23 +47,59 @@ fn conflict(primary: &Value, other: &Value) -> Evidence {
     }
 }
 
-fn alias<'a>(
-    obj: &'a Map<String, Value>,
-    keys: &[&str],
-) -> Result<Option<&'a Value>, (&'a Value, &'a Value)> {
-    let mut values = keys.iter().filter_map(|key| obj.get(*key));
-    let Some(primary) = values.next() else {
-        return Ok(None);
-    };
-    match values.find(|&other| other != primary) {
-        Some(other) => Err((primary, other)),
-        None => Ok(Some(primary)),
+fn same_band(left: Option<u8>, right: Option<u8>) -> bool {
+    left.zip(right).is_some_and(|(a, b)| band(a) == band(b))
+}
+
+fn text_number(value: &Value) -> Option<u8> {
+    value
+        .as_str()
+        .and_then(|label| text_level(label).1.severity_number)
+}
+
+fn otel_number(value: &Value) -> Option<u8> {
+    value.as_u64().filter(|n| *n <= 24).map(|n| n as u8)
+}
+
+// Raw equality still permits a direct declaration. Distinct aliases that
+// agree in band stay unclassified, unless another declaration disagrees.
+struct Aliases<'a> {
+    fields: &'a Map<String, Value>,
+    has_distinct_aliases: bool,
+}
+
+impl<'a> Aliases<'a> {
+    fn read(
+        &mut self,
+        keys: &[&str],
+        number: impl Fn(&Value) -> Option<u8>,
+    ) -> Result<Option<&'a Value>, (&'a Value, &'a Value)> {
+        let mut values = keys.iter().filter_map(|key| self.fields.get(*key));
+        let Some(mut primary) = values.next() else {
+            return Ok(None);
+        };
+        for other in values {
+            if other == primary {
+                continue;
+            }
+            match (number(primary), number(other)) {
+                // Only OTel number aliases can map to zero. Compare a
+                // specified number, when present, against any text.
+                (Some(0), Some(_)) => primary = other,
+                (Some(_), Some(0)) => {}
+                (left, right) if same_band(left, right) => {}
+                _ => return Err((primary, other)),
+            }
+            // Keep comparing: a later alias or a different schema can still disagree.
+            self.has_distinct_aliases = true;
+        }
+        Ok(Some(primary))
     }
 }
 
-fn otel(obj: &Map<String, Value>) -> Option<Evidence> {
-    let label = alias(obj, &["severityText", "severity_text"]);
-    let number = match alias(obj, &["severityNumber", "severity_number"]) {
+fn otel(aliases: &mut Aliases<'_>) -> Option<Evidence> {
+    let label = aliases.read(&["severityText", "severity_text"], text_number);
+    let number = match aliases.read(&["severityNumber", "severity_number"], otel_number) {
         Ok(n) => n,
         Err((primary, other)) => {
             let label = label.unwrap_or_else(|(first, _)| Some(first));
@@ -82,7 +118,7 @@ fn otel(obj: &Map<String, Value>) -> Option<Evidence> {
     let Some(number) = number else {
         return label.map(text);
     };
-    let Some(n) = number.as_u64().filter(|n| *n <= 24).map(|n| n as u8) else {
+    let Some(n) = otel_number(number) else {
         return Some(missing("invalid"));
     };
     let mut result = declared(number, band(n), Some(n), "schema_mapped");
@@ -160,7 +196,7 @@ fn mongo(obj: &Map<String, Value>) -> Option<Evidence> {
 // Distinct schemas keep their old no-band result even if they agree.
 // Only disagreement is a conflict. An explicit schema wins the scalar
 // slot over a generic field; two OTel fields stay together if both exist.
-fn cross_schema(primary: Evidence, other: Evidence) -> Evidence {
+fn cross_schema(primary: Evidence, other: Evidence, primary_is_otel: bool) -> Evidence {
     let (_, first) = primary;
     let (_, second) = other;
     if first.provenance == "source_conflict" {
@@ -169,11 +205,17 @@ fn cross_schema(primary: Evidence, other: Evidence) -> Evidence {
     let (Some(a), Some(b)) = (&first.source_severity, &second.source_severity) else {
         return missing("invalid");
     };
-    let same_band = first
-        .severity_number
-        .zip(second.severity_number)
-        .is_some_and(|(left, right)| band(left) == band(right));
-    if second.provenance != "source_conflict" && (a == b || same_band) {
+    // OTel zero is unspecified. Explicit text can still disagree with
+    // another schema, but it never replaces the stored number.
+    let agrees = if primary_is_otel && first.severity_number == Some(0) {
+        first.severity_text.as_deref().is_none_or(|label| {
+            b.as_str() == Some(label)
+                || same_band(text_level(label).1.severity_number, second.severity_number)
+        })
+    } else {
+        same_band(first.severity_number, second.severity_number)
+    };
+    if second.provenance != "source_conflict" && (a == b || agrees) {
         return missing("ambiguous");
     }
     let mut result = conflict(a, b);
@@ -187,58 +229,70 @@ fn cross_schema(primary: Evidence, other: Evidence) -> Evidence {
 
 /// Extract source evidence only when field structure establishes its scale.
 pub(super) fn json_evidence(obj: &Map<String, Value>) -> Option<Evidence> {
-    let mut specialized = [otel(obj), windows(obj), mongo(obj)].into_iter().flatten();
-    if let Some(first) = specialized.next() {
-        if let Some(other) = specialized.next() {
-            return Some(cross_schema(first, other));
-        }
-        if let Some(pg) = obj.get("error_severity") {
-            return Some(cross_schema(first, text(pg)));
-        }
-        return Some(match generic(obj) {
-            Some(other) => cross_schema(first, other),
-            None => first,
-        });
-    }
+    let mut aliases = Aliases {
+        fields: obj,
+        has_distinct_aliases: false,
+    };
+    let otel = otel(&mut aliases);
+    let primary_is_otel = otel.is_some();
+    let mut specialized = [otel, windows(obj), mongo(obj)].into_iter().flatten();
     // Documented PostgreSQL jsonlog field has authority over a generic alias.
-    obj.get("error_severity").map(text).or_else(|| generic(obj))
+    let mut secondary = || {
+        obj.get("error_severity")
+            .map(text)
+            .or_else(|| generic(&mut aliases))
+    };
+    let result = if let Some(first) = specialized.next() {
+        if let Some(other) = specialized.next().or_else(secondary) {
+            return Some(cross_schema(first, other, primary_is_otel));
+        }
+        first
+    } else {
+        secondary()?
+    };
+    // Do not erase a conflict or an invalid declaration.
+    if aliases.has_distinct_aliases && result.1.severity_number.is_some() {
+        return Some(missing("ambiguous"));
+    }
+    Some(result)
 }
 
-fn generic(obj: &Map<String, Value>) -> Option<Evidence> {
-    let value = match alias(obj, &["level", "severity", "lvl"]) {
+fn generic(aliases: &mut Aliases<'_>) -> Option<Evidence> {
+    let obj = aliases.fields;
+    let value = match aliases.read(&["level", "severity", "lvl"], |v| {
+        text_number(v).or_else(|| pino_number(obj, v))
+    }) {
         Ok(v) => v?,
         Err((primary, other)) => return Some(conflict(primary, other)),
     };
     if value.is_string() {
         return Some(text(value));
     }
+    if let Some(n) = pino_number(obj, value) {
+        return Some(declared(value, band(n), Some(n), "schema_mapped"));
+    }
+    Some(declared(value, "unknown", None, "ambiguous"))
+}
+
+fn pino_number(obj: &Map<String, Value>, value: &Value) -> Option<u8> {
+    let n = value.as_u64()?;
     let pino = obj.get("pid").and_then(Value::as_u64).is_some()
         && obj.get("hostname").and_then(Value::as_str).is_some()
         && obj.get("time").is_some_and(Value::is_number)
         && obj.get("msg").and_then(Value::as_str).is_some()
         && obj.get("level") == Some(value);
-    if pino {
-        let n = match value.as_u64() {
-            Some(10) => Some(1),
-            Some(20) => Some(5),
-            Some(30) => Some(9),
-            Some(40) => Some(13),
-            Some(50) => Some(17),
-            Some(60) => Some(21),
-            _ => None,
-        };
-        return Some(declared(
-            value,
-            band(n.unwrap_or(0)),
-            n,
-            if n.is_some() {
-                "schema_mapped"
-            } else {
-                "ambiguous"
-            },
-        ));
+    if !pino {
+        return None;
     }
-    Some(declared(value, "unknown", None, "ambiguous"))
+    match n {
+        10 => Some(1),
+        20 => Some(5),
+        30 => Some(9),
+        40 => Some(13),
+        50 => Some(17),
+        60 => Some(21),
+        _ => None,
+    }
 }
 
 #[cfg(test)]
@@ -281,9 +335,65 @@ mod tests {
             assert_eq!(evidence(v).0, "unknown");
         }
     }
+
+    #[test]
+    fn agreeing_aliases_stay_unknown_without_claiming_a_conflict() {
+        for input in [
+            json!({"level":"ERROR","severity":"error"}),
+            json!({"level":"WARN","severity":"warning"}),
+            json!({"severity":"Warn","lvl":"WARNING"}),
+            json!({"level":"ERROR","severity":"error","lvl":"Err"}),
+            json!({"severityNumber":17,"level":"ERROR","severity":"Err"}),
+            json!({"level":"INFO","severity":"NOTICE"}),
+            json!({"severityText":"WARN","severity_text":"warning"}),
+            json!({"severityNumber":17,"severity_number":18}),
+            json!({"severityNumber":17,"severityText":"ERROR","severity_text":"Err"}),
+            json!({"level":50,"pid":1,"hostname":"fixture","time":1,"msg":"test","severity":"error"}),
+        ] {
+            assert_eq!(evidence(input.clone()), missing("ambiguous"), "{input}");
+        }
+    }
+
+    #[test]
+    fn unspecified_otel_number_cannot_contradict_a_level() {
+        for input in [
+            json!({"severityNumber":0,"level":"ERROR"}),
+            json!({"severity_number":0,"severity":"warning"}),
+            json!({"severityNumber":0,"severityText":"ERR","level":"error"}),
+            json!({"severityNumber":0,"severityText":"custom","level":"custom"}),
+            json!({"severityNumber":0,"severity_number":17}),
+            json!({"severityNumber":17,"severity_number":0}),
+        ] {
+            assert_eq!(evidence(input.clone()), missing("ambiguous"), "{input}");
+        }
+        // One OTel schema still retains its exact zero and text.
+        let (level, ev) = evidence(json!({"severityNumber":0,"severityText":"Error"}));
+        assert_eq!(level, "unknown");
+        assert_eq!(ev.provenance, "schema_mapped");
+        assert_eq!(ev.severity_number, Some(0));
+        assert_eq!(ev.source_severity, Some(json!(0)));
+        assert_eq!(ev.severity_text.as_deref(), Some("Error"));
+        assert!(!ev.severity_inferred);
+    }
+
     #[test]
     fn conflicts_keep_primary_scalar_and_declared_text_without_a_band() {
         for (input, primary, label) in [
+            (
+                json!({"level":"ERROR","severity":"error","lvl":"Info"}),
+                json!("ERROR"),
+                Some("Info"),
+            ),
+            (
+                json!({"severityNumber":0,"severityText":"INFO","level":"ERROR"}),
+                json!(0),
+                Some("INFO"),
+            ),
+            (
+                json!({"severityNumber":17,"severityText":"INFO","severity_text":"info"}),
+                json!(17),
+                Some("INFO"),
+            ),
             (
                 json!({"severityNumber":17,"severityText":"InFo"}),
                 json!(17),
@@ -295,6 +405,21 @@ mod tests {
                 Some("INFO"),
             ),
             (json!({"level":50,"lvl":"Trace"}), json!(50), Some("Trace")),
+            (
+                json!({"level":0,"severity":"ERROR"}),
+                json!(0),
+                Some("ERROR"),
+            ),
+            (
+                json!({"winlog":{"provider_name":"fixture","event_id":1,"level":0},"level":"INFO"}),
+                json!(0),
+                Some("INFO"),
+            ),
+            (
+                json!({"severityNumber":0,"severity_number":17,"severityText":"Info"}),
+                json!(17),
+                Some("Info"),
+            ),
             (
                 json!({"winlog":{"provider_name":"fixture","event_id":1,"level":2},"level":"Warn"}),
                 json!(2),
@@ -331,6 +456,7 @@ mod tests {
     fn conflicts_enforce_bounds_and_do_not_change_agreement() {
         for input in [
             json!({"level":"ERROR","severity":"bad=value"}),
+            json!({"level":"ERROR","severity":" error"}),
             json!({"level":9_007_199_254_740_992_i64,"lvl":"WARN"}),
             json!({"level":{"payload":1},"severity":"INFO"}),
         ] {

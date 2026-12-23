@@ -115,6 +115,9 @@ fn conflicts_survive_package_reopen_and_filter_like_absent_severity() {
         json!({"time":1700000001000_i64,"level":"WARN","lvl":"Error","message":"b"}),
         json!({"time":1700000002000_i64,"severityNumber":9,"level":"ERROR","message":"c"}),
         json!({"time":1700000003000_i64,"message":"no severity"}),
+        json!({"time":1700000004000_i64,"level":"ERROR","severity":"error","message":"fatal error"}),
+        json!({"time":1700000005000_i64,"level":"WARN","severity":"warning","message":"fatal error"}),
+        json!({"time":1700000006000_i64,"severityNumber":0,"level":"ERROR","message":"fatal error"}),
     ];
     let lines = rows.map(|row| row.to_string()).join("\n");
     std::fs::write(&source, format!("{lines}\n")).expect("write source");
@@ -122,7 +125,7 @@ fn conflicts_survive_package_reopen_and_filter_like_absent_severity() {
     let report = ingest_path(&cache, &source, "conflicts", None, "none").expect("ingest");
     let corpus = LogCorpus::open(&cache, &report.corpus_id).expect("open corpus");
     let before = events(&corpus, vec![]);
-    assert_eq!(before.len(), 4);
+    assert_eq!(before.len(), 7);
     let expected = [
         (json!(17), "Info"),
         (json!("WARN"), "Error"),
@@ -136,6 +139,15 @@ fn conflicts_survive_package_reopen_and_filter_like_absent_severity() {
         assert!(!event.severity.severity_inferred);
     }
     assert_eq!(before[3].severity.provenance, "absent");
+    for event in &before[4..] {
+        assert_eq!(event.level, "unknown");
+        assert_eq!(event.severity.provenance, "ambiguous");
+        assert_eq!(event.severity.severity_number, None);
+        assert_eq!(event.severity.source_severity, None);
+        assert_eq!(event.severity.severity_text, None);
+        assert!(!event.severity.severity_inferred);
+        assert!(event.severity.is_valid());
+    }
     drop(corpus);
 
     let package = temp.path().join("conflicts.cdlog.zip");
@@ -145,7 +157,7 @@ fn conflicts_survive_package_reopen_and_filter_like_absent_severity() {
     let open = || LogCorpus::open(&destination, &imported.corpus_id).expect("open import");
     drop(open());
     let reopened = open();
-    let known = vec!["info".into(), "warn".into(), "error".into()];
+    let known = vec!["info".into(), "warn".into(), "error".into(), "fatal".into()];
     assert!(events(&reopened, known).is_empty());
     let unknown = events(&reopened, vec!["unknown".into()]);
     assert_eq!(unknown.len(), before.len());
