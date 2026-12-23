@@ -171,14 +171,17 @@ jobs:
           name: collab-e2e-war-room-acceptance
           path: collab/e2e/test-results/war-room-acceptance
           if-no-files-found: ignore
+          retention-days: 14
+      # Only a failed run needs its report: nothing downloads it later.
       - uses: actions/upload-artifact@v4
-        if: always()
+        if: failure()
         with:
           name: collab-e2e-playwright
           path: |
             collab/e2e/playwright-report
             collab/e2e/test-results
           if-no-files-found: ignore
+          retention-days: 3
 
   # The default browser job intentionally stays provider-free. This distinct
   # lane exercises the same UI through the test bridge so a hosted run proves
@@ -208,14 +211,16 @@ jobs:
         env:
           COLLAB_E2E_BRIDGE: "1"
         run: npm run test -w @cd-collab/e2e -- specs/10-bridge-comparison.spec.ts
+      # Only a failed run needs its report: nothing downloads it later.
       - uses: actions/upload-artifact@v4
-        if: always()
+        if: failure()
         with:
           name: collab-e2e-bridge-playwright
           path: |
             collab/e2e/playwright-report
             collab/e2e/test-results
           if-no-files-found: ignore
+          retention-days: 3
 
   # A clean three-lane run is the easy case. This lane drives the same UI
   # through a bridge fixture that reports one completed, one partial, and one
@@ -246,11 +251,13 @@ jobs:
         env:
           COLLAB_E2E_BRIDGE: degraded
         run: npm run test -w @cd-collab/e2e -- specs/21-war-room-lanes-and-deployment.spec.ts
+      # Only a failed run needs its report: nothing downloads it later.
       - uses: actions/upload-artifact@v4
-        if: always()
+        if: failure()
         with:
           name: collab-e2e-degraded-lanes
           path: |
             collab/e2e/playwright-report
             collab/e2e/test-results
           if-no-files-found: ignore
+          retention-days: 3
