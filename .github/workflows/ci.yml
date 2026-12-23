@@ -204,6 +204,11 @@ jobs:
     name: rust cache probe (windows-latest)
     runs-on: windows-latest
     timeout-minutes: 10
+    env:
+      # Must match in all four Windows jobs: rust-cache hashes CARGO_* into the
+      # key, so a mismatch fails the warm-cache check. See
+      # docs/testing/MACOS_WINDOWS_CI_LANES.md ("What the saved builds hold").
+      CARGO_PROFILE_DEV_DEBUG: "0"
     outputs:
       cache-hit: ${{ steps.rust-cache.outputs.cache-hit }}
     steps:
@@ -223,6 +228,11 @@ jobs:
     if: needs.rust-windows-cache-probe.outputs.cache-hit != 'true'
     runs-on: windows-latest
     timeout-minutes: 60
+    env:
+      # Must match in all four Windows jobs: rust-cache hashes CARGO_* into the
+      # key, so a mismatch fails the warm-cache check. See
+      # docs/testing/MACOS_WINDOWS_CI_LANES.md ("What the saved builds hold").
+      CARGO_PROFILE_DEV_DEBUG: "0"
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
@@ -270,6 +280,11 @@ jobs:
           kill "$hb" 2>/dev/null || true
           wait "$hb" 2>/dev/null || true
           exit "$rc"
+      # Every program above was compiled and linked. No later job can reuse
+      # them, so keep them out of the saved build.
+      - name: drop test programs from the saved build
+        shell: bash
+        run: sh scripts/ci_drop_saved_programs.sh target
       - name: require compiled DuckDB artifacts
         shell: bash
         run: sh scripts/ci_record_cache.sh --assert-dir target
@@ -292,6 +307,11 @@ jobs:
     if: always()
     runs-on: windows-latest
     timeout-minutes: 30
+    env:
+      # Must match in all four Windows jobs: rust-cache hashes CARGO_* into the
+      # key, so a mismatch fails the warm-cache check. See
+      # docs/testing/MACOS_WINDOWS_CI_LANES.md ("What the saved builds hold").
+      CARGO_PROFILE_DEV_DEBUG: "0"
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
@@ -355,6 +375,11 @@ jobs:
     if: needs.ci-path-filter.outputs.run_ubuntu == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 75
+    env:
+      # Must match in rust-ubuntu and rust-ubuntu-shard: rust-cache hashes
+      # CARGO_* into the key, so a mismatch leaves every shard cold. See
+      # docs/testing/MACOS_WINDOWS_CI_LANES.md ("What the saved builds hold").
+      CARGO_PROFILE_DEV_DEBUG: "0"
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
@@ -445,6 +470,12 @@ jobs:
         run: cargo build -p cd-core --examples
       - name: server smoke
         run: cargo run -p cd-server -- --print-branding
+      # Everything above was compiled, linked and checked. No shard can reuse
+      # the linked programs, so keep them out of the saved build.
+      - name: drop test programs from the saved build
+        run: |
+          sh scripts/ci_drop_saved_programs.sh target
+          sh scripts/ci_record_cache.sh --assert-dir target
       - name: upload cache status
         if: always()
         uses: actions/upload-artifact@v4
@@ -465,6 +496,10 @@ jobs:
     runs-on: ubuntu-latest
     env:
       CD_SHARD_COUNT: ${{ needs.rust-shard-config.outputs.ubuntu_count }}
+      # Must match in rust-ubuntu and rust-ubuntu-shard: rust-cache hashes
+      # CARGO_* into the key, so a mismatch leaves every shard cold. See
+      # docs/testing/MACOS_WINDOWS_CI_LANES.md ("What the saved builds hold").
+      CARGO_PROFILE_DEV_DEBUG: "0"
     # Tests only, after the warmup job has compiled. 50 minutes is enough for
     # the known 525s integration target plus `cd-core/lib` splits, and is
     # below the ~86-96 minute hosted-runner-loss window from runs
@@ -656,6 +691,10 @@ jobs:
     runs-on: windows-latest
     env:
       CD_SHARD_COUNT: ${{ needs.rust-shard-config.outputs.windows_count }}
+      # Must match in all four Windows jobs: rust-cache hashes CARGO_* into the
+      # key, so a mismatch fails the warm-cache check. See
+      # docs/testing/MACOS_WINDOWS_CI_LANES.md ("What the saved builds hold").
+      CARGO_PROFILE_DEV_DEBUG: "0"
     timeout-minutes: 60
     strategy:
       fail-fast: false
