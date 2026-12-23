@@ -42,4 +42,9 @@ f1=$(awk -F= '$1 == "fingerprint" { print $2 }' "$TMP/flag1")
 f2=$(awk -F= '$1 == "fingerprint" { print $2 }' "$TMP/flag2")
 [ "$f1" != "$f2" ] || fail "RUSTFLAGS must be part of the fingerprint"
 
+# So is the debug-info setting that the Windows jobs build with.
+CARGO_PROFILE_DEV_DEBUG=0 sh "$FP" --os windows-latest >"$TMP/debug0"
+d0=$(awk -F= '$1 == "fingerprint" { print $2 }' "$TMP/debug0")
+[ "$d0" != "$w_fp" ] || fail "CARGO_PROFILE_DEV_DEBUG must be part of the fingerprint"
+
 echo "ci_cache_fingerprint_test: OK"
