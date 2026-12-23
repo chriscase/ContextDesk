@@ -470,9 +470,6 @@ jobs:
         run: cargo build -p cd-core --examples
       - name: server smoke
         run: cargo run -p cd-server -- --print-branding
-      # TEMPORARY measurement, removed before review.
-      - name: TEMP measure build before dropping programs
-        run: python3 scripts/ci_measure_tmp.py "$PWD/target" "$HOME/.cargo" --raw
       # Everything above was compiled, linked and checked. No shard can reuse
       # the linked programs, so keep them out of the saved build.
       - name: drop test programs from the saved build
@@ -488,27 +485,6 @@ jobs:
           if-no-files-found: error
           overwrite: true
           retention-days: 14
-
-  # TEMPORARY: measures the saved build as main makes it. Removed before review.
-  rust-ubuntu-measure-tmp:
-    name: TEMP measure saved Ubuntu build (main settings)
-    runs-on: ubuntu-latest
-    timeout-minutes: 90
-    steps:
-      - uses: actions/checkout@v4
-      - uses: dtolnay/rust-toolchain@stable
-        with:
-          components: clippy
-      - run: sudo apt-get update && sudo apt-get install -y libdbus-1-dev pkg-config
-      - run: sudo rm -rf /opt/hostedtoolcache/CodeQL /usr/local/lib/android /usr/share/dotnet /usr/local/.ghcup /opt/ghc
-      # The same builds, in the same order, as the job that saves the cache.
-      - run: |
-          cargo clippy --workspace --all-targets -- -D warnings || true
-          cargo test --workspace --no-run
-          cargo build -p cd-core --examples
-          cargo run -p cd-server -- --print-branding
-          df -h .
-      - run: python3 scripts/ci_measure_tmp.py "$PWD/target" "$HOME/.cargo"
 
   rust-ubuntu-shard:
     name: rust tests (ubuntu shard ${{ matrix.shard }})

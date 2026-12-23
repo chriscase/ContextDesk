@@ -158,40 +158,48 @@ Cache-key boundaries:
 | runner OS + arch | rust-cache prefix | no |
 | `Cargo.lock`, rustc, rust-toolchain, `.cargo/config.toml` | rust-cache environment hash | no — rustc/target triple differ |
 | `RUSTFLAGS` (`-D warnings`) | rust-cache default `RUST` env prefix (already matches `RUSTFLAGS`; do not set `env-vars: RUSTFLAGS`) | same flag, different OS keys |
-| `CARGO_PROFILE_DEV_DEBUG` (`0`, Windows jobs only) | rust-cache default `CARGO` env prefix | no — set only on Windows |
+| `CARGO_PROFILE_DEV_DEBUG` (`0`, Windows and Ubuntu jobs) | rust-cache default `CARGO` env prefix | same value, different OS keys |
 | lock digest + rustc + `RUSTFLAGS` + debug setting + shared-key | `scripts/ci_cache_fingerprint.sh` (status JSON only) | recorded, not a second store key |
 
-## What the saved build holds
+## What the saved builds hold
 
-By December 2026 the saved Windows build had grown to 8.5 GB, close to GitHub's
-default 10 GB limit for the whole repository. Measured on a Windows runner in
-run [`51250104463`](https://github.com/chriscase/ContextDesk/actions/runs/51250104463)
+By December 2026 the saved builds had outgrown GitHub's default 10 GB limit for
+the whole repository: 8.5 GB for Windows and 11.4 GB for Ubuntu. They pushed
+each other out, which left later jobs cold. Both were measured on hosted
+runners, Windows in run
+[`51250104463`](https://github.com/chriscase/ContextDesk/actions/runs/51250104463)
+and Ubuntu in run
+[`51284691233`](https://github.com/chriscase/ContextDesk/actions/runs/51284691233)
 (sizes after compression, rounded):
 
-| Contents | Size | Reused by a later job? |
-| --- | ---: | --- |
-| Debug information (`.pdb`) for our own programs | 5.7 GB | no |
-| Our own test programs (`.exe`) | 2.0 GB | no |
-| Compiled dependencies, DuckDB and our libraries | 0.8 GB | partly |
+| Contents | Windows | Ubuntu | Reused by a later job? |
+| --- | ---: | ---: | --- |
+| Debug information in or beside our own programs | 5.7 GB | 8.0 GB | no |
+| Our own programs, mostly tests | 2.0 GB | 1.8 GB | no |
+| Compiled dependencies, DuckDB and our libraries | 0.8 GB | 1.5 GB | partly |
 
 `cargo test --workspace --no-run` links about 170 programs, and nearly every
-one contains its own copy of DuckDB plus its own debug file. The shards compile
-one package at a time (`cargo test -p`), which gives Cargo different unit
-hashes, so they never ran a saved program. Two settings keep the build small:
+one contains its own copy of DuckDB and its own debug information. The shards
+compile one package at a time (`cargo test -p`), which gives Cargo different
+unit hashes, so they never ran a saved program. Two settings keep both builds
+small:
 
-- **No debug info.** All four Windows jobs set `CARGO_PROFILE_DEV_DEBUG: "0"`.
-  The value must match in all of them because rust-cache hashes it into the
-  key; a mismatch fails the warm-cache check. Debug assertions and overflow
-  checks stay on, and a failing test still prints its file and line. A Windows
+- **No debug info.** The four Windows jobs and the two Ubuntu jobs that share a
+  saved build set `CARGO_PROFILE_DEV_DEBUG: "0"`. The value must match within
+  each OS because rust-cache hashes it into the key. Debug assertions and
+  overflow checks stay on, and a failing test still prints its file and line. A
   backtrace would no longer show line numbers. Release builds use other
   workflows and are not affected.
-- **No test programs.** `scripts/ci_drop_saved_programs.sh` removes them after
-  the whole workspace has compiled and linked, just before the save.
+- **No linked programs.** `scripts/ci_drop_saved_programs.sh` removes them just
+  before the save, after the whole workspace has compiled and linked. On Ubuntu
+  that is also after clippy, the examples and the server smoke test.
 
-The saved build is now 0.67 GB. Turning debug info off also lets later jobs
-reuse the saved DuckDB C++ library. Before, Cargo built DuckDB's own build
-dependencies with debug info in `-p` builds and without it in the workspace
-build. That changed DuckDB's hash, so each shard compiled DuckDB at least twice.
+The saved builds are now 0.67 GB for Windows and 0.80 GB for Ubuntu. Turning
+debug info off also lets later jobs reuse the saved DuckDB C++ library. Before,
+Cargo built DuckDB's own build dependencies with debug info in `-p` builds and
+without it in the workspace build. That changed DuckDB's hash, so every shard
+compiled DuckDB again. The Ubuntu job also saved four DuckDB copies, one for
+each of its builds.
 
 ## Gates and boundaries
 

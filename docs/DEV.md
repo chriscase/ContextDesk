@@ -163,7 +163,7 @@ CI therefore:
 | `scripts/ci_run_platform_shard.sh` | Validates `macos` / `windows` and delegates to the portable shard runner; no GNU `tail --pid`, `stdbuf`, or platform-specific test selection. |
 | `scripts/ci_record_cache.sh` | Records `cache_state=warm` only on an exact rust-cache hit whose `target/` contains compiled deps and bundled DuckDB. |
 | `scripts/ci_cache_fingerprint.sh` | Records the per-OS shared key, Cargo.lock digest, rustc identity, `RUSTFLAGS`, and the debug-info setting. |
-| `scripts/ci_drop_saved_programs.sh` | Removes our linked test programs from the Windows build before CI saves it. No later job reuses them. |
+| `scripts/ci_drop_saved_programs.sh` | Removes our linked programs from the Windows and Ubuntu builds before CI saves them. No later job reuses them. |
 | `scripts/ci_aggregate_shards.sh` | The gate. `--os …` rejects topology drift, then fails if a shard is missing, failed, incomplete, stopped early, or if any test unit was claimed by no shard. |
 
 Properties worth knowing:
