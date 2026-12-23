@@ -20,6 +20,7 @@ import {
   Radio,
   Search,
   Smartphone,
+  TabletSmartphone,
   Sun,
   X,
 } from 'lucide-react'
@@ -36,7 +37,18 @@ const thumbnails = import.meta.glob('./previews/*.webp', {
   import: 'default',
 }) as Record<string, string>
 const chaptersWithAll = ['All screens', ...chapters]
-const icons = [Grid2X2, Compass, Database, Layers3, Activity, Radio, Bot, Smartphone, Palette]
+const icons = [
+  Grid2X2,
+  Compass,
+  Database,
+  Layers3,
+  Activity,
+  Radio,
+  Bot,
+  Smartphone,
+  TabletSmartphone,
+  Palette,
+]
 const tours: { name: string; steps: Page[] }[] = [
   { name: 'Build your first agent', steps: ['command', 'builder', 'agents', 'routines'] },
   { name: 'Connect your spaces', steps: ['setup', 'server', 'join', 'spaces', 'scope', 'sync', 'web'] },

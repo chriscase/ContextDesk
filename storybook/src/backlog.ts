@@ -17,7 +17,7 @@ const fields = [
   'Rollout',
 ] as const
 type Fields = Record<(typeof fields)[number], string>
-const names = ['Foundations', 'ContextDesk', 'Spaces & setup', 'GrokPtah', 'Mobile']
+const names = ['Foundations', 'ContextDesk', 'Spaces & setup', 'GrokPtah', 'Mobile', 'Mobile app']
 export const epics = Object.entries(files)
   .sort(([a], [b]) => a.localeCompare(b))
   .map(([, contents], index) => {

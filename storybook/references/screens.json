@@ -520,6 +520,106 @@
     "light": "light/assign.webp"
   },
   {
+    "route": "app-welcome",
+    "title": "Welcome",
+    "chapter": "Mobile app",
+    "exercise": "Add a server or start a private browser search.",
+    "width": 390,
+    "height": 844,
+    "dark": "dark/app-welcome.webp",
+    "light": "light/app-welcome.webp"
+  },
+  {
+    "route": "app-add-server",
+    "title": "Add server",
+    "chapter": "Mobile app",
+    "exercise": "Scan a sample invitation or enter an HTTPS address.",
+    "width": 390,
+    "height": 844,
+    "dark": "dark/app-add-server.webp",
+    "light": "light/app-add-server.webp"
+  },
+  {
+    "route": "app-verify",
+    "title": "Verify host",
+    "chapter": "Mobile app",
+    "exercise": "Check the fingerprint and try a changed server identity.",
+    "width": 390,
+    "height": 844,
+    "dark": "dark/app-verify.webp",
+    "light": "light/app-verify.webp"
+  },
+  {
+    "route": "app-sign-in",
+    "title": "Sign in",
+    "chapter": "Mobile app",
+    "exercise": "Review the invitation and wait for approval on a trusted host.",
+    "width": 390,
+    "height": 844,
+    "dark": "dark/app-sign-in.webp",
+    "light": "light/app-sign-in.webp"
+  },
+  {
+    "route": "app-browser",
+    "title": "Browser search access",
+    "chapter": "Mobile app",
+    "exercise": "Try a one-use code and end the shared browser session.",
+    "width": 390,
+    "height": 844,
+    "dark": "dark/app-browser.webp",
+    "light": "light/app-browser.webp"
+  },
+  {
+    "route": "app-spaces",
+    "title": "Choose workspace",
+    "chapter": "Mobile app",
+    "exercise": "Compare roles and open the right workspace.",
+    "width": 390,
+    "height": 844,
+    "dark": "dark/app-spaces.webp",
+    "light": "light/app-spaces.webp"
+  },
+  {
+    "route": "app-accounts",
+    "title": "Servers and accounts",
+    "chapter": "Mobile app",
+    "exercise": "Switch between work and personal servers without carrying data across.",
+    "width": 390,
+    "height": 844,
+    "dark": "dark/app-accounts.webp",
+    "light": "light/app-accounts.webp"
+  },
+  {
+    "route": "app-devices",
+    "title": "Devices",
+    "chapter": "Mobile app",
+    "exercise": "Inspect a lost device and check the trusted desktop’s receipt.",
+    "width": 390,
+    "height": 844,
+    "dark": "dark/app-devices.webp",
+    "light": "light/app-devices.webp"
+  },
+  {
+    "route": "app-access",
+    "title": "Workspace access",
+    "chapter": "Mobile app",
+    "exercise": "Compare the member view with the permitted admin roster.",
+    "width": 390,
+    "height": 844,
+    "dark": "dark/app-access.webp",
+    "light": "light/app-access.webp"
+  },
+  {
+    "route": "app-sign-out",
+    "title": "Sign out",
+    "chapter": "Mobile app",
+    "exercise": "Remove one account and check whether the server confirmed sign-out.",
+    "width": 390,
+    "height": 844,
+    "dark": "dark/app-sign-out.webp",
+    "light": "light/app-sign-out.webp"
+  },
+  {
     "route": "foundations",
     "title": "Design language",
     "chapter": "Foundation",

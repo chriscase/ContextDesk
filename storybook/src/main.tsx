@@ -27,6 +27,7 @@ import { Team } from './Team'
 import { Incident } from './Incident'
 import { Agents, useApproval } from './Agents'
 import { Mobile } from './Mobile'
+import { MobileApp } from './MobileApp'
 import { Catalog, ReviewBar } from './Catalog'
 
 const screens: Record<
@@ -83,6 +84,16 @@ const screens: Record<
   answer: Mobile,
   alert: Mobile,
   watch: Mobile,
+  'app-welcome': MobileApp,
+  'app-add-server': MobileApp,
+  'app-verify': MobileApp,
+  'app-sign-in': MobileApp,
+  'app-browser': MobileApp,
+  'app-spaces': MobileApp,
+  'app-accounts': MobileApp,
+  'app-devices': MobileApp,
+  'app-access': MobileApp,
+  'app-sign-out': MobileApp,
   approval: Mobile,
 }
 
@@ -184,7 +195,8 @@ function App() {
         <PtahShell {...screenProps} {...theme}>
           {screen}
         </PtahShell>
-      ) : stories[page].chapter === 'Mobile' || ['setup', 'server', 'join', 'foundations'].includes(page) ? (
+      ) : ['Mobile', 'Mobile app'].includes(stories[page].chapter) ||
+        ['setup', 'server', 'join', 'foundations'].includes(page) ? (
         screen
       ) : (
         <Shell

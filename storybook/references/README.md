@@ -93,6 +93,21 @@ Desktop and browser views use 1440 × 900 CSS pixels. Phone views use 390 × 844
 | [Capture](../specs/mobile.md#capture) | [Dark](dark/capture.webp) | [Light](light/capture.webp) | [E5-09](../plan/05-mobile.md#e5-09-capture-and-review-a-note) |
 | [Assign a task](../specs/mobile.md#assign) | [Dark](dark/assign.webp) | [Light](light/assign.webp) | [E5-10](../plan/05-mobile.md#e5-10-delegate-a-bounded-task) |
 
+## Mobile app
+
+| Screen | Dark | Light | Stories |
+| --- | --- | --- | --- |
+| [Welcome](../specs/mobile-app.md#app-welcome) | [Dark](dark/app-welcome.webp) | [Light](light/app-welcome.webp) | [E6-01](../plan/06-mobile-app.md#e6-01-verify-the-intended-server) · [E6-03](../plan/06-mobile-app.md#e6-03-keep-browser-search-separate) |
+| [Add server](../specs/mobile-app.md#app-add-server) | [Dark](dark/app-add-server.webp) | [Light](light/app-add-server.webp) | [E6-01](../plan/06-mobile-app.md#e6-01-verify-the-intended-server) |
+| [Verify host](../specs/mobile-app.md#app-verify) | [Dark](dark/app-verify.webp) | [Light](light/app-verify.webp) | [E6-01](../plan/06-mobile-app.md#e6-01-verify-the-intended-server) · [E6-02](../plan/06-mobile-app.md#e6-02-exchange-one-invitation-for-limited-access) |
+| [Sign in](../specs/mobile-app.md#app-sign-in) | [Dark](dark/app-sign-in.webp) | [Light](light/app-sign-in.webp) | [E6-02](../plan/06-mobile-app.md#e6-02-exchange-one-invitation-for-limited-access) · [E6-05](../plan/06-mobile-app.md#e6-05-confirm-sign-out-and-recover-a-lost-device) |
+| [Browser search access](../specs/mobile-app.md#app-browser) | [Dark](dark/app-browser.webp) | [Light](light/app-browser.webp) | [E6-03](../plan/06-mobile-app.md#e6-03-keep-browser-search-separate) |
+| [Choose workspace](../specs/mobile-app.md#app-spaces) | [Dark](dark/app-spaces.webp) | [Light](light/app-spaces.webp) | [E6-02](../plan/06-mobile-app.md#e6-02-exchange-one-invitation-for-limited-access) · [E6-04](../plan/06-mobile-app.md#e6-04-select-the-right-account-and-workspace) |
+| [Servers and accounts](../specs/mobile-app.md#app-accounts) | [Dark](dark/app-accounts.webp) | [Light](light/app-accounts.webp) | [E6-04](../plan/06-mobile-app.md#e6-04-select-the-right-account-and-workspace) · [E6-05](../plan/06-mobile-app.md#e6-05-confirm-sign-out-and-recover-a-lost-device) |
+| [Devices](../specs/mobile-app.md#app-devices) | [Dark](dark/app-devices.webp) | [Light](light/app-devices.webp) | [E6-05](../plan/06-mobile-app.md#e6-05-confirm-sign-out-and-recover-a-lost-device) |
+| [Workspace access](../specs/mobile-app.md#app-access) | [Dark](dark/app-access.webp) | [Light](light/app-access.webp) | [E6-04](../plan/06-mobile-app.md#e6-04-select-the-right-account-and-workspace) |
+| [Sign out](../specs/mobile-app.md#app-sign-out) | [Dark](dark/app-sign-out.webp) | [Light](light/app-sign-out.webp) | [E6-05](../plan/06-mobile-app.md#e6-05-confirm-sign-out-and-recover-a-lost-device) |
+
 ## Foundation
 
 | Screen | Dark | Light | Stories |

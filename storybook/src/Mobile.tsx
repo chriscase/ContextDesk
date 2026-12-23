@@ -670,7 +670,7 @@ function Approval({
   )
 }
 
-function PhoneSheet({ children, close }: { children: ReactNode; close: () => void }) {
+export function PhoneSheet({ children, close }: { children: ReactNode; close: () => void }) {
   return (
     <div
       className="mp-backdrop"
