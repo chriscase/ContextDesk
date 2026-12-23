@@ -1,12 +1,12 @@
 # Mobile app screen specifications
 
-The [Mobile app chapter](../src/MobileApp.tsx) uses [synthetic session data](../src/mobileAppData.ts) and the [B1 interactions](../src/MobileAppConnect.tsx). Open an individual hash such as `#app-welcome` or follow the [screen inventory](../plan/mobile-app/SCREENS.md). [E6 stories](../plan/06-mobile-app.md) describe future implementation. [The browser checks](../tests/mobile-app.mjs) exercise only the offline gallery.
+The [Mobile app chapter](../src/MobileApp.tsx) uses [synthetic session data](../src/mobileAppData.ts), [connection and account flows](../src/MobileAppConnect.tsx) and [workspace flows](../src/MobileAppWorkspace.tsx). Open an individual hash such as `#app-welcome` or follow the [screen inventory](../plan/mobile-app/SCREENS.md). [E6 stories](../plan/06-mobile-app.md) describe future implementation. [The browser checks](../tests/mobile-app.mjs) exercise only the offline gallery.
 
 **Review frame.** Reuse the [companion frame and sheet](mobile.md) with [studio tokens](../design/TOKENS.md) and [chapter styles](../src/styles/mobile-app.css). The side panel shows purpose, [Today or Proposed server requirements](../plan/mobile-app/SCOPE.md#5-server-prerequisites), screen, state, role and reset. Review settings opens the same controls in a dialog on narrow screens. A role applies only within a selected workspace. Reload resets every fixture. The reviewer can stage a trusted desktop action separately from the handset.
 
-**Handset layout.** Respect safe areas. Keep the header and navigation outside the scrolling page. Use the studio title, body, label, caption and code roles, 44 px minimum targets and 48 px primary actions. At 320, 390 and 430 px in either theme, allow long origins to wrap and controls to grow at 200% text. More opens a bottom sheet with an inert background. Close, Escape or the backdrop returns focus to More. The signed-in navigation reserves Search, Ask and Activity for later batches. Home is the successful connection state of Choose workspace.
+**Handset layout.** Respect safe areas. Keep the header and navigation outside the scrolling page. Use the studio title, body, label, caption and code roles, 44 px minimum targets and 48 px primary actions. At 320, 390 and 430 px in either theme, allow long origins to wrap and controls to grow at 200% text. More opens a bottom sheet with an inert background. Close, Escape or the backdrop returns focus to More. Home, Search and Ask are live studies. Activity opens the current workspace count until the B3 inbox is available. More links to Memory, Sources, Skills, Sync and account controls.
 
-**Scope and recovery.** Storybook never contacts a server or device. Each signed-in native study assumes **Proposed SP-1, SP-2 and SP-3** for verified installation, one-time invitation and scoped grant. Scope the visible account to the current origin, device and workspace. Loading and offline hide protected data and offer a fresh check. Permission loss shows Outside this scope. Expiry routes to [Sign in](#app-sign-in), revocation to [Servers and accounts](#app-accounts) and failed compatibility to [Verify host](#app-verify). Clear the affected connection before showing recovery. The browser branch remains separate. No real camera, credentials, model, network, persistent cache or native device action is involved.
+**Scope and recovery.** Storybook never contacts a server or device. Each signed-in native study assumes **Proposed SP-1, SP-2 and SP-3** for verified installation, one-time invitation and scoped grant. Scope the visible account to the current origin, device and workspace. Loading and offline hide protected data and offer a fresh check. Only Home, History, Memory and Sync in this batch can show an unlocked **Proposed SP-4** summary with origin, workspace, last successful update and expiry. Offline Search has no result cache. Permission loss shows Outside this scope. Expiry routes to [Sign in](#app-sign-in), revocation to [Servers and accounts](#app-accounts) and failed compatibility to [Verify host](#app-verify). Clear the affected connection before showing recovery. The browser branch remains separate. No real camera, credentials, model, network, persistent cache or native device action is involved.
 
 ## app-welcome
 
@@ -55,7 +55,7 @@ The [Mobile app chapter](../src/MobileApp.tsx) uses [synthetic session data](../
 [![A private browser code with no native navigation](../src/previews/app-browser.webp)](../src/previews/app-browser.webp)
 
 - **Layout** Label the path Private browser. Show a one-use field and sample filler, then the index host, workspace, role and shared session lifetime. Keep native tabs and enrollment absent.
-- **Interaction** Fill the sample and start a browser session. Try a consumed code, no indexes, replacement, expiry, confirmed logout or an unconfirmed reply. A new code is needed to restart. The B1 preview ends at access confirmation. Signing out affects every tab of this shared browser session.
+- **Interaction** Fill the sample and start a browser session. Try a consumed code, no indexes, replacement, expiry, confirmed logout or an unconfirmed reply. A new code is needed to restart. Continue to [Search](#app-search), Results and Passage with browser-only permissions. Signing out affects every tab of this shared browser session.
 - **Production** **Today** the [private gateway](../../web/README.md#trust-boundary) uses `GET /api/session`, `POST /api/session`, `GET /api/watch` and `POST /api/logout`. A 24-character code lasts five minutes and is consumed once. The search-only session lasts 30 minutes without renewal. A missing logout reply requires trusted-host follow-up.
 
 ## app-spaces
@@ -65,7 +65,7 @@ The [Mobile app chapter](../src/MobileApp.tsx) uses [synthetic session data](../
 [![Engineering and Company choices with separate Member and Admin roles](../src/previews/app-spaces.webp)](../src/previews/app-spaces.webp)
 
 - **Layout** Show server and account above a list of full-width choices. Mark selection with a check and pressed state. Put the effective role beside each name. Keep Open, Workspace access and Switch server separate.
-- **Interaction** Select, then explicitly open the workspace. Use the signed-in header to change it. Compare one, several, changed role, removed workspace and hosted Personal. With none, offer refresh, sign-out or switching. Home is a temporary success view within this study until batch 2.
+- **Interaction** Select, then explicitly open the workspace. Use the signed-in header to change it. Compare one, several, changed role, removed workspace and hosted Personal. With none, offer refresh, sign-out or switching. Open [Home](#app-home) only after confirming the choice.
 - **Production** **Today** `GET /v1/sync/membership` returns the caller’s roles for that server. **Proposed SP-3** narrows them to the device grant. Clear stale content and pending work before changing scope. Hosted Personal excludes notes held only on another device.
 
 ## app-accounts
@@ -107,3 +107,123 @@ The [Mobile app chapter](../src/MobileApp.tsx) uses [synthetic session data](../
 - **Layout** Identify the exact server and account before confirmation. Explain which local copies will be cleared and whether other accounts remain. Keep Cancel separate. Replace the confirmation with one outcome and its next step.
 - **Interaction** Cancel to leave the account intact. Confirm to clear just the selected connection. Compare a server acknowledgement, remaining accounts and the last account. Offline removal and a lost reply report local clearance with remote uncertainty. Direct the owner to verify revocation on the trusted host.
 - **Production** **Proposed SP-3, SP-4** revoke the device grant, return an acknowledgement and bound cached material. Local clearance covers drafts, notifications and summaries even without a reply. Keep independent accounts intact.
+
+## app-home
+
+**Home** · [MobileAppWorkspace.tsx · Home](../src/MobileAppWorkspace.tsx) · [mobile-app.css](../src/styles/mobile-app.css) · E6-06
+
+[![Engineering, recent work, two pending items and the last complete sync](../src/previews/app-home.webp)](../src/previews/app-home.webp)
+
+- **Layout** Lead with the role, account and workspace header. Put Search and Ask side by side above recent work. Follow with a separate Activity count, refresh time, cache setting and shortcuts to workspace and server selection.
+- **Interaction** Start with First visit or resume the last question or opened file. Partial data omits unavailable sources and counts. Degraded generation keeps Search usable. Activity opens a count sheet for this workspace pending the B3 inbox. Compare hosted Personal and the time-limited summary. Switching cancels pending work and clears the previous view.
+- **Production** **Today** `GET /v1/sync/membership` supplies the caller’s roles. **Proposed SP-6, SP-7, SP-9** provide permitted recent work, readiness and activity count. **Proposed SP-4** covers the unlocked summary. Sync time comes from the last completed [refresh](#app-sync).
+
+## app-search
+
+**Search** · [MobileAppWorkspace.tsx · SearchForm](../src/MobileAppWorkspace.tsx) · [mobile-app.css](../src/styles/mobile-app.css) · E6-07
+
+[![One permitted index with optional comparison, source filter and keyword input](../src/previews/app-search.webp)](../src/previews/app-search.webp)
+
+- **Layout** Keep the selected workspace above the query. Add Compare with only when another index is available on this server. Offer source selection for a single supported native index. In the browser show host, index, role, limits and Sign out.
+- **Interaction** Submit nonblank keywords. Changing either index removes the old search. Choose a second workspace to compare separate rankings, or pick a supported source. An unavailable filter requires a deliberate broader search. No second index explains why comparison is absent. Offline offers Retry with Search disabled.
+- **Production** **Today** `GET /v1/sync/membership` narrows allowed indexes. Issue a separate `POST /v1/search` for each permitted native index. The private browser sends one `POST /api/search` for one or two indexes. **Proposed SP-5** applies the source restriction before ranking. Never put question text in a URL.
+
+## app-results
+
+**Search results** · [MobileAppWorkspace.tsx · Results](../src/MobileAppWorkspace.tsx) · [mobile-app.css](../src/styles/mobile-app.css) · E6-07
+
+[![Grouped matches with original line ranges, scores and within-index rank](../src/previews/app-results.webp)](../src/previews/app-results.webp)
+
+- **Layout** Show the query and optional filter along with Edit search. Group passages by filename within each workspace. Keep each passage’s original rank, local source number, line range, score and excerpt visible. Omit directory paths.
+- **Interaction** Open an excerpt in a sheet. Close to the trigger or open the full study and return to this list. Distinguish no hits from a partial failure. Withhold both lists if either side fails or loses access. Require an explicit single workspace before asking. Offline clears hits and offers a fresh search.
+- **Production** **Today** reuse the `POST /v1/search` hits or the gateway `POST /api/search` response. The browser returns up to 12 passages for one index or six per side, with up to 240 characters per excerpt. Source numbers last for one result. **Proposed SP-5** supports filtered results. Neither rank nor score proves a revision.
+
+## app-passage
+
+**Source passage** · [MobileAppWorkspace.tsx · PassageView](../src/MobileAppWorkspace.tsx) · [mobile-app.css](../src/styles/mobile-app.css) · E6-07
+
+[![Bounded excerpt with a source location and an explicit revision check](../src/previews/app-passage.webp)](../src/previews/app-passage.webp)
+
+- **Layout** Use the same excerpt panel in a result sheet, a citation sheet and the full passage view. Show workspace, filename, line range and bounded text. Keep source and revision checks in native mode. Browser mode shows only the returned match and score.
+- **Interaction** Open without a second search. Check revision before attaching a passage to Ask or preparing a desktop handoff. A comparison requires a single workspace and a fresh check. A missing revision leaves the excerpt readable. A digest change, loss of permission or unavailable original hides it. Closing a citation restores the exact claim.
+- **Production** **Today** `POST /v1/search` or gateway `POST /api/search` supplies the match. **Proposed SP-5** checks source identity, locator, revision, digest and live access. Reauthorize the original on desktop before opening it. The mock prepares a local message and transfers nothing.
+
+## app-ask
+
+**Ask** · [MobileAppWorkspace.tsx · Ask](../src/MobileAppWorkspace.tsx) · [mobile-app.css](../src/styles/mobile-app.css) · E6-08
+
+[![A scoped question with two numbered claims and links to the cited passages](../src/previews/app-ask.webp)](../src/previews/app-ask.webp)
+
+- **Layout** Keep History beside Ask and identify one workspace. Present the question, then claims in reading order with named, numbered citation buttons. Repeat the file and lines in a compact source list. Follow with Review as note and a labeled composer.
+- **Interaction** Send a new question or a follow-up. Cancel while pending or change workspace to ignore a late reply. Open a claim in a sheet and return focus on dismissal. Retrieval only and No provider offer keyword matches without generated text. Missing evidence withholds the answer. Offline disables sending. The reviewer links to the [companion answer](mobile.md#answer).
+- **Production** **Today** `POST /v1/research` takes a body with query and workspace, can carry a session ID and returns events plus degradation status. **Proposed SP-5** binds evidence and cancellation, **SP-6** supplies ordered turns, **SP-7** describes provider availability and **SP-8** creates a candidate only by explicit choice. Avoid the URL-based stream.
+
+## app-history
+
+**History** · [MobileAppWorkspace.tsx · HistoryList](../src/MobileAppWorkspace.tsx) · [mobile-app.css](../src/styles/mobile-app.css) · E6-08
+
+[![A recent question with two ordered turns and the option to start another thread](../src/previews/app-history.webp)](../src/previews/app-history.webp)
+
+- **Layout** Keep the scoped thread title, turn count and time together. Show the ordered questions below, followed by New question. Label a retrieval-only turn explicitly.
+- **Interaction** Reopen permitted turns in Ask. Starting a separate question retains earlier threads in this workspace. A blank history starts a question. Degraded turns link to retrieval only. A withdrawn thread hides its earlier text and citations. Cached summary shows only the approved question, server, workspace, freshness and deadline.
+- **Production** **Today** the research response covers one invocation. **Proposed SP-6** authorizes each thread, ordered turn and source reference. **Proposed SP-4** permits an unlocked, unexpired summary. A session ID alone cannot restore history.
+
+## app-sources
+
+**Sources** · [MobileAppWorkspace.tsx · Sources](../src/MobileAppWorkspace.tsx) · [mobile-app.css](../src/styles/mobile-app.css) · E6-09
+
+[![Confluence and GitHub with independent index timestamps and readiness](../src/previews/app-sources.webp)](../src/previews/app-sources.webp)
+
+- **Layout** List each allowed source with its name, icon, status and last index update. Keep the desktop ownership note and Skills link below the list.
+- **Interaction** Open a source to inspect coverage. Distinguish an empty inventory, current or partial coverage, indexing, stale data and disconnection. Never infer hidden source counts. Leave connection changes and indexing on desktop.
+- **Production** **Proposed SP-7** supplies only authorized source metadata, freshness, readiness and safe failure summaries. **Today** the search response alone cannot enumerate connectors or establish coverage.
+
+## app-source
+
+**Source details** · [MobileAppWorkspace.tsx · SourceDetails](../src/MobileAppWorkspace.tsx) · [mobile-app.css](../src/styles/mobile-app.css) · E6-09
+
+[![Permitted files, exclusions, last check and a filter scoped to Confluence](../src/previews/app-source.webp)](../src/previews/app-source.webp)
+
+- **Layout** Show the workspace, source type, last check, included filenames and broad exclusion rules. Keep private paths out of view. End with a single-source search and a return to Sources.
+- **Interaction** Compare ready, limited and outdated coverage. A failed check withholds file details. Start a search scoped to the source, or explain unavailable filtering without silently searching every source.
+- **Production** **Proposed SP-7** returns scope, exclusions and freshness. **Proposed SP-5** filters before ranking. **Today** unfiltered `POST /v1/search` remains available through an explicit new choice in Search.
+
+## app-skills
+
+**Skills** · [MobileAppWorkspace.tsx · Skills](../src/MobileAppWorkspace.tsx) · [mobile-app.css](../src/styles/mobile-app.css) · E6-09
+
+[![An available workspace playbook and its read-only version](../src/previews/app-skills.webp)](../src/previews/app-skills.webp)
+
+- **Layout** Use a single list of permitted names and version labels. Put the instructions, read-only state and version changes in a sheet.
+- **Interaction** Open a playbook, inspect the current version and close back to its row. Distinguish none, a changed version and restricted access. Hide restricted text. Installation, activation and editing stay on desktop.
+- **Production** **Proposed SP-7** supplies approved playbook names, text and versions with a fresh read check. **Today** the server provides no such mobile inventory. No model or tool runs here.
+
+## app-memory
+
+**Memory** · [MobileAppWorkspace.tsx · Memory](../src/MobileAppWorkspace.tsx) · [mobile-app.css](../src/styles/mobile-app.css) · E6-10
+
+[![Saved workspace notes, private candidates and a separate device-only section](../src/previews/app-memory.webp)](../src/previews/app-memory.webp)
+
+- **Layout** Separate Saved and For review with explicit audience and recall labels. Place New note after the candidates. Give On this phone a distinct treatment below both groups. End with Sync status.
+- **Interaction** Read a saved note or open a candidate. Distinguish empty, drafts only, a list limit and retraction. Device-only text is held in memory and disappears on reload. Hosted Personal is read-only. Cached summary excludes local notes, drafts and evidence. See [companion capture](mobile.md#capture) for media.
+- **Production** **Today** `POST /v1/memory/list` supplies permitted saved text with a bounded result. **Proposed SP-8** separates candidates from recall and tracks acceptance. **Proposed SP-4** limits offline summaries and invalidates retractions. A device-only note has no server call.
+
+## app-note
+
+**Review note** · [MobileAppWorkspace.tsx · Note](../src/MobileAppWorkspace.tsx) · [mobile-app.css](../src/styles/mobile-app.css) · E6-10
+
+[![A draft with checked evidence, the named server and the future audience](../src/previews/app-note.webp)](../src/previews/app-note.webp)
+
+- **Layout** Show saved text read-only. For a new note, require title and text. For review, show the exact text, any checked citation, origin, workspace and audience. Keep edit, discard and explicit confirmation separate.
+- **Interaction** Propose text for private review or carry a checked claim from Ask. Editing returns to review. Confirm discard separately. A member may keep, edit or discard their own draft. An admin needs the separate publication grant. Check the confirmation sheet before publishing. A changed revision stops publication and a lost reply offers only a receipt check for that mutation.
+- **Production** **Today** `POST /v1/memory/list` backs saved titles and bodies. Direct `POST /v1/memory/publish` remains a desktop operation. **Proposed SP-3, SP-5, SP-8** recheck admin role and grant, exact evidence, candidate revision and audience before one acceptance. Reconcile the same mutation ID before retrying.
+
+## app-sync
+
+**Sync status** · [MobileAppWorkspace.tsx · Sync](../src/MobileAppWorkspace.tsx) · [mobile-app.css](../src/styles/mobile-app.css) · E6-11
+
+[![The last complete refresh, pending changes, local notes and offline policy](../src/previews/app-sync.webp)](../src/previews/app-sync.webp)
+
+- **Layout** Show the last complete refresh and continuation status first. Separate pending changes, phone-only material and cache policy. Show both retained revisions for a conflict. Leave Devices reachable from the live view.
+- **Interaction** Fetch another page, retry an interruption and check access before resuming. A failed page leaves freshness unchanged. Follow a pending publication to its receipt. Show retraction and supersession separately. A cached summary names server, workspace, last update and deadline. Lease expiry removes it.
+- **Production** **Today** `POST /v1/sync/changes_since` returns records, `has_more`, `next_cursor` and server time. Advance `(updated_at, rev, id)` only after the whole page succeeds. Keep both versions under [server-authoritative sync](../../docs/adr/0002-server-authoritative-sync.md) and resolve on desktop. **Proposed SP-3, SP-4, SP-8** cover device checks, offline invalidation and pending receipts.

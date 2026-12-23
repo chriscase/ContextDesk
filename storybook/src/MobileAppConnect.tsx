@@ -37,6 +37,7 @@ import {
   browserCode,
   checkAddress,
   home,
+  isPermittedAdmin,
   reference,
   removeAccount,
   updateAccount,
@@ -49,7 +50,7 @@ import {
 
 type Signed = ConnectProps & { current: Account }
 
-function Heading({ label, title, children }: { label: string; title: string; children?: ReactNode }) {
+export function Heading({ label, title, children }: { label: string; title: string; children?: ReactNode }) {
   return (
     <div className="ma-heading">
       <div className="ma-kicker">{label}</div>
@@ -59,7 +60,7 @@ function Heading({ label, title, children }: { label: string; title: string; chi
   )
 }
 
-function Message({
+export function Message({
   icon: Icon = Info,
   children,
   warn = false,
@@ -87,7 +88,7 @@ export function Origin({ value }: { value: string }) {
   ))
 }
 
-function Line({
+export function Line({
   icon: Icon,
   title,
   detail,
@@ -116,7 +117,7 @@ function Line({
   )
 }
 
-function Outcome({
+export function Outcome({
   title,
   children,
   action,
@@ -555,7 +556,7 @@ function SignIn({ state, session, save, show, open, cancel }: ConnectProps) {
   )
 }
 
-function BrowserAccess({ state, session, save, show, cancel }: ConnectProps) {
+function BrowserAccess({ state, session, save, show, cancel, open }: ConnectProps) {
   const [input, setInput] = useState('')
   const [bad, invalid] = useState(false)
   const messages: Partial<Record<Variant, string>> = {
@@ -589,7 +590,19 @@ function BrowserAccess({ state, session, save, show, cancel }: ConnectProps) {
           <Message icon={Clock3}>
             This browser session ends in 30 minutes and cannot renew. Signing out affects all shared tabs.
           </Message>
-          <button className="ma-primary" onClick={() => show('Signed out')}>
+          {state === 'Active' && (
+            <button className="ma-primary" onClick={() => open('app-search', 'Browser')}>
+              Search indexes
+              <ArrowRight />
+            </button>
+          )}
+          <button
+            className="ma-secondary"
+            onClick={() => {
+              save({ ...session, browser: false })
+              show('Signed out')
+            }}
+          >
             Sign out of browser
           </button>
         </>
@@ -616,7 +629,7 @@ function BrowserAccess({ state, session, save, show, cancel }: ConnectProps) {
               return
             }
             if (session.browserUsed) return show('Consumed')
-            save({ ...session, browserUsed: true })
+            save({ ...session, browserUsed: true, browser: true })
             show('Active')
           }}
         >
@@ -661,29 +674,6 @@ const spaceIcons = { Engineering: Layers3, Company: Building2, Personal: House }
 function Spaces({ state, session, current, save, open }: Signed) {
   const [selected, select] = useState<Space | undefined>(current.space)
   const names = Object.keys(current.roles) as Space[]
-  if (state === 'Home' && current.space)
-    return (
-      <>
-        <Heading label="Home" title={current.space}>
-          You’re signed in as {current.name}.
-        </Heading>
-        <div className="ma-card">
-          <Line
-            icon={ShieldCheck}
-            title={current.roles[current.space] ?? ''}
-            detail="Read-only access on this phone"
-          />
-          <Line icon={Server} title="Connected" detail={current.origin} />
-        </div>
-        <button className="ma-secondary" onClick={() => open('app-spaces')}>
-          <Layers3 />
-          Switch workspace
-        </button>
-        <button className="ma-link" onClick={() => open('app-accounts')}>
-          Servers and accounts
-        </button>
-      </>
-    )
   return (
     <>
       <Heading label="Workspaces" title="Choose workspace">
@@ -737,7 +727,7 @@ function Spaces({ state, session, current, save, open }: Signed) {
             onClick={() => {
               if (!selected || !current.roles[selected]) return
               save(updateAccount(session, { ...current, space: selected }))
-              open('app-spaces', 'Home')
+              open('app-home')
             }}
           >
             {selected ? 'Open ' + selected : 'Choose a workspace'}
@@ -897,7 +887,7 @@ export function DeviceDetail({
   )
 }
 
-function Devices({ current, open, show }: Signed) {
+function Devices({ current, open, show, session }: Signed) {
   const revoked = current.otherDevice === 'revoked'
   return (
     <>
@@ -912,7 +902,11 @@ function Devices({ current, open, show }: Signed) {
         <Line icon={Smartphone} title="This phone" detail="Last used now">
           <span className="ma-badge">Active</span>
         </Line>
-        <Line icon={ShieldCheck} title="Read-only access" detail="Renewal requires this device" />
+        <Line
+          icon={ShieldCheck}
+          title={isPermittedAdmin(session) ? 'Shared publication permitted' : 'Read-only access'}
+          detail="Renewal requires this device"
+        />
       </div>
       <h3>Other devices</h3>
       {revoked ? (
@@ -940,7 +934,7 @@ function Devices({ current, open, show }: Signed) {
   )
 }
 
-function Access({ current, state, open }: Signed) {
+function Access({ current, state, open, session }: Signed) {
   const role = current.space && current.roles[current.space]
   const limited = state === 'Restricted grant'
   const unknown = state === 'Policy unavailable'
@@ -964,7 +958,9 @@ function Access({ current, state, open }: Signed) {
               ? 'Policy unavailable'
               : limited
                 ? 'Read summaries only'
-                : 'Read and search · no publishing'
+                : isPermittedAdmin(session)
+                  ? 'Read, search and review shared publication'
+                  : 'Read and search · no publishing'
           }
         />
       </div>

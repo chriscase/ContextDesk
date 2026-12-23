@@ -620,6 +620,126 @@
     "light": "light/app-sign-out.webp"
   },
   {
+    "route": "app-home",
+    "title": "Home",
+    "chapter": "Mobile app",
+    "exercise": "Resume recent work or check what is available offline.",
+    "width": 390,
+    "height": 844,
+    "dark": "dark/app-home.webp",
+    "light": "light/app-home.webp"
+  },
+  {
+    "route": "app-search",
+    "title": "Search",
+    "chapter": "Mobile app",
+    "exercise": "Compare two allowed indexes or filter a single workspace.",
+    "width": 390,
+    "height": 844,
+    "dark": "dark/app-search.webp",
+    "light": "light/app-search.webp"
+  },
+  {
+    "route": "app-results",
+    "title": "Search results",
+    "chapter": "Mobile app",
+    "exercise": "Check scores by workspace and open a matching passage.",
+    "width": 390,
+    "height": 844,
+    "dark": "dark/app-results.webp",
+    "light": "light/app-results.webp"
+  },
+  {
+    "route": "app-passage",
+    "title": "Source passage",
+    "chapter": "Mobile app",
+    "exercise": "Inspect a passage and test a withdrawn or changed source.",
+    "width": 390,
+    "height": 844,
+    "dark": "dark/app-passage.webp",
+    "light": "light/app-passage.webp"
+  },
+  {
+    "route": "app-ask",
+    "title": "Ask",
+    "chapter": "Mobile app",
+    "exercise": "Ask about Copilot, then open the second citation.",
+    "width": 390,
+    "height": 844,
+    "dark": "dark/app-ask.webp",
+    "light": "light/app-ask.webp"
+  },
+  {
+    "route": "app-history",
+    "title": "History",
+    "chapter": "Mobile app",
+    "exercise": "Reopen a scoped thread and check its ordered turns.",
+    "width": 390,
+    "height": 844,
+    "dark": "dark/app-history.webp",
+    "light": "light/app-history.webp"
+  },
+  {
+    "route": "app-sources",
+    "title": "Sources",
+    "chapter": "Mobile app",
+    "exercise": "Compare source freshness and incomplete indexing.",
+    "width": 390,
+    "height": 844,
+    "dark": "dark/app-sources.webp",
+    "light": "light/app-sources.webp"
+  },
+  {
+    "route": "app-source",
+    "title": "Source details",
+    "chapter": "Mobile app",
+    "exercise": "Inspect exclusions and search within the allowed source.",
+    "width": 390,
+    "height": 844,
+    "dark": "dark/app-source.webp",
+    "light": "light/app-source.webp"
+  },
+  {
+    "route": "app-skills",
+    "title": "Skills",
+    "chapter": "Mobile app",
+    "exercise": "Read an available playbook and inspect its version.",
+    "width": 390,
+    "height": 844,
+    "dark": "dark/app-skills.webp",
+    "light": "light/app-skills.webp"
+  },
+  {
+    "route": "app-memory",
+    "title": "Memory",
+    "chapter": "Mobile app",
+    "exercise": "Separate saved notes, proposals and device-only text.",
+    "width": 390,
+    "height": 844,
+    "dark": "dark/app-memory.webp",
+    "light": "light/app-memory.webp"
+  },
+  {
+    "route": "app-note",
+    "title": "Review note",
+    "chapter": "Mobile app",
+    "exercise": "Check the audience and compare member and permitted admin actions.",
+    "width": 390,
+    "height": 844,
+    "dark": "dark/app-note.webp",
+    "light": "light/app-note.webp"
+  },
+  {
+    "route": "app-sync",
+    "title": "Sync status",
+    "chapter": "Mobile app",
+    "exercise": "Check the last complete refresh and a superseded version.",
+    "width": 390,
+    "height": 844,
+    "dark": "dark/app-sync.webp",
+    "light": "light/app-sync.webp"
+  },
+  {
     "route": "foundations",
     "title": "Design language",
     "chapter": "Foundation",

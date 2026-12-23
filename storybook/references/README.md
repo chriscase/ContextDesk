@@ -107,6 +107,18 @@ Desktop and browser views use 1440 × 900 CSS pixels. Phone views use 390 × 844
 | [Devices](../specs/mobile-app.md#app-devices) | [Dark](dark/app-devices.webp) | [Light](light/app-devices.webp) | [E6-05](../plan/06-mobile-app.md#e6-05-confirm-sign-out-and-recover-a-lost-device) |
 | [Workspace access](../specs/mobile-app.md#app-access) | [Dark](dark/app-access.webp) | [Light](light/app-access.webp) | [E6-04](../plan/06-mobile-app.md#e6-04-select-the-right-account-and-workspace) |
 | [Sign out](../specs/mobile-app.md#app-sign-out) | [Dark](dark/app-sign-out.webp) | [Light](light/app-sign-out.webp) | [E6-05](../plan/06-mobile-app.md#e6-05-confirm-sign-out-and-recover-a-lost-device) |
+| [Home](../specs/mobile-app.md#app-home) | [Dark](dark/app-home.webp) | [Light](light/app-home.webp) | [E6-06](../plan/06-mobile-app.md#e6-06-resume-work-in-the-selected-workspace) |
+| [Search](../specs/mobile-app.md#app-search) | [Dark](dark/app-search.webp) | [Light](light/app-search.webp) | [E6-07](../plan/06-mobile-app.md#e6-07-find-a-passage-and-check-the-original) |
+| [Search results](../specs/mobile-app.md#app-results) | [Dark](dark/app-results.webp) | [Light](light/app-results.webp) | [E6-07](../plan/06-mobile-app.md#e6-07-find-a-passage-and-check-the-original) |
+| [Source passage](../specs/mobile-app.md#app-passage) | [Dark](dark/app-passage.webp) | [Light](light/app-passage.webp) | [E6-07](../plan/06-mobile-app.md#e6-07-find-a-passage-and-check-the-original) |
+| [Ask](../specs/mobile-app.md#app-ask) | [Dark](dark/app-ask.webp) | [Light](light/app-ask.webp) | [E6-08](../plan/06-mobile-app.md#e6-08-check-an-answer-against-numbered-evidence) |
+| [History](../specs/mobile-app.md#app-history) | [Dark](dark/app-history.webp) | [Light](light/app-history.webp) | [E6-08](../plan/06-mobile-app.md#e6-08-check-an-answer-against-numbered-evidence) |
+| [Sources](../specs/mobile-app.md#app-sources) | [Dark](dark/app-sources.webp) | [Light](light/app-sources.webp) | [E6-09](../plan/06-mobile-app.md#e6-09-understand-which-sources-and-skills-are-available) |
+| [Source details](../specs/mobile-app.md#app-source) | [Dark](dark/app-source.webp) | [Light](light/app-source.webp) | [E6-09](../plan/06-mobile-app.md#e6-09-understand-which-sources-and-skills-are-available) |
+| [Skills](../specs/mobile-app.md#app-skills) | [Dark](dark/app-skills.webp) | [Light](light/app-skills.webp) | [E6-09](../plan/06-mobile-app.md#e6-09-understand-which-sources-and-skills-are-available) |
+| [Memory](../specs/mobile-app.md#app-memory) | [Dark](dark/app-memory.webp) | [Light](light/app-memory.webp) | [E6-10](../plan/06-mobile-app.md#e6-10-review-drafts-before-making-memory-shared) |
+| [Review note](../specs/mobile-app.md#app-note) | [Dark](dark/app-note.webp) | [Light](light/app-note.webp) | [E6-10](../plan/06-mobile-app.md#e6-10-review-drafts-before-making-memory-shared) |
+| [Sync status](../specs/mobile-app.md#app-sync) | [Dark](dark/app-sync.webp) | [Light](light/app-sync.webp) | [E6-11](../plan/06-mobile-app.md#e6-11-account-for-every-completed-sync-page) |
 
 ## Foundation
 

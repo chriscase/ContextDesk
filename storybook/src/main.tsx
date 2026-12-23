@@ -94,6 +94,18 @@ const screens: Record<
   'app-devices': MobileApp,
   'app-access': MobileApp,
   'app-sign-out': MobileApp,
+  'app-home': MobileApp,
+  'app-search': MobileApp,
+  'app-results': MobileApp,
+  'app-passage': MobileApp,
+  'app-ask': MobileApp,
+  'app-history': MobileApp,
+  'app-sources': MobileApp,
+  'app-source': MobileApp,
+  'app-skills': MobileApp,
+  'app-memory': MobileApp,
+  'app-note': MobileApp,
+  'app-sync': MobileApp,
   approval: Mobile,
 }
 
