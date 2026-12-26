@@ -358,18 +358,65 @@ describe("TimelineNavigator", () => {
     );
   });
 
-  it("keeps cautious labels and gives no count for legacy mixed summaries", async () => {
-    showTimeline({ ...summary, timeQuality: "mixed" });
-    expect(
-      (await screen.findByTestId("timeline-no-clock-time")).textContent,
-    ).toBe(
-      "Some matching events have no clock time; their count is unavailable.",
+  it("withholds the chart and explains legacy mixed summaries without orderOnly", async () => {
+    showTimeline(
+      { ...summary, timeQuality: "mixed" },
+      { residentEvents: [noClockRow], viewportEvent: noClockRow },
     );
-    expect(
-      screen.getByLabelText("Timeline position").getAttribute("title"),
-    ).toMatch(/^mixed time\/order/);
-    expect(screen.queryByText(/on the timeline/)).toBeNull();
+    const note = await screen.findByTestId("timeline-no-clock-time");
+    expect(note.textContent).toContain("their count is unavailable");
+    expect(note.textContent).toContain("Use the event list");
+    expect(screen.queryByLabelText("Timeline position")).toBeNull();
+    expect(screen.queryByTestId("timeline-navigator-bars")).toBeNull();
+    expect(screen.queryByTestId("timeline-resident-range")).toBeNull();
+    expect(screen.queryByTestId("timeline-bucket-detail")).toBeNull();
+    expect(screen.queryByText(/fixed slots/)).toBeNull();
+    expect(host.hostLogQueryEvents).not.toHaveBeenCalled();
   });
+
+  it.each(["Enter", " ", "F10", "ContextMenu"])(
+    "requires a new preview before %j after scrolling to an untimed row",
+    async (key) => {
+      const props = {
+        corpusId: "c1",
+        filter: { wallTimeOnly: false },
+        residentEvents: [],
+        onSeekSeq: vi.fn(),
+      };
+      const { rerender } = showTimeline(mixed, {
+        ...props,
+        viewportEvent: target,
+      });
+      const slider = await screen.findByLabelText("Timeline position");
+      expect((slider as HTMLInputElement).value).toBe("3");
+      rerender(<TimelineNavigator {...props} viewportEvent={noClockRow} />);
+      fireEvent.focus(slider);
+      fireEvent.keyDown(slider, { key, shiftKey: key === "F10" });
+      expect(host.hostLogQueryEvents).not.toHaveBeenCalled();
+      expect(screen.queryByTestId("timeline-bucket-detail")).toBeNull();
+      expect(screen.getByTestId("timeline-current-summary").textContent).toBe(
+        "Top visible row has no clock time",
+      );
+
+      moveTimelineTo(0);
+      fireEvent.keyDown(slider, { key, shiftKey: key === "F10" });
+      if (key === "F10" || key === "ContextMenu") {
+        expect(
+          screen.getByTestId("timeline-bucket-detail").textContent,
+        ).toContain("30 events");
+        expect(host.hostLogQueryEvents).not.toHaveBeenCalled();
+      } else {
+        await screen.findByText(/Moved to seq 77/);
+        expect(host.hostLogQueryEvents).toHaveBeenCalledWith(
+          "c1",
+          expect.objectContaining({
+            timeFrom: summary.spanFrom,
+            wallTimeOnly: true,
+          }),
+        );
+      }
+    },
+  );
 
   it("explains an empty order-only lane only on the clock axis", async () => {
     showTimeline(

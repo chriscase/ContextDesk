@@ -2735,6 +2735,21 @@ describe("LogExplorer shell", () => {
     expect(document.activeElement).toBe(trigger);
   });
 
+  it("keeps the event list available when mixed coverage cannot be separated", async () => {
+    const timeline = vi.mocked(host.hostLogSharedTimelineSummary);
+    const fixture = await timeline.getMockImplementation()!("c1");
+    await timeline.withImplementation(
+      async () => ({ ...fixture, timeQuality: "mixed", orderOnly: undefined }),
+      async () => {
+        render(<LogExplorer corpusId="c1" />);
+        await screen.findByText(/Use the event list to review matches/);
+        expect(screen.queryByLabelText("Timeline position")).toBeNull();
+        const list = screen.getByTestId("virtualized-event-list");
+        expect(within(list).getByText(/auth failure/)).toBeTruthy();
+      },
+    );
+  });
+
   it("hides the timeline cursor on an untimed All evidence row without querying on scroll", async () => {
     const page = eventPage("fixture.log", "mixed", 10);
     page.events.forEach((event, index) => {
