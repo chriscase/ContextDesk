@@ -215,6 +215,413 @@ describe("TimelineNavigator", () => {
     );
   });
 
+  const orderOnly = { count: 3, firstSeq: 17123, lastSeq: 18141 };
+  const mixed: host.SharedTimelineSummaryDto = {
+    ...summary,
+    timeQuality: "mixed",
+    totalMatched: 45,
+    orderOnly,
+  };
+  const byOrder: host.SharedTimelineSummaryDto = {
+    ...summary,
+    timeQuality: "order_only",
+    orderOnly: { count: 42, firstSeq: 1, lastSeq: 42 },
+  };
+  const noClockRow: host.ExplorerEventDto = {
+    ...target,
+    seq: 17123,
+    timeQuality: "order_only",
+  };
+
+  function showTimeline(
+    result: host.SharedTimelineSummaryDto,
+    props: Partial<React.ComponentProps<typeof TimelineNavigator>> = {},
+  ) {
+    vi.mocked(host.hostLogSharedTimelineSummary).mockResolvedValue(result);
+    return render(
+      <TimelineNavigator
+        corpusId="c1"
+        filter={{ wallTimeOnly: false }}
+        residentEvents={[]}
+        onSeekSeq={vi.fn()}
+        {...props}
+      />,
+    );
+  }
+
+  it("keeps 3 untimed matches separate from 471 errors in 96 slots through a seek", async () => {
+    const spanFrom = 1_735_986_749;
+    const counts = Array<number>(96).fill(0);
+    for (let i = 0; i < 471; i++) counts[Math.floor((i * 10) / 49)]++;
+    vi.mocked(host.hostLogQueryEvents).mockResolvedValue({
+      events: [{ ...target, ts: spanFrom }],
+      totalMatched: counts[0],
+      nextCursor: null,
+      timeQuality: "wall",
+    });
+    showTimeline({
+      ...mixed,
+      totalMatched: 474,
+      spanFrom,
+      spanTo: spanFrom + 4701,
+      bucketWidth: 49,
+      bucketCount: 96,
+      buckets: counts.map((_, index) => ({
+        index,
+        start: spanFrom + index * 49,
+        end: spanFrom + Math.min(4701, (index + 1) * 49),
+      })),
+      counts,
+      severitySeries: summary.severitySeries.map(({ severity }) => ({
+        severity,
+        counts: severity === "error" ? counts : Array<number>(96).fill(0),
+      })),
+    });
+    const note = await screen.findByTestId("timeline-no-clock-time");
+    expect(note.getAttribute("role")).toBe("note");
+    expect(note.textContent).toBe(
+      "3 matching events have no clock time and are not on this chart (seq 17123–18141).",
+    );
+    expect(
+      screen.getByText(
+        "474 matching events · 471 on the timeline in 96 fixed slots",
+      ),
+    ).toBeTruthy();
+    const slots = screen.getAllByTestId(/^timeline-bucket-\d+$/);
+    expect(slots).toHaveLength(96);
+    expect(counts.reduce((a, b) => a + b, 0)).toBe(471);
+    moveTimelineTo(0, true);
+    expect(screen.getByText(/Seeking /)).toBeTruthy();
+    expect(screen.getByTestId("timeline-no-clock-time")).toBe(note);
+    await screen.findByText(/Moved to seq 77/);
+    expect(screen.getByTestId("timeline-no-clock-time")).toBe(note);
+  });
+
+  it("leaves wall status and UTC labels unchanged without a note", async () => {
+    showTimeline(summary);
+    await screen.findByText("42 matching events summarized in 4 fixed slots");
+    expect(screen.queryByTestId("timeline-no-clock-time")).toBeNull();
+    expect(
+      screen.getByLabelText("Timeline position").getAttribute("title"),
+    ).toContain("2023-");
+  });
+
+  it("shows no note for an empty result", async () => {
+    showTimeline({
+      ...summary,
+      timeQuality: "order_only",
+      totalMatched: 0,
+      bucketCount: 0,
+      spanFrom: null,
+      spanTo: null,
+      counts: [],
+      buckets: [],
+      severitySeries: [],
+    });
+    await screen.findByText("No events match the current filters");
+    expect(screen.queryByTestId("timeline-no-clock-time")).toBeNull();
+  });
+
+  it("keeps all order-only matches on the chart without subtracting them", async () => {
+    showTimeline(byOrder);
+    await screen.findByText("42 matching events summarized in 4 fixed slots");
+    expect(screen.getByTestId("timeline-no-clock-time").textContent).toBe(
+      "None of the 42 matching events have a clock time. This chart shows event order.",
+    );
+    expect(screen.queryByText(/on the timeline/)).toBeNull();
+  });
+
+  it("uses singular copy and one plain sequence number for a single off-chart match", async () => {
+    showTimeline({
+      ...mixed,
+      totalMatched: 43,
+      orderOnly: { count: 1, firstSeq: 17123, lastSeq: 17123 },
+    });
+    expect(
+      (await screen.findByTestId("timeline-no-clock-time")).textContent,
+    ).toBe(
+      "1 matching event has no clock time and is not on this chart (seq 17123).",
+    );
+  });
+
+  it("uses singular copy for one order-only match", async () => {
+    showTimeline({
+      ...byOrder,
+      totalMatched: 1,
+      counts: [1, 0, 0, 0],
+      orderOnly: { count: 1, firstSeq: 1, lastSeq: 1 },
+    });
+    expect(
+      (await screen.findByTestId("timeline-no-clock-time")).textContent,
+    ).toBe(
+      "The 1 matching event has no clock time. This chart shows event order.",
+    );
+  });
+
+  it("withholds the chart and explains legacy mixed summaries without orderOnly", async () => {
+    showTimeline(
+      { ...summary, timeQuality: "mixed" },
+      { residentEvents: [noClockRow], viewportEvent: noClockRow },
+    );
+    const note = await screen.findByTestId("timeline-no-clock-time");
+    expect(note.textContent).toContain("their count is unavailable");
+    expect(note.textContent).toContain("Use the event list");
+    expect(screen.queryByLabelText("Timeline position")).toBeNull();
+    expect(screen.queryByTestId("timeline-navigator-bars")).toBeNull();
+    expect(screen.queryByTestId("timeline-resident-range")).toBeNull();
+    expect(screen.queryByTestId("timeline-bucket-detail")).toBeNull();
+    expect(screen.queryByText(/fixed slots/)).toBeNull();
+    expect(host.hostLogQueryEvents).not.toHaveBeenCalled();
+  });
+
+  it.each(["Enter", " ", "F10", "ContextMenu"])(
+    "requires a new preview before %j after scrolling to an untimed row",
+    async (key) => {
+      const props = {
+        corpusId: "c1",
+        filter: { wallTimeOnly: false },
+        residentEvents: [],
+        onSeekSeq: vi.fn(),
+      };
+      const { rerender } = showTimeline(mixed, {
+        ...props,
+        viewportEvent: target,
+      });
+      const slider = await screen.findByLabelText("Timeline position");
+      expect((slider as HTMLInputElement).value).toBe("3");
+      rerender(<TimelineNavigator {...props} viewportEvent={noClockRow} />);
+      fireEvent.focus(slider);
+      fireEvent.keyDown(slider, { key, shiftKey: key === "F10" });
+      expect(host.hostLogQueryEvents).not.toHaveBeenCalled();
+      expect(screen.queryByTestId("timeline-bucket-detail")).toBeNull();
+      expect(screen.getByTestId("timeline-current-summary").textContent).toBe(
+        "Top visible row has no clock time",
+      );
+
+      moveTimelineTo(0);
+      fireEvent.keyDown(slider, { key, shiftKey: key === "F10" });
+      if (key === "F10" || key === "ContextMenu") {
+        expect(
+          screen.getByTestId("timeline-bucket-detail").textContent,
+        ).toContain("30 events");
+        expect(host.hostLogQueryEvents).not.toHaveBeenCalled();
+      } else {
+        await screen.findByText(/Moved to seq 77/);
+        expect(host.hostLogQueryEvents).toHaveBeenCalledWith(
+          "c1",
+          expect.objectContaining({
+            timeFrom: summary.spanFrom,
+            wallTimeOnly: true,
+          }),
+        );
+      }
+    },
+  );
+
+  it("explains an empty order-only lane only on the clock axis", async () => {
+    showTimeline(
+      {
+        ...mixed,
+        lanes: [
+          {
+            laneIndex: 0,
+            sourceCount: 1,
+            timeQuality: "wall",
+            totalMatched: 42,
+            counts: summary.counts,
+          },
+          {
+            laneIndex: 1,
+            sourceCount: 1,
+            timeQuality: "order_only",
+            totalMatched: 3,
+            counts: [0, 0, 0, 0],
+            orderOnly,
+          },
+        ],
+      },
+      {
+        lanes: [
+          { id: "a", label: "Clock", sources: ["clock.log"] },
+          { id: "b", label: "File", sources: ["file.log"] },
+        ],
+      },
+    );
+    const coverage = await screen.findByTestId("timeline-lane-coverage");
+    const clock = coverage.querySelector('[data-timeline-lane-id="a"]')!;
+    const file = coverage.querySelector('[data-timeline-lane-id="b"]')!;
+    expect(clock.textContent).toContain("wall clock");
+    expect(clock.textContent).not.toContain("with no clock time");
+    expect(file.textContent).toContain(
+      "order only (not calendar time) · 3 with no clock time",
+    );
+    expect(file.querySelectorAll('i[data-count="0"]')).toHaveLength(4);
+    expect(
+      file.querySelectorAll(".log-explorer__navigator-lane-slot--filled"),
+    ).toHaveLength(0);
+  });
+
+  it("does not mark event-order lane counts as missing from their own slots", async () => {
+    const lane = {
+      sourceCount: 1,
+      timeQuality: "order_only" as const,
+      totalMatched: 21,
+      counts: [15, 0, 0, 6],
+      orderOnly: { count: 21, firstSeq: 1, lastSeq: 41 },
+    };
+    showTimeline(
+      {
+        ...byOrder,
+        lanes: [
+          { ...lane, laneIndex: 0 },
+          {
+            ...lane,
+            laneIndex: 1,
+            orderOnly: { count: 21, firstSeq: 2, lastSeq: 42 },
+          },
+        ],
+      },
+      {
+        lanes: [
+          { id: "a", label: "First", sources: ["first.log"] },
+          { id: "b", label: "Second", sources: ["second.log"] },
+        ],
+      },
+    );
+    const coverage = await screen.findByTestId("timeline-lane-coverage");
+    expect(
+      coverage.querySelectorAll(".log-explorer__navigator-lane-slot--filled"),
+    ).toHaveLength(4);
+    expect(coverage.textContent).not.toContain("with no clock time");
+  });
+
+  it("labels mixed clock slots as UTC even for early dates", async () => {
+    showTimeline({
+      ...mixed,
+      spanFrom: 0,
+      spanTo: 40,
+      buckets: summary.buckets.map(({ index }) => ({
+        index,
+        start: index * 10,
+        end: index * 10 + 10,
+      })),
+    });
+    const slider = await screen.findByLabelText("Timeline position");
+    fireEvent.focus(slider);
+    expect(slider.getAttribute("aria-valuetext")).toMatch(
+      /^00:00:00Z .*wall clock$/,
+    );
+    expect(slider.title).toContain("1970-");
+    for (const label of [
+      slider.title,
+      slider.getAttribute("aria-valuetext"),
+      screen.getByTestId("timeline-current-summary").textContent,
+      screen.getByTestId("timeline-bucket-detail").textContent,
+      document.querySelector(".timeline-navigator__axis")!.textContent,
+    ]) {
+      expect(label).toContain("Z");
+      expect(label).not.toMatch(/mixed time\/order|~|order/i);
+    }
+  });
+
+  it("hides the clock cursor on each untimed row and restores it on hover and wall rows", async () => {
+    vi.mocked(host.hostLogSharedTimelineSummary).mockResolvedValue(mixed);
+    const view = (viewportEvent: host.ExplorerEventDto) => (
+      <TimelineNavigator
+        corpusId="c1"
+        filter={{}}
+        residentEvents={[]}
+        viewportEvent={viewportEvent}
+        onSeekSeq={vi.fn()}
+      />
+    );
+    const { rerender } = render(view({ ...target, ts: 1_700_000_005 }));
+    const bars = await screen.findByTestId("timeline-navigator-bars");
+    const marker = () =>
+      bars.querySelector<HTMLElement>(".timeline-navigator__preview-marker");
+    const expectHidden = () => {
+      expect(marker()).toBeNull();
+      expect(
+        screen
+          .getByLabelText("Timeline position")
+          .getAttribute("aria-valuetext"),
+      ).toBe("Top visible row has no clock time");
+      expect(
+        bars.querySelector(".log-explorer__navigator-bucket--active"),
+      ).toBeNull();
+      expect(screen.getByTestId("timeline-current-summary").textContent).toBe(
+        "Top visible row has no clock time",
+      );
+    };
+    await waitFor(() => expect(marker()?.style.left).toBe("12.5%"));
+    rerender(view(noClockRow));
+    expectHidden();
+    vi.spyOn(bars, "getBoundingClientRect").mockReturnValue(
+      new DOMRect(0, 0, 100, 100),
+    );
+    fireEvent.pointerMove(bars, { clientX: 75, pointerId: 1 });
+    expect(marker()?.style.left).toBe("75%");
+    rerender(view({ ...noClockRow, seq: 18141 }));
+    expectHidden();
+    rerender(view({ ...target, ts: 1_700_000_035 }));
+    expect(marker()?.style.left).toBe("87.5%");
+    expect(host.hostLogSharedTimelineSummary).toHaveBeenCalledTimes(1);
+    expect(host.hostLogQueryEvents).not.toHaveBeenCalled();
+  });
+
+  it("ignores an in-range order-only timestamp for clock residency", async () => {
+    showTimeline(mixed, { residentEvents: [noClockRow] });
+    const slot = await screen.findByTestId("timeline-bucket-3");
+    expect(slot.className).not.toContain("--resident");
+    expect(screen.queryByTestId("timeline-resident-range")).toBeNull();
+  });
+
+  it("restricts mixed slot seeks to wall time even in All evidence", async () => {
+    showTimeline(mixed, { viewportEvent: noClockRow });
+    await screen.findByTestId("timeline-bucket-3");
+    const slider = screen.getByLabelText("Timeline position");
+    fireEvent.keyDown(slider, { key: "End" });
+    moveTimelineTo(3);
+    expect(
+      document.querySelector(".timeline-navigator__preview-marker"),
+    ).toBeTruthy();
+    expect(host.hostLogQueryEvents).not.toHaveBeenCalled();
+    fireEvent.keyUp(slider, { key: "End" });
+    await screen.findByText(/Moved to seq 77/);
+    expect(host.hostLogQueryEvents).toHaveBeenCalledWith(
+      "c1",
+      expect.objectContaining({
+        wallTimeOnly: true,
+        timeFrom: 1_700_000_030,
+        timeTo: 1_700_000_040,
+      }),
+    );
+    expect(
+      document.querySelector(".timeline-navigator__preview-marker"),
+    ).toBeTruthy();
+  });
+
+  it("retains order-only residency, cursor and seeks on an event-order axis", async () => {
+    vi.mocked(host.hostLogQueryEvents).mockResolvedValue({
+      events: [noClockRow],
+      totalMatched: 1,
+      nextCursor: null,
+      timeQuality: "order_only",
+    });
+    showTimeline(byOrder, {
+      residentEvents: [noClockRow],
+      viewportEvent: noClockRow,
+    });
+    const slot = await screen.findByTestId("timeline-bucket-3");
+    expect(slot.className).toContain("--resident");
+    expect(slot.className).toContain("--active");
+    moveTimelineTo(3, true);
+    await screen.findByText(/Moved to seq 17123/);
+    expect(
+      vi.mocked(host.hostLogQueryEvents).mock.calls[0][1]?.wallTimeOnly,
+    ).not.toBe(true);
+  });
+
   it("is visible by default, collapses accessibly, and does no work while closed", async () => {
     const { rerender } = render(
       <TimelineNavigator
@@ -854,7 +1261,7 @@ describe("TimelineNavigator", () => {
         corpusId="c1"
         filter={{}}
         residentEvents={[]}
-        viewportTimestamp={1_700_000_005}
+        viewportEvent={{ seq: 1, ts: 1_700_000_005, timeQuality: "wall" }}
         onSeekSeq={vi.fn()}
       />,
     );
@@ -871,7 +1278,7 @@ describe("TimelineNavigator", () => {
         corpusId="c1"
         filter={{}}
         residentEvents={[]}
-        viewportTimestamp={1_700_000_035}
+        viewportEvent={{ seq: 2, ts: 1_700_000_035, timeQuality: "wall" }}
         onSeekSeq={vi.fn()}
       />,
     );

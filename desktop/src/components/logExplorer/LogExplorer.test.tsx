@@ -2735,6 +2735,96 @@ describe("LogExplorer shell", () => {
     expect(document.activeElement).toBe(trigger);
   });
 
+  it("keeps the event list available when mixed coverage cannot be separated", async () => {
+    const timeline = vi.mocked(host.hostLogSharedTimelineSummary);
+    const fixture = await timeline.getMockImplementation()!("c1");
+    await timeline.withImplementation(
+      async () => ({ ...fixture, timeQuality: "mixed", orderOnly: undefined }),
+      async () => {
+        render(<LogExplorer corpusId="c1" />);
+        await screen.findByText(/Use the event list to review matches/);
+        expect(screen.queryByLabelText("Timeline position")).toBeNull();
+        const list = screen.getByTestId("virtualized-event-list");
+        expect(within(list).getByText(/auth failure/)).toBeTruthy();
+      },
+    );
+  });
+
+  it("hides the timeline cursor on an untimed All evidence row without querying on scroll", async () => {
+    const page = eventPage("fixture.log", "mixed", 10);
+    page.events.forEach((event, index) => {
+      event.timeQuality = index === 4 ? "order_only" : "wall";
+    });
+    const seq = page.events[4].seq;
+    vi.mocked(host.hostLogFacets).mockResolvedValue({
+      sources: { "fixture.log": 10 },
+      levels: { info: 10 },
+      services: {},
+      hosts: {},
+      timeQuality: "mixed",
+      wallEventCount: 9,
+      orderOnlyEventCount: 1,
+    });
+    vi.mocked(host.hostLogQueryEvents).mockImplementation(async (_, query) =>
+      query?.wallTimeOnly
+        ? {
+            ...page,
+            timeQuality: "wall",
+            totalMatched: 9,
+            events: page.events.filter((row) => row.timeQuality === "wall"),
+          }
+        : page,
+    );
+    const timeline = vi.mocked(host.hostLogSharedTimelineSummary);
+    const original = timeline.getMockImplementation()!;
+    const start = page.events[0].ts;
+    timeline.mockImplementation(async (_, query) => ({
+      timeQuality: query?.wallTimeOnly ? "wall" : "mixed",
+      totalMatched: query?.wallTimeOnly ? 9 : 10,
+      orderOnly: query?.wallTimeOnly
+        ? undefined
+        : { count: 1, firstSeq: seq, lastSeq: seq },
+      spanFrom: start,
+      spanTo: start + 10,
+      bucketWidth: 5,
+      bucketCount: 2,
+      buckets: [
+        { index: 0, start, end: start + 5 },
+        { index: 1, start: start + 5, end: start + 10 },
+      ],
+      counts: [4, 5],
+      severitySeries: [{ severity: "info", counts: [4, 5] }],
+      lanes: [],
+    }));
+    try {
+      render(<LogExplorer corpusId="c1" />);
+      await screen.findByText("9 matching events summarized in 2 fixed slots");
+      expect(screen.queryByTestId("timeline-no-clock-time")).toBeNull();
+      fireEvent.click(await screen.findByTestId("time-evidence-scope-toggle"));
+      await screen.findByText(/fixture\.log event 4/);
+      await screen.findByTestId("timeline-no-clock-time");
+      const list = screen.getByTestId("virtualized-event-list");
+      const bars = screen.getByTestId("timeline-navigator-bars");
+      const marker = () =>
+        bars.querySelector(".timeline-navigator__preview-marker");
+      expect(marker()).toBeTruthy();
+      const queries = vi.mocked(host.hostLogQueryEvents).mock.calls.length;
+      const summaries = timeline.mock.calls.length;
+      Object.defineProperties(list, {
+        clientHeight: { configurable: true, value: 56 },
+        scrollHeight: { configurable: true, value: 280 },
+        scrollTop: { configurable: true, writable: true, value: 112 },
+      });
+      fireEvent.scroll(list);
+      await screen.findByText("Top visible row has no clock time");
+      expect(marker()).toBeNull();
+      expect(host.hostLogQueryEvents).toHaveBeenCalledTimes(queries);
+      expect(timeline).toHaveBeenCalledTimes(summaries);
+    } finally {
+      timeline.mockImplementation(original);
+    }
+  });
+
   it("moves the timeline cursor with the visible log viewport without backend work", async () => {
     vi.mocked(host.hostLogQueryEvents).mockResolvedValue(
       eventPage("api.log", "wall", 10, 1_700_000_000),

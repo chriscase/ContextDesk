@@ -557,6 +557,8 @@ abbreviation mapping, and non-destructive skew review.
   defensible wall time.
 - Missing events are visible gaps, not synthetic rows.
 - The range timeline is a bounded aggregate, not an event-body transfer.
+- Events without a clock time never enter a clock-axis slot. The timeline
+  states how many matching events have no clock time.
 - Dense fixed buckets should represent zero counts explicitly and use one
   shared axis for severity and lane tracks.
 - A long blank duration must remain a gap; future compressed-gap views need

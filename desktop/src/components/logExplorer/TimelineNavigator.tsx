@@ -1,6 +1,7 @@
 import {
   useCallback,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -40,6 +41,7 @@ import {
 import "./TimelineNavigator.css";
 
 const NAVIGATOR_BUCKETS = 96;
+const NO_CLOCK_ROW = "Top visible row has no clock time";
 /**
  * Below this measured topline width the severity legend drops its words and
  * keeps letter glyphs only, so the error-present chip and the interval label
@@ -132,7 +134,7 @@ type Props = {
   emptySourceScope?: boolean;
   residentEvents: ExplorerEventDto[];
   /** First visible authoritative event in the lane most recently scrolled. */
-  viewportTimestamp?: number | null;
+  viewportEvent?: Pick<ExplorerEventDto, "seq" | "ts" | "timeQuality"> | null;
   lanes?: {
     id: string;
     label: string;
@@ -194,9 +196,38 @@ function bucketBounds(summary: SharedTimelineSummaryDto, index: number) {
   );
 }
 
+// Only a mixed result with a separate order segment excludes rows from
+// its slots. On an event-order axis the segment describes the slots themselves.
+function timelineAxis({ timeQuality, orderOnly }: SharedTimelineSummaryDto) {
+  if (timeQuality === "mixed" && orderOnly) {
+    return { quality: "wall" as const, excluded: orderOnly };
+  }
+  return { quality: timeQuality, excluded: null };
+}
+
+function noClockNote(summary: SharedTimelineSummaryDto) {
+  const { totalMatched } = summary;
+  if (!totalMatched) return null;
+  const { quality, excluded } = timelineAxis(summary);
+  if (quality === "order_only") {
+    return totalMatched === 1
+      ? "The 1 matching event has no clock time. This chart shows event order."
+      : `None of the ${totalMatched.toLocaleString()} matching events have a clock time. This chart shows event order.`;
+  }
+  if (quality === "mixed") {
+    return "Some matching events have no clock time; their count is unavailable. The timeline cannot separate these events from clock times. Use the event list to review matches.";
+  }
+  if (!excluded) return null;
+  const { count, firstSeq, lastSeq } = excluded;
+  return count === 1
+    ? `1 matching event has no clock time and is not on this chart (seq ${firstSeq}).`
+    : `${count.toLocaleString()} matching events have no clock time and are not on this chart (seq ${firstSeq}–${lastSeq}).`;
+}
+
 function compactTime(summary: SharedTimelineSummaryDto, ts: number) {
-  if (summary.timeQuality === "order_only") return `order ${ts}`;
-  if (summary.timeQuality === "mixed" && ts < 946_684_800) {
+  const { quality } = timelineAxis(summary);
+  if (quality === "order_only") return `order ${ts}`;
+  if (quality === "mixed" && ts < 946_684_800) {
     return `~order ${ts}`;
   }
   try {
@@ -211,7 +242,7 @@ function compactTime(summary: SharedTimelineSummaryDto, ts: number) {
       startDay === endDay
         ? `${iso.slice(11, 19)}Z`
         : `${iso.slice(0, 10)} ${iso.slice(11, 16)}Z`;
-    return `${summary.timeQuality === "mixed" ? "~" : ""}${label}`;
+    return `${quality === "mixed" ? "~" : ""}${label}`;
   } catch {
     return "invalid time";
   }
@@ -219,10 +250,11 @@ function compactTime(summary: SharedTimelineSummaryDto, ts: number) {
 
 function bucketLabel(summary: SharedTimelineSummaryDto, index: number) {
   const { start, end } = bucketBounds(summary, index);
-  if (summary.timeQuality === "wall") {
+  const { quality } = timelineAxis(summary);
+  if (quality === "wall") {
     return `${formatCanonicalUtc(start)}–${formatCanonicalUtc(Math.max(start, end - 1))}`;
   }
-  if (summary.timeQuality === "order_only") {
+  if (quality === "order_only") {
     return `order ${start}–${Math.max(start, end - 1)}`;
   }
   return `mixed time/order ${start}–${Math.max(start, end - 1)}`;
@@ -246,12 +278,16 @@ export function TimelineNavigator({
   ready = true,
   emptySourceScope = false,
   residentEvents,
-  viewportTimestamp = null,
+  viewportEvent = null,
   lanes = [],
   onSeekSeq,
 }: Props) {
   const [open, setOpen] = useState(true);
-  const [summary, setSummary] = useState<SharedTimelineSummaryDto | null>(null);
+  const [response, setResponse] = useState<SharedTimelineSummaryDto | null>(null);
+  // Keep the original quality for metric attachment checks. Only an unambiguous
+  // axis may drive the chart, viewport, resident window or seek query.
+  const summary =
+    response && timelineAxis(response).quality !== "mixed" ? response : null;
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [laneSummaries, setLaneSummaries] = useState<LaneSummaryState[]>([]);
@@ -431,7 +467,7 @@ export function TimelineNavigator({
       summaryRequest.current += 1;
       setLoading(true);
       setError(null);
-      setSummary(null);
+      setResponse(null);
       setLaneSummaries([]);
       setCommittedIndex(null);
       setStatus("Waiting for first evidence rows…");
@@ -441,7 +477,7 @@ export function TimelineNavigator({
       summaryRequest.current += 1;
       setLoading(false);
       setError(null);
-      setSummary(null);
+      setResponse(null);
       setLaneSummaries([]);
       setStatus("No events match the visible lane sources");
       return;
@@ -449,7 +485,7 @@ export function TimelineNavigator({
     const request = ++summaryRequest.current;
     setLoading(true);
     setError(null);
-    setSummary(null);
+    setResponse(null);
     setLaneSummaries([]);
     setCommittedIndex(null);
     setStatus("Loading bounded timeline summary…");
@@ -471,8 +507,19 @@ export function TimelineNavigator({
     )
       .then((next) => {
         if (request !== summaryRequest.current) return;
-        setSummary(next);
+        setResponse(next);
         setPreviewIndex(0);
+        const { quality, excluded } = timelineAxis(next);
+        if (quality === "mixed") {
+          setSharedCursorTimestamp(null);
+          setLaneSummaries([]);
+          setStatus(
+            next.totalMatched
+              ? "Timeline unavailable"
+              : "No events match the current filters",
+          );
+          return;
+        }
         setSharedCursorTimestamp(next.spanFrom);
         setLaneSummaries(
           lanes.length > 1
@@ -489,16 +536,19 @@ export function TimelineNavigator({
               })
             : [],
         );
+        const coverage = excluded
+          ? `· ${(next.totalMatched - excluded.count).toLocaleString()} on the timeline`
+          : "summarized";
         setStatus(
           next.totalMatched === 0
             ? "No events match the current filters"
-            : `${next.totalMatched.toLocaleString()} matching events summarized in ${next.bucketCount} fixed slots`,
+            : `${next.totalMatched.toLocaleString()} matching events ${coverage} in ${next.bucketCount} fixed slots`,
         );
       })
       .catch((cause) => {
         if (request !== summaryRequest.current) return;
         setError(String(cause));
-        setSummary(null);
+        setResponse(null);
         setLaneSummaries([]);
         setStatus("Timeline summary unavailable");
       })
@@ -512,6 +562,8 @@ export function TimelineNavigator({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [corpusId, effectiveFilterKey, emptySourceScope, laneKey, open, ready]);
 
+  const clockAxis = summary != null && timelineAxis(summary).quality === "wall";
+  const note = response && noClockNote(response);
   const counts = summary?.counts ?? [];
   const maxCount = Math.max(1, ...counts);
   const sharedCursorPosition =
@@ -546,22 +598,27 @@ export function TimelineNavigator({
       width: `${((to - from) / span) * 100}%`,
     };
   }, [metricSelection, summary]);
+  const cursorVisible = sharedCursorTimestamp != null;
   const visibleDetailIndex =
-    detailIndex ?? (cursorReadingsVisible ? previewIndex : null);
+    detailIndex ?? (cursorVisible && cursorReadingsVisible ? previewIndex : null);
 
-  useEffect(() => {
+  // Different rows may carry the same raw timestamp. Track sequence too.
+  const { seq, ts, timeQuality } = viewportEvent ?? {};
+  useLayoutEffect(() => {
     if (
-      viewportTimestamp == null ||
+      ts == null ||
       summary?.spanFrom == null ||
       summary.spanTo == null ||
       summary.bucketCount === 0
     ) {
       return;
     }
-    const timestamp = Math.max(
-      summary.spanFrom,
-      Math.min(summary.spanTo, viewportTimestamp),
-    );
+    if (clockAxis && timeQuality !== "wall") {
+      setSharedCursorTimestamp(null);
+      setDetailIndex(null);
+      return;
+    }
+    const timestamp = Math.max(summary.spanFrom, Math.min(summary.spanTo, ts));
     const index = Math.max(
       0,
       Math.min(
@@ -571,7 +628,7 @@ export function TimelineNavigator({
     );
     setSharedCursorTimestamp(timestamp);
     setPreviewIndex(index);
-  }, [summary, viewportTimestamp]);
+  }, [summary, clockAxis, seq, ts, timeQuality]);
 
   const residentIndexes = useMemo(() => {
     if (!summary || summary.spanFrom == null || summary.bucketCount === 0) {
@@ -579,13 +636,14 @@ export function TimelineNavigator({
     }
     const indexes = new Set<number>();
     for (const event of residentEvents) {
+      if (clockAxis && event.timeQuality !== "wall") continue;
       const index = Math.floor(
         (event.ts - summary.spanFrom) / summary.bucketWidth,
       );
       if (index >= 0 && index < summary.bucketCount) indexes.add(index);
     }
     return indexes;
-  }, [residentEvents, summary]);
+  }, [residentEvents, summary, clockAxis]);
   const residentRange = useMemo(() => {
     const sorted = [...residentIndexes].sort((a, b) => a - b);
     if (!summary || sorted.length === 0) return null;
@@ -674,11 +732,11 @@ export function TimelineNavigator({
 
   const corpusMetricGate = useMemo(
     () =>
-      metricLoadGate(summary, {
+      metricLoadGate(response, {
         loading,
         error,
       }),
-    [summary, loading, error],
+    [response, loading, error],
   );
   const metricSeriesHaveWallTime =
     metricDocument?.series.every((series) => series.timeQuality === "wall") ??
@@ -795,6 +853,7 @@ export function TimelineNavigator({
     try {
       const page = await hostLogQueryEvents(corpusId, {
         ...effectiveFilter,
+        wallTimeOnly: clockAxis,
         timeFrom: start,
         timeTo: end,
         afterSeq: null,
@@ -907,7 +966,7 @@ export function TimelineNavigator({
               {error}
             </span>
           ) : null}
-          {summary && summary.bucketCount > 0 ? (
+          {response && (response.bucketCount > 0 || note) ? (
             <>
               <div
                 className="timeline-navigator__track"
@@ -918,36 +977,38 @@ export function TimelineNavigator({
                   data-legend-density={legendDensity}
                   ref={observeTopline}
                 >
-                  <span
-                    className="timeline-navigator__error-key"
-                    data-testid="timeline-error-present-key"
-                  >
-                    <b aria-hidden="true">◆</b>
-                    Error present
-                  </span>
-                  <span
-                    className="timeline-navigator__current"
-                    data-testid="timeline-current-summary"
-                  >
-                    {compactTime(
-                      summary,
-                      bucketBounds(summary, previewIndex).start,
-                    )}{" "}
-                    · {counts[previewIndex] ?? 0} events
-                  </span>
-                  <div
-                    className="timeline-navigator__legend"
-                    aria-label="Timeline severity legend"
-                  >
-                    {LEVELS.map(({ key, label, glyph }) => (
-                      <span key={key} data-level={key} title={label}>
-                        <b aria-hidden="true">{glyph}</b>
-                        <span className="timeline-navigator__legend-word">
-                          {label}
-                        </span>
+                  {summary && (
+                    <>
+                      <span
+                        className="timeline-navigator__error-key"
+                        data-testid="timeline-error-present-key"
+                      >
+                        <b aria-hidden="true">◆</b>
+                        Error present
                       </span>
-                    ))}
-                  </div>
+                      <span
+                        className="timeline-navigator__current"
+                        data-testid="timeline-current-summary"
+                      >
+                        {cursorVisible
+                          ? `${compactTime(summary, bucketBounds(summary, previewIndex).start)} · ${counts[previewIndex] ?? 0} events`
+                          : NO_CLOCK_ROW}
+                      </span>
+                      <div
+                        className="timeline-navigator__legend"
+                        aria-label="Timeline severity legend"
+                      >
+                        {LEVELS.map(({ key, label, glyph }) => (
+                          <span key={key} data-level={key} title={label}>
+                            <b aria-hidden="true">{glyph}</b>
+                            <span className="timeline-navigator__legend-word">
+                              {label}
+                            </span>
+                          </span>
+                        ))}
+                      </div>
+                    </>
+                  )}
                   <div className="timeline-navigator__actions">
                     <input
                       ref={metricInputRef}
@@ -1012,220 +1073,236 @@ export function TimelineNavigator({
                     </p>
                   ) : null}
                 </div>
-                <div
-                  className="log-explorer__navigator-bars timeline-navigator__chart"
-                  data-testid="timeline-navigator-bars"
-                  style={{
-                    gridTemplateColumns: `repeat(${summary.bucketCount}, minmax(2px, 1fr))`,
-                  }}
-                  onPointerMove={previewTimelinePointer}
-                  onPointerLeave={() =>
-                    updateCursorVisibility("timeline-pointer", false)
-                  }
-                  onContextMenu={showTimelineContextDetail}
-                >
-                  {residentRange ? (
-                    <span
-                      className="timeline-navigator__resident-range"
-                      data-testid="timeline-resident-range"
-                      style={residentRange}
-                      aria-hidden="true"
-                    />
-                  ) : null}
-                  {timelineSelectionStyle ? (
-                    <span
-                      className="timeline-navigator__selection-range"
-                      data-testid="timeline-selection-range"
-                      style={timelineSelectionStyle}
-                      aria-hidden="true"
-                    />
-                  ) : null}
-                  <span
-                    className="timeline-navigator__error-rail"
-                    data-testid="timeline-error-presence-rail"
-                    aria-hidden="true"
-                  >
-                    {counts.map((_, index) =>
-                      levelCounts(summary, index).error > 0 ? (
-                        <i
-                          key={index}
-                          style={{
-                            left: `${((index + 0.5) / summary.bucketCount) * 100}%`,
-                          }}
-                        />
-                      ) : null,
-                    )}
-                  </span>
-                  {counts.map((count, index) => {
-                    const levels = levelCounts(summary, index);
-                    return (
-                      <span
-                        // Bucket indexes are stable for this summary request.
-                        key={index}
-                        className={[
-                          "log-explorer__navigator-bucket",
-                          "timeline-navigator__bucket",
-                          count === 0
-                            ? "timeline-navigator__bucket--empty"
-                            : "",
-                          residentIndexes.has(index)
-                            ? "log-explorer__navigator-bucket--resident"
-                            : "",
-                          previewIndex === index
-                            ? "log-explorer__navigator-bucket--active"
-                            : "",
-                        ]
-                          .filter(Boolean)
-                          .join(" ")}
-                        data-testid={`timeline-bucket-${index}`}
-                        aria-hidden="true"
-                        style={
-                          {
-                            "--bucket-height":
-                              count === 0
-                                ? "0%"
-                                : `${Math.round((count / maxCount) * 100)}%`,
-                          } as CSSProperties
-                        }
-                      >
-                        <span className="timeline-navigator__stack">
-                          {LEVELS.map(({ key }) =>
-                            levels[key] > 0 ? (
-                              <i
-                                key={key}
-                                data-level={key}
-                                style={{
-                                  height: `${(levels[key] / count) * 100}%`,
-                                }}
-                              />
-                            ) : null,
-                          )}
-                        </span>
-                      </span>
-                    );
-                  })}
-                  <span
-                    className="timeline-navigator__preview-marker"
-                    style={{
-                      left: `${sharedCursorPosition}%`,
-                    }}
-                    aria-hidden="true"
-                  />
-                  {committedIndex != null ? (
-                    <span
-                      className="timeline-navigator__committed-marker"
-                      data-testid="timeline-committed-position"
+                {summary && (
+                  <>
+                    <div
+                      className="log-explorer__navigator-bars timeline-navigator__chart"
+                      data-testid="timeline-navigator-bars"
                       style={{
-                        left: `${((committedIndex + 0.5) / summary.bucketCount) * 100}%`,
+                        gridTemplateColumns: `repeat(${summary.bucketCount}, minmax(2px, 1fr))`,
                       }}
-                      aria-hidden="true"
-                    />
-                  ) : null}
-                  <input
-                    className="timeline-navigator__scrubber"
-                    type="range"
-                    min={0}
-                    max={Math.max(0, summary.bucketCount - 1)}
-                    value={previewIndex}
-                    aria-label="Timeline position"
-                    aria-keyshortcuts="Shift+F10"
-                    aria-describedby={
-                      visibleDetailIndex != null
-                        ? "timeline-bucket-detail"
-                        : undefined
-                    }
-                    aria-valuetext={`${compactTime(summary, bucketBounds(summary, previewIndex).start)} · ${counts[previewIndex]} events${levelSummary(summary, previewIndex) ? ` · ${levelSummary(summary, previewIndex)}` : " · empty"} · ${timeQualityLabel(summary.timeQuality)}${residentIndexes.has(previewIndex) ? " · resident evidence loaded" : ""}${committedIndex === previewIndex ? " · committed position" : ""}`}
-                    title={bucketLabel(summary, previewIndex)}
-                    onFocus={() =>
-                      updateCursorVisibility("timeline-focus", true)
-                    }
-                    onBlur={() => {
-                      updateCursorVisibility("timeline-focus", false);
-                    }}
-                    onChange={(event) => {
-                      const next = Number(event.target.value);
-                      const bucket = bucketBounds(summary, next);
-                      previewTimestamp((bucket.start + bucket.end) / 2);
-                      updateCursorVisibility("timeline-focus", true);
-                    }}
-                    onKeyDown={(event) => {
-                      if (
-                        event.key === "ContextMenu" ||
-                        (event.shiftKey && event.key === "F10")
-                      ) {
-                        event.preventDefault();
-                        setDetailIndex(previewIndex);
-                      } else if (event.key === "Enter" || event.key === " ") {
-                        event.preventDefault();
-                        void seekBucket(previewIndex);
+                      onPointerMove={previewTimelinePointer}
+                      onPointerLeave={() =>
+                        updateCursorVisibility("timeline-pointer", false)
                       }
-                    }}
-                    onPointerUp={(event) =>
-                      void seekBucket(Number(event.currentTarget.value))
-                    }
-                    onKeyUp={(event) => {
-                      if (
-                        event.key === "ArrowLeft" ||
-                        event.key === "ArrowRight" ||
-                        event.key === "Home" ||
-                        event.key === "End"
-                      ) {
-                        void seekBucket(Number(event.currentTarget.value));
-                      }
-                    }}
-                  />
-                </div>
-                {visibleDetailIndex != null ? (
-                  <div
-                    id="timeline-bucket-detail"
-                    role="note"
-                    className="timeline-navigator__bucket-detail"
-                    data-testid="timeline-bucket-detail"
-                  >
-                    <strong>
-                      {compactBucketRange(summary, visibleDetailIndex)}
-                    </strong>
-                    <span>
-                      {counts[visibleDetailIndex] ?? 0} events
-                      {levelSummary(summary, visibleDetailIndex)
-                        ? ` · ${levelSummary(summary, visibleDetailIndex)}`
-                        : " · empty bucket"}
-                    </span>
-                    <code>{bucketLabel(summary, visibleDetailIndex)}</code>
-                    {laneSummaries.some((lane) => lane.summary) ? (
-                      <ul aria-label="Bucket lane breakdown">
-                        {laneSummaries.map((lane) => (
-                          <li key={lane.id}>
-                            <span>{lane.label}</span>
-                            <b>
-                              {lane.summary?.counts[visibleDetailIndex] ??
-                                "unavailable"}
-                            </b>
-                          </li>
-                        ))}
-                      </ul>
+                      onContextMenu={showTimelineContextDetail}
+                    >
+                      {residentRange ? (
+                        <span
+                          className="timeline-navigator__resident-range"
+                          data-testid="timeline-resident-range"
+                          style={residentRange}
+                          aria-hidden="true"
+                        />
+                      ) : null}
+                      {timelineSelectionStyle ? (
+                        <span
+                          className="timeline-navigator__selection-range"
+                          data-testid="timeline-selection-range"
+                          style={timelineSelectionStyle}
+                          aria-hidden="true"
+                        />
+                      ) : null}
+                      <span
+                        className="timeline-navigator__error-rail"
+                        data-testid="timeline-error-presence-rail"
+                        aria-hidden="true"
+                      >
+                        {counts.map((_, index) =>
+                          levelCounts(summary, index).error > 0 ? (
+                            <i
+                              key={index}
+                              style={{
+                                left: `${((index + 0.5) / summary.bucketCount) * 100}%`,
+                              }}
+                            />
+                          ) : null,
+                        )}
+                      </span>
+                      {counts.map((count, index) => {
+                        const levels = levelCounts(summary, index);
+                        return (
+                          <span
+                            // Bucket indexes are stable for this summary request.
+                            key={index}
+                            className={[
+                              "log-explorer__navigator-bucket",
+                              "timeline-navigator__bucket",
+                              count === 0
+                                ? "timeline-navigator__bucket--empty"
+                                : "",
+                              residentIndexes.has(index)
+                                ? "log-explorer__navigator-bucket--resident"
+                                : "",
+                              cursorVisible && previewIndex === index
+                                ? "log-explorer__navigator-bucket--active"
+                                : "",
+                            ]
+                              .filter(Boolean)
+                              .join(" ")}
+                            data-testid={`timeline-bucket-${index}`}
+                            aria-hidden="true"
+                            style={
+                              {
+                                "--bucket-height":
+                                  count === 0
+                                    ? "0%"
+                                    : `${Math.round((count / maxCount) * 100)}%`,
+                              } as CSSProperties
+                            }
+                          >
+                            <span className="timeline-navigator__stack">
+                              {LEVELS.map(({ key }) =>
+                                levels[key] > 0 ? (
+                                  <i
+                                    key={key}
+                                    data-level={key}
+                                    style={{
+                                      height: `${(levels[key] / count) * 100}%`,
+                                    }}
+                                  />
+                                ) : null,
+                              )}
+                            </span>
+                          </span>
+                        );
+                      })}
+                      {cursorVisible ? (
+                        <span
+                          className="timeline-navigator__preview-marker"
+                          style={{ left: `${sharedCursorPosition}%` }}
+                          aria-hidden="true"
+                        />
+                      ) : null}
+                      {committedIndex != null ? (
+                        <span
+                          className="timeline-navigator__committed-marker"
+                          data-testid="timeline-committed-position"
+                          style={{
+                            left: `${((committedIndex + 0.5) / summary.bucketCount) * 100}%`,
+                          }}
+                          aria-hidden="true"
+                        />
+                      ) : null}
+                      <input
+                        className="timeline-navigator__scrubber"
+                        type="range"
+                        min={0}
+                        max={Math.max(0, summary.bucketCount - 1)}
+                        value={previewIndex}
+                        aria-label="Timeline position"
+                        aria-keyshortcuts="Shift+F10"
+                        aria-describedby={
+                          visibleDetailIndex != null
+                            ? "timeline-bucket-detail"
+                            : undefined
+                        }
+                        aria-valuetext={!cursorVisible ? NO_CLOCK_ROW : `${compactTime(summary, bucketBounds(summary, previewIndex).start)} · ${counts[previewIndex]} events${levelSummary(summary, previewIndex) ? ` · ${levelSummary(summary, previewIndex)}` : " · empty"} · ${timeQualityLabel(timelineAxis(summary).quality)}${residentIndexes.has(previewIndex) ? " · resident evidence loaded" : ""}${committedIndex === previewIndex ? " · committed position" : ""}`}
+                        title={cursorVisible ? bucketLabel(summary, previewIndex) : undefined}
+                        onFocus={() =>
+                          updateCursorVisibility("timeline-focus", true)
+                        }
+                        onBlur={() => {
+                          updateCursorVisibility("timeline-focus", false);
+                        }}
+                        onChange={(event) => {
+                          const next = Number(event.target.value);
+                          const bucket = bucketBounds(summary, next);
+                          previewTimestamp((bucket.start + bucket.end) / 2);
+                          updateCursorVisibility("timeline-focus", true);
+                        }}
+                        onKeyDown={(event) => {
+                          if (
+                            event.key === "ContextMenu" ||
+                            (event.shiftKey && event.key === "F10")
+                          ) {
+                            event.preventDefault();
+                            if (cursorVisible) setDetailIndex(previewIndex);
+                          } else if (event.key === "Enter" || event.key === " ") {
+                            event.preventDefault();
+                            if (cursorVisible) void seekBucket(previewIndex);
+                          }
+                        }}
+                        onPointerUp={(event) => {
+                          if (cursorVisible) {
+                            void seekBucket(Number(event.currentTarget.value));
+                          }
+                        }}
+                        onKeyUp={(event) => {
+                          if (!cursorVisible) return;
+                          if (
+                            event.key === "ArrowLeft" ||
+                            event.key === "ArrowRight" ||
+                            event.key === "Home" ||
+                            event.key === "End"
+                          ) {
+                            void seekBucket(Number(event.currentTarget.value));
+                          }
+                        }}
+                      />
+                    </div>
+                    {visibleDetailIndex != null ? (
+                      <div
+                        id="timeline-bucket-detail"
+                        role="note"
+                        className="timeline-navigator__bucket-detail"
+                        data-testid="timeline-bucket-detail"
+                      >
+                        <strong>
+                          {compactBucketRange(summary, visibleDetailIndex)}
+                        </strong>
+                        <span>
+                          {counts[visibleDetailIndex] ?? 0} events
+                          {levelSummary(summary, visibleDetailIndex)
+                            ? ` · ${levelSummary(summary, visibleDetailIndex)}`
+                            : " · empty bucket"}
+                        </span>
+                        <code>{bucketLabel(summary, visibleDetailIndex)}</code>
+                        {laneSummaries.some((lane) => lane.summary) ? (
+                          <ul aria-label="Bucket lane breakdown">
+                            {laneSummaries.map((lane) => (
+                              <li key={lane.id}>
+                                <span>{lane.label}</span>
+                                <b>
+                                  {lane.summary?.counts[visibleDetailIndex] ??
+                                    "unavailable"}
+                                </b>
+                              </li>
+                            ))}
+                          </ul>
+                        ) : null}
+                        <small>
+                          {residentIndexes.has(visibleDetailIndex)
+                            ? "Resident evidence is loaded here."
+                            : "Outside the resident evidence window."}
+                          {committedIndex === visibleDetailIndex
+                            ? " Current committed position."
+                            : ""}
+                        </small>
+                      </div>
                     ) : null}
-                    <small>
-                      {residentIndexes.has(visibleDetailIndex)
-                        ? "Resident evidence is loaded here."
-                        : "Outside the resident evidence window."}
-                      {committedIndex === visibleDetailIndex
-                        ? " Current committed position."
-                        : ""}
-                    </small>
+                    <div className="timeline-navigator__axis" aria-hidden="true">
+                      <span>
+                        {compactTime(summary, bucketBounds(summary, 0).start)}
+                      </span>
+                      <span>
+                        {compactTime(
+                          summary,
+                          bucketBounds(summary, summary.bucketCount - 1).end,
+                        )}
+                      </span>
+                    </div>
+                  </>
+                )}
+                {note ? (
+                  <div
+                    className="timeline-navigator__no-clock"
+                    data-testid="timeline-no-clock-time"
+                    role="note"
+                  >
+                    {note}
                   </div>
                 ) : null}
-                <div className="timeline-navigator__axis" aria-hidden="true">
-                  <span>
-                    {compactTime(summary, bucketBounds(summary, 0).start)}
-                  </span>
-                  <span>
-                    {compactTime(
-                      summary,
-                      bucketBounds(summary, summary.bucketCount - 1).end,
-                    )}
-                  </span>
-                </div>
               </div>
               {metricError ? (
                 <div role="alert" className="timeline-navigator__metric-error">
@@ -1270,7 +1347,7 @@ export function TimelineNavigator({
                   </button>
                 </div>
               ) : null}
-              {metricDocument && metricsOpen && metricsCanRender ? (
+              {summary && metricDocument && metricsOpen && metricsCanRender ? (
                 <section
                   id="timeline-session-metrics"
                   className="timeline-navigator__session-metrics"
@@ -1373,7 +1450,7 @@ export function TimelineNavigator({
                   />
                 </section>
               ) : null}
-              {laneSummaries.length > 0 ? (
+              {summary && laneSummaries.length > 0 ? (
                 <div
                   className="log-explorer__navigator-lane-coverage"
                   data-testid="timeline-lane-coverage"
@@ -1408,8 +1485,11 @@ export function TimelineNavigator({
                               );
                             })}
                           </div>
-                          <span>
+                          <span className="timeline-navigator__lane-quality">
                             {timeQualityLabel(lane.summary.timeQuality)}
+                            {clockAxis && lane.summary.orderOnly
+                              ? ` · ${lane.summary.orderOnly.count.toLocaleString()} with no clock time`
+                              : null}
                           </span>
                         </>
                       ) : (

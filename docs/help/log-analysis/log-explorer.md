@@ -253,10 +253,17 @@ make the aggregate more trustworthy.
 The desktop timeline summarizes filtered events in up to 96 buckets without
 loading event bodies. When results mix wall time and event order, only proven
 wall times set the chart bounds and fill the buckets. The total still includes
-order-only events. The backend reports their count and first and last sequence
-numbers separately for the whole result and each lane. A lane with only
-order-only matches can therefore have a nonzero total and empty wall buckets.
-If no events have wall times, the axis shows event order, not calendar time.
+events without a clock time.
+
+In a mixed collection, use the header button that lists wall-time and
+order-only events to switch to **All evidence**. A note below the chart tells
+you how many matches have no clock time and gives their first and last
+sequence numbers. Each affected lane shows its own count beside its time
+quality. A lane with no clock times has empty slots on the clock axis.
+When the top visible row has no clock time, the preview marker disappears.
+Hover over the chart to preview a slot or scroll to a timed row to follow it.
+If none of the matches have clock times, the note explains that the chart
+shows event order.
 
 Empty spans remain visibly empty. Stacked, patterned severity segments
 distinguish Error, Warning, Info, Debug, and Other without relying on color
@@ -266,7 +273,7 @@ resident window.
 Sparse errors receive a separate red patterned signal scaled against the
 largest visible error count. This keeps rare errors discoverable without
 falsifying a bucket's total-volume height or severity proportions. Exact counts
-remain available in **Timeline data** and accessible labels.
+are available in the bucket details and accessible labels.
 
 Drag or click anywhere on the broad chart scrubber. Movement changes the
 preview marker without querying; releasing requests one event from that bucket
@@ -276,7 +283,6 @@ replace a long machine timestamp. Hover or focus shows a compact synchronized
 time, event-count, and severity callout. Right-click a bucket, or focus it and
 press **Shift+F10**, to open the richer exact bounds, lane counts, resident
 state, and severity breakdown. Click elsewhere or press Escape to dismiss it.
-The complete textual bucket list remains available through **Timeline data**.
 
 **Load metrics…** validates and stores one bounded metric document with the
 exact corpus. The safe filename, digest prefix, and attachment state remain

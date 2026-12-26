@@ -3331,7 +3331,15 @@ export type SharedTimelineSeveritySeriesDto = {
   counts: number[];
 };
 
+/** Inclusive sequence bounds, not a contiguous range or clock times. */
+export type SharedTimelineOrderSegmentDto = {
+  count: number;
+  firstSeq: number;
+  lastSeq: number;
+};
+
 export type SharedTimelineLaneSummaryDto = {
+  orderOnly?: SharedTimelineOrderSegmentDto;
   laneIndex: number;
   sourceCount: number;
   timeQuality: TimeQuality;
@@ -3340,6 +3348,7 @@ export type SharedTimelineLaneSummaryDto = {
 };
 
 export type SharedTimelineSummaryDto = {
+  orderOnly?: SharedTimelineOrderSegmentDto;
   timeQuality: TimeQuality;
   spanFrom: number | null;
   spanTo: number | null;

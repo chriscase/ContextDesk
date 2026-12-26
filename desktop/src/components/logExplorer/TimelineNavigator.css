@@ -398,6 +398,27 @@
   opacity: 0;
 }
 
+.timeline-navigator__no-clock {
+  margin-top: 0.25rem;
+  color: var(--fg);
+  font-size: 0.75rem;
+  line-height: 1.4;
+  font-variant-numeric: tabular-nums;
+}
+
+.timeline-navigator__no-clock,
+.timeline-navigator .log-explorer__navigator-lane-row > .timeline-navigator__lane-quality {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+/* Reserve the same space in every lane so longer counts do not shift slots. */
+.timeline-navigator:has(.timeline-navigator__no-clock)
+  .timeline-navigator__lane-quality {
+  inline-size: clamp(7rem, 26vw, 18rem);
+  max-inline-size: 100%;
+}
+
 .timeline-navigator__axis {
   display: flex;
   justify-content: space-between;

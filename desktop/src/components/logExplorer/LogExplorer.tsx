@@ -1206,8 +1206,8 @@ export function LogExplorer({ corpusId }: Props) {
   const [laneViewportAnchors, setLaneViewportAnchors] = useState<
     Record<string, LogBookmarkEventRefDto>
   >({});
-  const [timelineViewportTimestamp, setTimelineViewportTimestamp] = useState<
-    number | null
+  const [timelineViewportEvent, setTimelineViewportEvent] = useState<
+    Pick<ExplorerEventDto, "seq" | "ts" | "timeQuality"> | null
   >(null);
   const [pendingViewApply, setPendingViewApply] = useState<{
     recipe: InvestigationViewRecipeDto;
@@ -7726,7 +7726,7 @@ export function LogExplorer({ corpusId }: Props) {
               })}
               emptySourceScope={navigatorSourceScope?.length === 0}
               residentEvents={Object.values(laneEvents).flat()}
-              viewportTimestamp={timelineViewportTimestamp}
+              viewportEvent={timelineViewportEvent}
               lanes={lanes.slice(0, laneCount).map((lane) => {
                 const sources = effectiveLaneSources(lane, filters);
                 return {
@@ -8084,7 +8084,14 @@ export function LogExplorer({ corpusId }: Props) {
                     }
                     onRowClick={onRowClick}
                     onViewportAnchor={(event) => {
-                      setTimelineViewportTimestamp(event.ts);
+                      const { seq, ts, timeQuality } = event;
+                      setTimelineViewportEvent((previous) =>
+                        previous?.seq === seq &&
+                        previous.ts === ts &&
+                        previous.timeQuality === timeQuality
+                          ? previous
+                          : { seq, ts, timeQuality },
+                      );
                       const anchorLane = merged
                         ? comparison.laneFor.get(event.seq)
                         : lane.id;
