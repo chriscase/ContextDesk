@@ -1411,7 +1411,7 @@ async fn one_turn(
     };
     let started = Instant::now();
     let budget = deadline.saturating_duration_since(Instant::now());
-    let mut turn = Box::pin(run_chat_workflow(
+    let mut turn = super::pin_workflow(run_chat_workflow(
         &mut host,
         secrets,
         cfg,

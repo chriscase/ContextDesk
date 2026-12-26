@@ -316,23 +316,6 @@ impl MemoryDraft {
     }
 }
 
-#[cfg(test)]
-mod kind_tests {
-    use super::Kind;
-
-    #[test]
-    fn stored_kind_aliases_normalize_but_unknown_values_round_trip() {
-        assert_eq!(Kind::parse("PREF"), Kind::Preference);
-        assert_eq!(Kind::parse("preferences"), Kind::Preference);
-        assert_eq!(Kind::parse("project-note"), Kind::ProjectNote);
-        assert_eq!(Kind::parse("Project Note"), Kind::ProjectNote);
-        assert_eq!(
-            Kind::parse("Future_Custom"),
-            Kind::Other("Future_Custom".into())
-        );
-    }
-}
-
 /// Every mutation is one of these (MEMORY.md §2.6).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub enum MemoryWriteOp {
@@ -499,4 +482,21 @@ pub fn title_from_content(content: &str, fallback: &str) -> String {
         }
     }
     fallback.to_string()
+}
+
+#[cfg(test)]
+mod kind_tests {
+    use super::Kind;
+
+    #[test]
+    fn stored_kind_aliases_normalize_but_unknown_values_round_trip() {
+        assert_eq!(Kind::parse("PREF"), Kind::Preference);
+        assert_eq!(Kind::parse("preferences"), Kind::Preference);
+        assert_eq!(Kind::parse("project-note"), Kind::ProjectNote);
+        assert_eq!(Kind::parse("Project Note"), Kind::ProjectNote);
+        assert_eq!(
+            Kind::parse("Future_Custom"),
+            Kind::Other("Future_Custom".into())
+        );
+    }
 }

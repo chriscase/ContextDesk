@@ -25,3 +25,9 @@ pub mod session;
 pub mod timezone;
 pub mod triage;
 pub mod triage_policy;
+
+// Heap-pin composite turns to protect the Windows CLI's 1 MiB main-thread stack.
+#[inline]
+fn pin_workflow<F: std::future::Future>(future: F) -> std::pin::Pin<Box<F>> {
+    Box::pin(future)
+}

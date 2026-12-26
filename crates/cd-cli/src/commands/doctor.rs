@@ -954,7 +954,7 @@ async fn execute_live_turns(
 
     // Match chat's heap-pinning discipline: Windows' 1 MiB CLI main-thread
     // stack cannot safely poll this composite workflow future in place.
-    let mut turn_one = Box::pin(run_chat_workflow(
+    let mut turn_one = super::pin_workflow(run_chat_workflow(
         &mut host,
         secrets,
         cfg,
@@ -1091,7 +1091,7 @@ async fn execute_live_turns(
     // one's trace.
     let recorder_two = Arc::new(RecordingTurnTrace::new());
     let trace_sink_two: Arc<dyn TurnTraceSink> = recorder_two.clone();
-    let mut turn_two = Box::pin(run_chat_workflow(
+    let mut turn_two = super::pin_workflow(run_chat_workflow(
         &mut host_two,
         secrets,
         cfg,
