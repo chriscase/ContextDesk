@@ -108,6 +108,14 @@ impl TryFrom<&str> for CertifiedModelIdentity {
     }
 }
 
+impl std::str::FromStr for CertifiedModelIdentity {
+    type Err = ModelIdentityRejected;
+
+    fn from_str(raw: &str) -> Result<Self, Self::Err> {
+        Self::try_from(raw)
+    }
+}
+
 /// Closed provider-returned model identity.
 ///
 /// Successful identities are [`Self::Certified`] with the exact accepted
@@ -1282,6 +1290,18 @@ mod tests {
         PresentResponseModelIdentity::Certified {
             value: certified(raw),
         }
+    }
+
+    #[test]
+    fn parsed_model_identity_matches_both_try_from_paths() {
+        for raw in ["model-a", " model-a"] {
+            let parsed = raw.parse::<CertifiedModelIdentity>();
+            assert_eq!(parsed, CertifiedModelIdentity::try_from(raw));
+            assert_eq!(parsed, CertifiedModelIdentity::try_from(raw.to_owned()));
+        }
+        assert_eq!(certified("model-a").as_str(), "model-a");
+        let rejected = " model-a".parse::<CertifiedModelIdentity>();
+        assert_eq!(rejected, Err(ModelIdentityRejected));
     }
 
     #[test]

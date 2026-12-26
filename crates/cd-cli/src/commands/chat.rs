@@ -382,7 +382,7 @@ pub async fn run(
         // Keep the composite workflow future off the CLI main thread's stack.
         // Windows reserves only 1 MiB there, and stack-pinning this future can
         // overflow while polling the agent pipeline even for a single-model turn.
-        let mut turn = Box::pin(run_chat_workflow(
+        let mut turn = super::pin_workflow(run_chat_workflow(
             &mut host,
             secrets,
             cfg,

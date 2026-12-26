@@ -1515,308 +1515,6 @@ pub fn status_for_turn_events(events: &[crate::events::StreamEvent]) -> Activity
     }
 }
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::events::StreamEvent;
-
-    #[test]
-    fn a_heuristic_is_repeatable_but_never_deterministic() {
-        assert_eq!(
-            ActivityOrigin::RepeatableHeuristic.determinism(),
-            Determinism::Repeatable
-        );
-        assert_ne!(
-            ActivityOrigin::RepeatableHeuristic.determinism(),
-            Determinism::Deterministic,
-            "a ranking rule is repeatable, not a proof — calling it \
-             deterministic overstates what the inspector can promise"
-        );
-    }
-
-    #[test]
-    fn every_origin_has_a_determinism_and_a_label() {
-        for origin in [
-            ActivityOrigin::ClientEvidence,
-            ActivityOrigin::DeterministicHost,
-            ActivityOrigin::RepeatableHeuristic,
-            ActivityOrigin::ProbabilisticModel,
-            ActivityOrigin::ExternalConnector,
-            ActivityOrigin::UserDecision,
-            ActivityOrigin::GovernedWrite,
-        ] {
-            assert!(!origin.label().is_empty(), "{origin:?}");
-            // A model request and an external connector must never be
-            // presented as reproducible host work.
-            if matches!(
-                origin,
-                ActivityOrigin::ProbabilisticModel | ActivityOrigin::ExternalConnector
-            ) {
-                assert_eq!(origin.determinism(), Determinism::Probabilistic);
-            }
-        }
-    }
-
-    /// `linked_no_tool` is emitted by this product as an `Error` code while
-    /// the turn completes with reason `"stop"` — it is deliberately NOT in
-    /// `WITHHELD_TURN_REASONS`. Classifying it requires looking at the whole
-    /// stream, which is what `status_for_turn_events` is for.
-    #[test]
-    fn an_ungrounded_answer_signalled_by_error_code_is_not_reported_as_ok() {
-        let stream = vec![
-            StreamEvent::Error {
-                code: "linked_no_tool".into(),
-                message: "not log-grounded".into(),
-            },
-            StreamEvent::TurnCompleted {
-                reason: "stop".into(),
-            },
-        ];
-        // The reason alone says Ok — that is the trap.
-        assert_eq!(status_for_turn_reason("stop"), ActivityStatus::Ok);
-        // The stream as a whole must not.
-        assert_eq!(status_for_turn_events(&stream), ActivityStatus::Withheld);
-    }
-
-    #[test]
-    fn a_clean_turn_is_ok_and_an_unfinished_one_is_never_ok() {
-        assert_eq!(
-            status_for_turn_events(&[StreamEvent::TurnCompleted {
-                reason: "stop".into()
-            }]),
-            ActivityStatus::Ok
-        );
-        // No terminal event at all: the turn did not finish.
-        assert_eq!(
-            status_for_turn_events(&[StreamEvent::TextDelta { text: "hi".into() }]),
-            ActivityStatus::Failed
-        );
-        // A cancellation is more specific than "withheld" and keeps its identity.
-        assert_eq!(
-            status_for_turn_events(&[
-                StreamEvent::Error {
-                    code: "linked_no_tool".into(),
-                    message: "x".into()
-                },
-                StreamEvent::TurnCompleted {
-                    reason: "cancel".into()
-                }
-            ]),
-            ActivityStatus::Cancelled
-        );
-    }
-
-    #[test]
-    fn withheld_reasons_are_not_reported_as_ok() {
-        assert_eq!(status_for_turn_reason("stop"), ActivityStatus::Ok);
-        assert_eq!(status_for_turn_reason("cancel"), ActivityStatus::Cancelled);
-        assert_eq!(
-            status_for_turn_reason("awaiting_permission"),
-            ActivityStatus::Pending
-        );
-        assert_eq!(
-            status_for_turn_reason("budget_rounds"),
-            ActivityStatus::Withheld,
-            "the round budget ran out AND the final answer failed"
-        );
-        assert_eq!(
-            status_for_turn_reason("budget_rounds_answer"),
-            ActivityStatus::Ok,
-            "its sibling DID produce an answer — withholding it would be wrong"
-        );
-        assert_eq!(
-            status_for_turn_reason("context_too_long"),
-            ActivityStatus::Withheld
-        );
-    }
-
-    #[test]
-    fn contract_version_is_stamped_and_survives_a_roundtrip() {
-        let record = ActivityRecorder::new(
-            "turn-1",
-            "session-1",
-            DataScope::conversation(),
-            ActivityDetailLevel::Summary,
-        )
-        .finish(ActivityStatus::Ok, 12);
-        assert_eq!(record.version, ACTIVITY_CONTRACT_VERSION);
-        let json = serde_json::to_string(&record).expect("serialize");
-        let back: TurnActivityRecord = serde_json::from_str(&json).expect("deserialize");
-        assert_eq!(back, record);
-    }
-
-    #[test]
-    fn a_record_written_before_versioning_defaults_rather_than_failing() {
-        // Forward/backward compatibility: the migration story is "absent
-        // optional fields take defaults", so a v0-shaped row still loads.
-        let legacy = serde_json::json!({
-            "turn_id": "t", "session_id": "s",
-            "scope": { "kind": "conversation", "label": "Conversation" },
-            "status": "ok", "total_elapsed_ms": 5, "events": []
-        });
-        let record: TurnActivityRecord = serde_json::from_value(legacy).expect("legacy loads");
-        assert_eq!(record.version, 1);
-        assert_eq!(record.detail_level, ActivityDetailLevel::Summary);
-        assert_eq!(record.dropped_events, 0);
-        assert!(!record.is_truncated());
-    }
-
-    #[test]
-    fn host_policy_codes_extract_bound_without_fingerprints_or_paths() {
-        let steps = vec![
-            "started".into(),
-            "tool:search_logs".into(),
-            "linked_search_non_progress_same_evidence_changed_args:attempts=2;union=7;fp=1\u{1f}/tmp/secret.log".into(),
-            "linked_search_forced_synthesis:linked_search_non_progress_same_evidence_changed_args".into(),
-        ];
-        let codes = host_policy_codes_from_trail_steps(&steps);
-        assert!(
-            codes
-                .iter()
-                .any(|c| c == "linked_search_non_progress_same_evidence_changed_args"),
-            "{codes:?}"
-        );
-        assert!(
-            codes
-                .iter()
-                .any(|c| c.starts_with("linked_search_forced_synthesis:")),
-            "{codes:?}"
-        );
-        let joined = codes.join("|");
-        assert!(
-            !joined.contains("secret") && !joined.contains("/tmp") && !joined.contains("fp="),
-            "activity codes must not carry path/fingerprint payload: {joined}"
-        );
-    }
-
-    #[test]
-    fn activity_projects_search_bound_error_and_trail_policy_codes() {
-        let mut rec = ActivityRecorder::new(
-            "turn-bound",
-            "session-bound",
-            DataScope::conversation(),
-            ActivityDetailLevel::Summary,
-        );
-        rec.record_stream_events(&[
-            StreamEvent::Error {
-                code: "linked_search_non_progress_zero_hits".into(),
-                message: "Host bound: further search_logs blocked for this turn — no new host-verified citeable events.".into(),
-            },
-            StreamEvent::SearchTrail {
-                steps: vec![
-                    "started".into(),
-                    "linked_search_non_progress_zero_hits:attempts=2;union=0;fp=empty".into(),
-                    "linked_search_forced_synthesis:linked_search_non_progress_zero_hits".into(),
-                ],
-            },
-            StreamEvent::TurnCompleted {
-                reason: "stop".into(),
-            },
-        ]);
-        let record = rec.finish(ActivityStatus::Ok, 10);
-        let labels: Vec<_> = record.events.iter().map(|e| e.label.as_str()).collect();
-        assert!(
-            labels
-                .iter()
-                .any(|l| l.contains("Host search bound: linked_search_non_progress_zero_hits")),
-            "expected bound Error activity row: {labels:?}"
-        );
-        let trail = record
-            .events
-            .iter()
-            .find(|e| {
-                e.detail
-                    .as_deref()
-                    .is_some_and(|d| d.starts_with("host_policy="))
-            })
-            .expect("trail with host_policy= detail");
-        let detail = trail.detail.as_deref().unwrap_or("");
-        assert!(
-            trail.label.contains("Host search bound"),
-            "label={}",
-            trail.label
-        );
-        assert!(
-            detail.contains("linked_search_non_progress_zero_hits"),
-            "detail={detail}"
-        );
-        assert!(
-            detail.contains("linked_search_forced_synthesis"),
-            "detail={detail}"
-        );
-        assert!(
-            !detail.contains("fp=empty") && !detail.contains("attempts="),
-            "must not leak trail payload into activity detail: {detail}"
-        );
-        // Shared contract JSON (GUI + CLI both consume TurnActivityRecord).
-        let json = serde_json::to_string(&record).expect("serialize activity");
-        assert!(json.contains("linked_search_non_progress_zero_hits"));
-        assert!(json.contains("host_policy="));
-    }
-
-    #[test]
-    fn activity_records_multi_model_stage_metadata_without_model_text() {
-        let mut recorder = ActivityRecorder::new(
-            "turn-review",
-            "session-review",
-            DataScope::conversation(),
-            ActivityDetailLevel::Summary,
-        );
-        recorder.record_stream_events(&[
-            StreamEvent::MultiModelStage {
-                stage: "reviewer".into(),
-                phase: "started".into(),
-                status: None,
-                detail: "reviewing 2 candidate findings".into(),
-                candidate_id: None,
-            },
-            StreamEvent::MultiModelStage {
-                stage: "reviewer".into(),
-                phase: "finished".into(),
-                status: Some("budget_exhausted".into()),
-                detail: "review budget exhausted before a provider call".into(),
-                candidate_id: None,
-            },
-            StreamEvent::MultiModelStage {
-                stage: "summary".into(),
-                phase: "summary".into(),
-                status: Some("single".into()),
-                detail: "continued through the established single-model path".into(),
-                candidate_id: None,
-            },
-        ]);
-        let record = recorder.finish(ActivityStatus::Ok, 25);
-        let reviewer = record
-            .events
-            .iter()
-            .find(|event| event.operation_id == "multi-model-reviewer-started")
-            .expect("reviewer activity row");
-        assert_eq!(reviewer.label, "Multi-model reviewer: started");
-        assert_eq!(reviewer.origin, ActivityOrigin::DeterministicHost);
-        assert_eq!(reviewer.privacy, PrivacyClass::Metadata);
-        assert_eq!(
-            reviewer.detail.as_deref(),
-            Some("reviewing 2 candidate findings")
-        );
-        assert_eq!(
-            record
-                .events
-                .iter()
-                .find(|event| event.operation_id == "multi-model-reviewer-finished")
-                .map(|event| event.status),
-            Some(ActivityStatus::Failed)
-        );
-        assert_eq!(
-            record
-                .events
-                .iter()
-                .find(|event| event.operation_id == "multi-model-summary-summary")
-                .map(|event| event.status),
-            Some(ActivityStatus::Ok)
-        );
-    }
-}
-
 /// Bounded, process-lifetime store of recent turn activity, keyed by
 /// `(session_id, message_id)`.
 ///
@@ -2280,4 +1978,306 @@ fn looks_like_secret_payload(record: &TurnActivityRecord) -> bool {
         || lower.contains("authorization: bearer")
         || lower.contains("api_key")
         || lower.contains("-----begin ")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::events::StreamEvent;
+
+    #[test]
+    fn a_heuristic_is_repeatable_but_never_deterministic() {
+        assert_eq!(
+            ActivityOrigin::RepeatableHeuristic.determinism(),
+            Determinism::Repeatable
+        );
+        assert_ne!(
+            ActivityOrigin::RepeatableHeuristic.determinism(),
+            Determinism::Deterministic,
+            "a ranking rule is repeatable, not a proof — calling it \
+             deterministic overstates what the inspector can promise"
+        );
+    }
+
+    #[test]
+    fn every_origin_has_a_determinism_and_a_label() {
+        for origin in [
+            ActivityOrigin::ClientEvidence,
+            ActivityOrigin::DeterministicHost,
+            ActivityOrigin::RepeatableHeuristic,
+            ActivityOrigin::ProbabilisticModel,
+            ActivityOrigin::ExternalConnector,
+            ActivityOrigin::UserDecision,
+            ActivityOrigin::GovernedWrite,
+        ] {
+            assert!(!origin.label().is_empty(), "{origin:?}");
+            // A model request and an external connector must never be
+            // presented as reproducible host work.
+            if matches!(
+                origin,
+                ActivityOrigin::ProbabilisticModel | ActivityOrigin::ExternalConnector
+            ) {
+                assert_eq!(origin.determinism(), Determinism::Probabilistic);
+            }
+        }
+    }
+
+    /// `linked_no_tool` is emitted by this product as an `Error` code while
+    /// the turn completes with reason `"stop"` — it is deliberately NOT in
+    /// `WITHHELD_TURN_REASONS`. Classifying it requires looking at the whole
+    /// stream, which is what `status_for_turn_events` is for.
+    #[test]
+    fn an_ungrounded_answer_signalled_by_error_code_is_not_reported_as_ok() {
+        let stream = vec![
+            StreamEvent::Error {
+                code: "linked_no_tool".into(),
+                message: "not log-grounded".into(),
+            },
+            StreamEvent::TurnCompleted {
+                reason: "stop".into(),
+            },
+        ];
+        // The reason alone says Ok — that is the trap.
+        assert_eq!(status_for_turn_reason("stop"), ActivityStatus::Ok);
+        // The stream as a whole must not.
+        assert_eq!(status_for_turn_events(&stream), ActivityStatus::Withheld);
+    }
+
+    #[test]
+    fn a_clean_turn_is_ok_and_an_unfinished_one_is_never_ok() {
+        assert_eq!(
+            status_for_turn_events(&[StreamEvent::TurnCompleted {
+                reason: "stop".into()
+            }]),
+            ActivityStatus::Ok
+        );
+        // No terminal event at all: the turn did not finish.
+        assert_eq!(
+            status_for_turn_events(&[StreamEvent::TextDelta { text: "hi".into() }]),
+            ActivityStatus::Failed
+        );
+        // A cancellation is more specific than "withheld" and keeps its identity.
+        assert_eq!(
+            status_for_turn_events(&[
+                StreamEvent::Error {
+                    code: "linked_no_tool".into(),
+                    message: "x".into()
+                },
+                StreamEvent::TurnCompleted {
+                    reason: "cancel".into()
+                }
+            ]),
+            ActivityStatus::Cancelled
+        );
+    }
+
+    #[test]
+    fn withheld_reasons_are_not_reported_as_ok() {
+        assert_eq!(status_for_turn_reason("stop"), ActivityStatus::Ok);
+        assert_eq!(status_for_turn_reason("cancel"), ActivityStatus::Cancelled);
+        assert_eq!(
+            status_for_turn_reason("awaiting_permission"),
+            ActivityStatus::Pending
+        );
+        assert_eq!(
+            status_for_turn_reason("budget_rounds"),
+            ActivityStatus::Withheld,
+            "the round budget ran out AND the final answer failed"
+        );
+        assert_eq!(
+            status_for_turn_reason("budget_rounds_answer"),
+            ActivityStatus::Ok,
+            "its sibling DID produce an answer — withholding it would be wrong"
+        );
+        assert_eq!(
+            status_for_turn_reason("context_too_long"),
+            ActivityStatus::Withheld
+        );
+    }
+
+    #[test]
+    fn contract_version_is_stamped_and_survives_a_roundtrip() {
+        let record = ActivityRecorder::new(
+            "turn-1",
+            "session-1",
+            DataScope::conversation(),
+            ActivityDetailLevel::Summary,
+        )
+        .finish(ActivityStatus::Ok, 12);
+        assert_eq!(record.version, ACTIVITY_CONTRACT_VERSION);
+        let json = serde_json::to_string(&record).expect("serialize");
+        let back: TurnActivityRecord = serde_json::from_str(&json).expect("deserialize");
+        assert_eq!(back, record);
+    }
+
+    #[test]
+    fn a_record_written_before_versioning_defaults_rather_than_failing() {
+        // Forward/backward compatibility: the migration story is "absent
+        // optional fields take defaults", so a v0-shaped row still loads.
+        let legacy = serde_json::json!({
+            "turn_id": "t", "session_id": "s",
+            "scope": { "kind": "conversation", "label": "Conversation" },
+            "status": "ok", "total_elapsed_ms": 5, "events": []
+        });
+        let record: TurnActivityRecord = serde_json::from_value(legacy).expect("legacy loads");
+        assert_eq!(record.version, 1);
+        assert_eq!(record.detail_level, ActivityDetailLevel::Summary);
+        assert_eq!(record.dropped_events, 0);
+        assert!(!record.is_truncated());
+    }
+
+    #[test]
+    fn host_policy_codes_extract_bound_without_fingerprints_or_paths() {
+        let steps = vec![
+            "started".into(),
+            "tool:search_logs".into(),
+            "linked_search_non_progress_same_evidence_changed_args:attempts=2;union=7;fp=1\u{1f}/tmp/secret.log".into(),
+            "linked_search_forced_synthesis:linked_search_non_progress_same_evidence_changed_args".into(),
+        ];
+        let codes = host_policy_codes_from_trail_steps(&steps);
+        assert!(
+            codes
+                .iter()
+                .any(|c| c == "linked_search_non_progress_same_evidence_changed_args"),
+            "{codes:?}"
+        );
+        assert!(
+            codes
+                .iter()
+                .any(|c| c.starts_with("linked_search_forced_synthesis:")),
+            "{codes:?}"
+        );
+        let joined = codes.join("|");
+        assert!(
+            !joined.contains("secret") && !joined.contains("/tmp") && !joined.contains("fp="),
+            "activity codes must not carry path/fingerprint payload: {joined}"
+        );
+    }
+
+    #[test]
+    fn activity_projects_search_bound_error_and_trail_policy_codes() {
+        let mut rec = ActivityRecorder::new(
+            "turn-bound",
+            "session-bound",
+            DataScope::conversation(),
+            ActivityDetailLevel::Summary,
+        );
+        rec.record_stream_events(&[
+            StreamEvent::Error {
+                code: "linked_search_non_progress_zero_hits".into(),
+                message: "Host bound: further search_logs blocked for this turn — no new host-verified citeable events.".into(),
+            },
+            StreamEvent::SearchTrail {
+                steps: vec![
+                    "started".into(),
+                    "linked_search_non_progress_zero_hits:attempts=2;union=0;fp=empty".into(),
+                    "linked_search_forced_synthesis:linked_search_non_progress_zero_hits".into(),
+                ],
+            },
+            StreamEvent::TurnCompleted {
+                reason: "stop".into(),
+            },
+        ]);
+        let record = rec.finish(ActivityStatus::Ok, 10);
+        let labels: Vec<_> = record.events.iter().map(|e| e.label.as_str()).collect();
+        assert!(
+            labels
+                .iter()
+                .any(|l| l.contains("Host search bound: linked_search_non_progress_zero_hits")),
+            "expected bound Error activity row: {labels:?}"
+        );
+        let trail = record
+            .events
+            .iter()
+            .find(|e| {
+                e.detail
+                    .as_deref()
+                    .is_some_and(|d| d.starts_with("host_policy="))
+            })
+            .expect("trail with host_policy= detail");
+        let detail = trail.detail.as_deref().unwrap_or("");
+        assert!(
+            trail.label.contains("Host search bound"),
+            "label={}",
+            trail.label
+        );
+        assert!(
+            detail.contains("linked_search_non_progress_zero_hits"),
+            "detail={detail}"
+        );
+        assert!(
+            detail.contains("linked_search_forced_synthesis"),
+            "detail={detail}"
+        );
+        assert!(
+            !detail.contains("fp=empty") && !detail.contains("attempts="),
+            "must not leak trail payload into activity detail: {detail}"
+        );
+        // Shared contract JSON (GUI + CLI both consume TurnActivityRecord).
+        let json = serde_json::to_string(&record).expect("serialize activity");
+        assert!(json.contains("linked_search_non_progress_zero_hits"));
+        assert!(json.contains("host_policy="));
+    }
+
+    #[test]
+    fn activity_records_multi_model_stage_metadata_without_model_text() {
+        let mut recorder = ActivityRecorder::new(
+            "turn-review",
+            "session-review",
+            DataScope::conversation(),
+            ActivityDetailLevel::Summary,
+        );
+        recorder.record_stream_events(&[
+            StreamEvent::MultiModelStage {
+                stage: "reviewer".into(),
+                phase: "started".into(),
+                status: None,
+                detail: "reviewing 2 candidate findings".into(),
+                candidate_id: None,
+            },
+            StreamEvent::MultiModelStage {
+                stage: "reviewer".into(),
+                phase: "finished".into(),
+                status: Some("budget_exhausted".into()),
+                detail: "review budget exhausted before a provider call".into(),
+                candidate_id: None,
+            },
+            StreamEvent::MultiModelStage {
+                stage: "summary".into(),
+                phase: "summary".into(),
+                status: Some("single".into()),
+                detail: "continued through the established single-model path".into(),
+                candidate_id: None,
+            },
+        ]);
+        let record = recorder.finish(ActivityStatus::Ok, 25);
+        let reviewer = record
+            .events
+            .iter()
+            .find(|event| event.operation_id == "multi-model-reviewer-started")
+            .expect("reviewer activity row");
+        assert_eq!(reviewer.label, "Multi-model reviewer: started");
+        assert_eq!(reviewer.origin, ActivityOrigin::DeterministicHost);
+        assert_eq!(reviewer.privacy, PrivacyClass::Metadata);
+        assert_eq!(
+            reviewer.detail.as_deref(),
+            Some("reviewing 2 candidate findings")
+        );
+        assert_eq!(
+            record
+                .events
+                .iter()
+                .find(|event| event.operation_id == "multi-model-reviewer-finished")
+                .map(|event| event.status),
+            Some(ActivityStatus::Failed)
+        );
+        assert_eq!(
+            record
+                .events
+                .iter()
+                .find(|event| event.operation_id == "multi-model-summary-summary")
+                .map(|event| event.status),
+            Some(ActivityStatus::Ok)
+        );
+    }
 }
