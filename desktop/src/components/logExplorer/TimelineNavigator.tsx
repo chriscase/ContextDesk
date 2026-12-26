@@ -1,6 +1,7 @@
 import {
   useCallback,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -40,6 +41,7 @@ import {
 import "./TimelineNavigator.css";
 
 const NAVIGATOR_BUCKETS = 96;
+const NO_CLOCK_ROW = "Top visible row has no clock time";
 /**
  * Below this measured topline width the severity legend drops its words and
  * keeps letter glyphs only, so the error-present chip and the interval label
@@ -132,7 +134,7 @@ type Props = {
   emptySourceScope?: boolean;
   residentEvents: ExplorerEventDto[];
   /** First visible authoritative event in the lane most recently scrolled. */
-  viewportTimestamp?: number | null;
+  viewportEvent?: Pick<ExplorerEventDto, "seq" | "ts" | "timeQuality"> | null;
   lanes?: {
     id: string;
     label: string;
@@ -194,9 +196,38 @@ function bucketBounds(summary: SharedTimelineSummaryDto, index: number) {
   );
 }
 
+// Only a mixed result with a separate order segment excludes rows from
+// its slots. On an event-order axis the segment describes the slots themselves.
+function timelineAxis({ timeQuality, orderOnly }: SharedTimelineSummaryDto) {
+  if (timeQuality === "mixed" && orderOnly) {
+    return { quality: "wall" as const, excluded: orderOnly };
+  }
+  return { quality: timeQuality, excluded: null };
+}
+
+function noClockNote(summary: SharedTimelineSummaryDto) {
+  const { totalMatched } = summary;
+  if (!totalMatched) return null;
+  const { quality, excluded } = timelineAxis(summary);
+  if (quality === "order_only") {
+    return totalMatched === 1
+      ? "The 1 matching event has no clock time. This chart shows event order."
+      : `None of the ${totalMatched.toLocaleString()} matching events have a clock time. This chart shows event order.`;
+  }
+  if (quality === "mixed") {
+    return "Some matching events have no clock time; their count is unavailable.";
+  }
+  if (!excluded) return null;
+  const { count, firstSeq, lastSeq } = excluded;
+  return count === 1
+    ? `1 matching event has no clock time and is not on this chart (seq ${firstSeq}).`
+    : `${count.toLocaleString()} matching events have no clock time and are not on this chart (seq ${firstSeq}–${lastSeq}).`;
+}
+
 function compactTime(summary: SharedTimelineSummaryDto, ts: number) {
-  if (summary.timeQuality === "order_only") return `order ${ts}`;
-  if (summary.timeQuality === "mixed" && ts < 946_684_800) {
+  const { quality } = timelineAxis(summary);
+  if (quality === "order_only") return `order ${ts}`;
+  if (quality === "mixed" && ts < 946_684_800) {
     return `~order ${ts}`;
   }
   try {
@@ -211,7 +242,7 @@ function compactTime(summary: SharedTimelineSummaryDto, ts: number) {
       startDay === endDay
         ? `${iso.slice(11, 19)}Z`
         : `${iso.slice(0, 10)} ${iso.slice(11, 16)}Z`;
-    return `${summary.timeQuality === "mixed" ? "~" : ""}${label}`;
+    return `${quality === "mixed" ? "~" : ""}${label}`;
   } catch {
     return "invalid time";
   }
@@ -219,10 +250,11 @@ function compactTime(summary: SharedTimelineSummaryDto, ts: number) {
 
 function bucketLabel(summary: SharedTimelineSummaryDto, index: number) {
   const { start, end } = bucketBounds(summary, index);
-  if (summary.timeQuality === "wall") {
+  const { quality } = timelineAxis(summary);
+  if (quality === "wall") {
     return `${formatCanonicalUtc(start)}–${formatCanonicalUtc(Math.max(start, end - 1))}`;
   }
-  if (summary.timeQuality === "order_only") {
+  if (quality === "order_only") {
     return `order ${start}–${Math.max(start, end - 1)}`;
   }
   return `mixed time/order ${start}–${Math.max(start, end - 1)}`;
@@ -246,7 +278,7 @@ export function TimelineNavigator({
   ready = true,
   emptySourceScope = false,
   residentEvents,
-  viewportTimestamp = null,
+  viewportEvent = null,
   lanes = [],
   onSeekSeq,
 }: Props) {
@@ -489,10 +521,14 @@ export function TimelineNavigator({
               })
             : [],
         );
+        const { excluded } = timelineAxis(next);
+        const coverage = excluded
+          ? `· ${(next.totalMatched - excluded.count).toLocaleString()} on the timeline`
+          : "summarized";
         setStatus(
           next.totalMatched === 0
             ? "No events match the current filters"
-            : `${next.totalMatched.toLocaleString()} matching events summarized in ${next.bucketCount} fixed slots`,
+            : `${next.totalMatched.toLocaleString()} matching events ${coverage} in ${next.bucketCount} fixed slots`,
         );
       })
       .catch((cause) => {
@@ -512,6 +548,8 @@ export function TimelineNavigator({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [corpusId, effectiveFilterKey, emptySourceScope, laneKey, open, ready]);
 
+  const clockAxis = summary != null && timelineAxis(summary).quality === "wall";
+  const note = summary && noClockNote(summary);
   const counts = summary?.counts ?? [];
   const maxCount = Math.max(1, ...counts);
   const sharedCursorPosition =
@@ -546,22 +584,27 @@ export function TimelineNavigator({
       width: `${((to - from) / span) * 100}%`,
     };
   }, [metricSelection, summary]);
+  const cursorVisible = sharedCursorTimestamp != null;
   const visibleDetailIndex =
-    detailIndex ?? (cursorReadingsVisible ? previewIndex : null);
+    detailIndex ?? (cursorVisible && cursorReadingsVisible ? previewIndex : null);
 
-  useEffect(() => {
+  // Different rows may carry the same raw timestamp. Track sequence too.
+  const { seq, ts, timeQuality } = viewportEvent ?? {};
+  useLayoutEffect(() => {
     if (
-      viewportTimestamp == null ||
+      ts == null ||
       summary?.spanFrom == null ||
       summary.spanTo == null ||
       summary.bucketCount === 0
     ) {
       return;
     }
-    const timestamp = Math.max(
-      summary.spanFrom,
-      Math.min(summary.spanTo, viewportTimestamp),
-    );
+    if (clockAxis && timeQuality !== "wall") {
+      setSharedCursorTimestamp(null);
+      setDetailIndex(null);
+      return;
+    }
+    const timestamp = Math.max(summary.spanFrom, Math.min(summary.spanTo, ts));
     const index = Math.max(
       0,
       Math.min(
@@ -571,7 +614,7 @@ export function TimelineNavigator({
     );
     setSharedCursorTimestamp(timestamp);
     setPreviewIndex(index);
-  }, [summary, viewportTimestamp]);
+  }, [summary, clockAxis, seq, ts, timeQuality]);
 
   const residentIndexes = useMemo(() => {
     if (!summary || summary.spanFrom == null || summary.bucketCount === 0) {
@@ -579,13 +622,14 @@ export function TimelineNavigator({
     }
     const indexes = new Set<number>();
     for (const event of residentEvents) {
+      if (clockAxis && event.timeQuality !== "wall") continue;
       const index = Math.floor(
         (event.ts - summary.spanFrom) / summary.bucketWidth,
       );
       if (index >= 0 && index < summary.bucketCount) indexes.add(index);
     }
     return indexes;
-  }, [residentEvents, summary]);
+  }, [residentEvents, summary, clockAxis]);
   const residentRange = useMemo(() => {
     const sorted = [...residentIndexes].sort((a, b) => a - b);
     if (!summary || sorted.length === 0) return null;
@@ -795,6 +839,7 @@ export function TimelineNavigator({
     try {
       const page = await hostLogQueryEvents(corpusId, {
         ...effectiveFilter,
+        wallTimeOnly: clockAxis,
         timeFrom: start,
         timeTo: end,
         afterSeq: null,
@@ -929,11 +974,9 @@ export function TimelineNavigator({
                     className="timeline-navigator__current"
                     data-testid="timeline-current-summary"
                   >
-                    {compactTime(
-                      summary,
-                      bucketBounds(summary, previewIndex).start,
-                    )}{" "}
-                    · {counts[previewIndex] ?? 0} events
+                    {cursorVisible
+                      ? `${compactTime(summary, bucketBounds(summary, previewIndex).start)} · ${counts[previewIndex] ?? 0} events`
+                      : NO_CLOCK_ROW}
                   </span>
                   <div
                     className="timeline-navigator__legend"
@@ -1071,7 +1114,7 @@ export function TimelineNavigator({
                           residentIndexes.has(index)
                             ? "log-explorer__navigator-bucket--resident"
                             : "",
-                          previewIndex === index
+                          cursorVisible && previewIndex === index
                             ? "log-explorer__navigator-bucket--active"
                             : "",
                         ]
@@ -1104,13 +1147,13 @@ export function TimelineNavigator({
                       </span>
                     );
                   })}
-                  <span
-                    className="timeline-navigator__preview-marker"
-                    style={{
-                      left: `${sharedCursorPosition}%`,
-                    }}
-                    aria-hidden="true"
-                  />
+                  {cursorVisible ? (
+                    <span
+                      className="timeline-navigator__preview-marker"
+                      style={{ left: `${sharedCursorPosition}%` }}
+                      aria-hidden="true"
+                    />
+                  ) : null}
                   {committedIndex != null ? (
                     <span
                       className="timeline-navigator__committed-marker"
@@ -1134,8 +1177,8 @@ export function TimelineNavigator({
                         ? "timeline-bucket-detail"
                         : undefined
                     }
-                    aria-valuetext={`${compactTime(summary, bucketBounds(summary, previewIndex).start)} · ${counts[previewIndex]} events${levelSummary(summary, previewIndex) ? ` · ${levelSummary(summary, previewIndex)}` : " · empty"} · ${timeQualityLabel(summary.timeQuality)}${residentIndexes.has(previewIndex) ? " · resident evidence loaded" : ""}${committedIndex === previewIndex ? " · committed position" : ""}`}
-                    title={bucketLabel(summary, previewIndex)}
+                    aria-valuetext={!cursorVisible ? NO_CLOCK_ROW : `${compactTime(summary, bucketBounds(summary, previewIndex).start)} · ${counts[previewIndex]} events${levelSummary(summary, previewIndex) ? ` · ${levelSummary(summary, previewIndex)}` : " · empty"} · ${timeQualityLabel(timelineAxis(summary).quality)}${residentIndexes.has(previewIndex) ? " · resident evidence loaded" : ""}${committedIndex === previewIndex ? " · committed position" : ""}`}
+                    title={cursorVisible ? bucketLabel(summary, previewIndex) : undefined}
                     onFocus={() =>
                       updateCursorVisibility("timeline-focus", true)
                     }
@@ -1226,6 +1269,15 @@ export function TimelineNavigator({
                     )}
                   </span>
                 </div>
+                {note ? (
+                  <div
+                    className="timeline-navigator__no-clock"
+                    data-testid="timeline-no-clock-time"
+                    role="note"
+                  >
+                    {note}
+                  </div>
+                ) : null}
               </div>
               {metricError ? (
                 <div role="alert" className="timeline-navigator__metric-error">
@@ -1408,8 +1460,11 @@ export function TimelineNavigator({
                               );
                             })}
                           </div>
-                          <span>
+                          <span className="timeline-navigator__lane-quality">
                             {timeQualityLabel(lane.summary.timeQuality)}
+                            {clockAxis && lane.summary.orderOnly
+                              ? ` · ${lane.summary.orderOnly.count.toLocaleString()} with no clock time`
+                              : null}
                           </span>
                         </>
                       ) : (
