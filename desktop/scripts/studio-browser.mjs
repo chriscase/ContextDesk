@@ -100,6 +100,65 @@ function hostModule(warn, publicFrame) {
   ].join("\n");
 }
 
+async function checkPalette(page, configured) {
+  const editor = page.locator(".studio-home textarea").first();
+  await editor.focus();
+  await page.keyboard.press("ControlOrMeta+k");
+  const dialog = page.getByRole("dialog", { name: "Command palette" });
+  const input = dialog.getByRole("combobox");
+  const status = dialog.getByRole("status");
+  const selected = dialog.getByRole("option", { selected: true });
+  const checkTabAfterClick = async () => {
+    await status.click();
+    await page.keyboard.press("Shift+Tab");
+    assert.ok(await input.evaluate((el) => el === document.activeElement));
+  };
+  await input.waitFor();
+  assert.ok(await input.evaluate((el) => el === document.activeElement));
+  const options = dialog.getByRole("option");
+  assert.equal(await status.innerText(), (await options.count()) + " results");
+  await checkTabAfterClick();
+  assert.ok(
+    await options.evaluateAll((rows) =>
+      rows.every((row) => row.getBoundingClientRect().height >= 44),
+    ),
+  );
+  assert.ok(await dialog.evaluate((el) => el.scrollWidth <= el.clientWidth));
+  const issues = () =>
+    dialog.evaluate(async (el) =>
+      (await window.axe.run(el)).violations.map((v) => v.id),
+    );
+  assert.deepEqual(await issues(), []);
+  if (configured) {
+    await input.fill("Checkout latency");
+    await dialog
+      .getByRole("option", { name: "Checkout latency Resume chat", selected: true })
+      .waitFor();
+    assert.equal(
+      await input.getAttribute("aria-activedescendant"),
+      await selected.getAttribute("id"),
+    );
+    assert.deepEqual(await issues(), []);
+  }
+  await input.fill("zzzzzzzzzz");
+  await input.press("Enter");
+  assert.equal(await status.innerText(), "No matches");
+  await checkTabAfterClick();
+  assert.equal(await options.count(), 0);
+  assert.equal(await input.getAttribute("aria-activedescendant"), null);
+  assert.deepEqual(await issues(), []);
+  await input.fill("Open Tasks");
+  assert.equal(await selected.innerText(), "Open Tasks");
+  await input.press("Escape");
+  await dialog.waitFor({ state: "hidden" });
+  assert.ok(await editor.evaluate((el) => el === document.activeElement));
+  await page.keyboard.press("ControlOrMeta+k");
+  await input.waitFor();
+  await page.locator(".cmd-palette-overlay").click({ position: { x: 4, y: 4 } });
+  await dialog.waitFor({ state: "hidden" });
+  assert.ok(await editor.evaluate((el) => el === document.activeElement));
+}
+
 test(
   "Home keeps draft and pane identity across keyboard, drawer and theme changes",
   { timeout: 120000 },
@@ -215,6 +274,7 @@ test(
             "home-" + (width === 390 ? "compact" : theme) + ".png",
           ),
         });
+      await checkPalette(page, configured);
       const toggle = page.locator(".sidebar__collapse");
       if (width < 1120) {
         await toggle.click();
