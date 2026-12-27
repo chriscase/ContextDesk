@@ -109,6 +109,10 @@ function PaletteDialog({
       className="cmd-palette-overlay"
       role="presentation"
       onMouseDown={(e) => {
+        // Keep focus in the combobox when clicking labels or options. The
+        // backdrop's default action also steals focus after close.
+        if (e.target === inputRef.current) return;
+        e.preventDefault();
         if (e.target === e.currentTarget) onClose();
       }}
     >
@@ -166,7 +170,6 @@ function PaletteDialog({
               data-active={i === selected ? "true" : "false"}
               data-group={item.group}
               onMouseMove={() => setActiveId(item.id)}
-              onMouseDown={(e) => e.preventDefault()}
               onClick={() => onSelect(item.id)}
             >
               <span className="cmd-palette__label">{item.label}</span>
