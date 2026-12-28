@@ -1,0 +1,111 @@
+# Disposable diagnostic for the refusal fixture only. Never merge.
+name: "1253 Windows refusal startup only"
+on:
+  pull_request:
+    branches: [codex/triage-runtime-local-pin-28cd630e]
+    types: [opened]
+    paths: [.github/workflows/qualify-1253-refusal-once.yml]
+
+permissions:
+  contents: read
+
+jobs:
+  refusal:
+    if: >-
+      github.repository == 'chriscase/ContextDesk' &&
+      github.event.repository.id == 1304089754 &&
+      github.event.repository.private == false &&
+      github.actor == 'chriscase' &&
+      github.actor_id == '567326' &&
+      github.event.pull_request.user.id == 567326 &&
+      github.event.pull_request.draft == true &&
+      github.event.pull_request.head.repo.id == github.event.repository.id &&
+      github.event.pull_request.base.sha == '9e469aa112bc210b94d8c5ae40e107d9bfab1c86' &&
+      github.head_ref == format('codex/1253-refusal-once-{0}', github.event.pull_request.head.sha) &&
+      github.run_attempt == '1'
+    runs-on: windows-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check out only this draft head and its parent
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 2
+          persist-credentials: false
+          set-safe-directory: false
+          clean: false
+      - name: Require an extra member and refusal in the private console
+        timeout-minutes: 2
+        shell: python -I -S -B {0}
+        env:
+          CARRIER: ${{ github.event.pull_request.head.sha }}
+          HOST_KIND: ${{ runner.environment }}
+        run: |
+          import hashlib, os, platform, re, subprocess as sp, sys, tempfile
+          from pathlib import Path
+
+          base = "9e469aa112bc210b94d8c5ae40e107d9bfab1c86"
+          tree = "b1b2abf3b8481c381e1ca1a487a0c7be32b71e85"
+          path = "crates/cd-cli/tests/helpers/windows_console_cancel.py"
+          workflow = ".github/workflows/qualify-1253-refusal-once.yml"
+          digest = "d4922e6f1f3e7b31582ec70142bc6d29dd89f7f3a5df83a9a9378a8ed85c8684"
+          failure = (
+              rb"probe-refuse exited before gate: 0x[0-9a-f]{1,8} \[(?:probe diagnostic unavailable|"
+              rb"marker_after_exit=(?:present|absent) helper_lines=(?:unknown|[1-9][0-9]{0,3}(?:,[1-9][0-9]{0,3}){0,3}) "
+              rb"error=(?:unknown|RuntimeError|OSError|PermissionError|FileNotFoundError|TimeoutError|"
+              rb"ValueError|TypeError|AttributeError|ImportError|ModuleNotFoundError) "
+              rb"winerror=(?:unknown|[0-9]{1,10}))\] children_left=0"
+          )
+
+          def require(ok):
+              if not ok:
+                  raise RuntimeError("refusal precondition failed")
+
+          def git(*args):
+              return sp.check_output(["git", *args], stderr=sp.DEVNULL, timeout=8)
+
+          def run():
+              e = os.environ
+              head = e["CARRIER"]
+              require(re.fullmatch("[0-9a-f]{40}", head) and e["GITHUB_RUN_ATTEMPT"] == "1")
+              require(e["GITHUB_HEAD_REF"] == "codex/1253-refusal-once-" + head
+                      and e["GITHUB_ACTOR_ID"] == "567326" and e["GITHUB_ACTOR"] == "chriscase")
+              require(e["HOST_KIND"] == "github-hosted" and e["RUNNER_OS"] == "Windows"
+                      and e["RUNNER_ARCH"] == "X64" and platform.machine() == "AMD64")
+              require(sys.platform == "win32" and sys.maxsize > 2**32 and sys.flags.isolated
+                      and sys.implementation.name == "cpython" and sys.version_info[:3] == (3, 12, 10))
+              require(git("rev-list", "--parents", "-1", "HEAD").decode().split() == [head, base])
+              require(git("rev-parse", base + "^{tree}").decode().strip() == tree)
+              require(git("diff-tree", "--no-commit-id", "--name-status", "--no-renames",
+                          "-r", base, head).decode().splitlines() == ["A\t" + workflow, "A\t" + path])
+              source = git("cat-file", "blob", head + ":" + path)
+              require(hashlib.sha256(source).hexdigest() == digest)
+              print("head=" + head + " helper=" + digest + " CPython=3.12.10 x64", flush=True)
+              with tempfile.TemporaryDirectory(dir=e["RUNNER_TEMP"]) as scratch:
+                  root = Path(scratch)
+                  helper = root / Path(path).name
+                  helper.write_bytes(source)
+                  home = root / "home"
+                  home.mkdir()
+                  windows = e["SystemRoot"]
+                  clean = dict.fromkeys(("HOME", "USERPROFILE", "APPDATA", "LOCALAPPDATA", "TMP", "TEMP"), str(home))
+                  clean.update(SystemRoot=windows, WINDIR=windows, PATH=str(Path(windows) / "System32"),
+                               NO_COLOR="1", CONTEXTDESK_REFUSAL_ONLY=base)
+                  owner = sp.run([sys.executable, "-I", "-S", "-B", str(helper), "owner"],
+                                 creationflags=sp.CREATE_NEW_CONSOLE, env=clean, cwd=root,
+                                 stdin=sp.DEVNULL, stdout=sp.DEVNULL, stderr=sp.DEVNULL,
+                                 close_fds=True, timeout=45)
+                  with (root / "result").open("rb") as receipt:
+                      record = receipt.read(257)
+                  require(len(record) <= 256)
+              if owner.returncode != 0 and re.fullmatch(failure, record):
+                  print(record.decode("ascii"))
+                  return 1
+              require(owner.returncode == 0 and record == b"refused-extra children_left=0")
+              print("refused-extra children_left=0")
+              return 0
+
+          try:
+              sys.exit(run())
+          except Exception:
+              sys.exit("HOLD - no verified refusal receipt")
